@@ -85,24 +85,57 @@ priv fn push_light(
 /// Computes theatrical 《凡人修仙傳》 atmosphere (brooding storm-obsidian sky & molten-amber horizon
 /// making glowing emerald 青竹蜂雲劍陣, battlefield fires, Sky-Arks & cyan sword streaks pop dramatically!).
 priv fn atmosphere_colors(w: World) -> (Vec3, Vec3, Vec3, Vec3, Vec3, f32) {
-    let blood_prox = 1.0f32 - smoothstep(14.0, 42.0, v3_dist_xz(w.player.x, w.player.z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z))
-    let realm_t = clampf(w.player.realm.to_f32() / 9.0f32, 0.0, 1.0)
     let trib_t = if w.trib.active != 0 { 1.0f32 } else { w.trib.flash }
 
-    // Theatrical 《凡人修仙傳》 Storm-Gold Atmosphere (deep indigo-obsidian zenith, molten-bronze cloud-rift horizon)
-    let zenith = v3_lerp(vec3(0.035, 0.065, 0.125), vec3(0.025, 0.045, 0.105), realm_t)
-    let horizon = v3_lerp(vec3(0.56, 0.36, 0.22), vec3(0.46, 0.30, 0.22), realm_t)
-    let fog = v3_lerp(vec3(0.24, 0.21, 0.19), vec3(0.18, 0.17, 0.18), realm_t)
-    let sun_col = v3_lerp(vec3(1.0, 0.74, 0.44), vec3(1.0, 0.78, 0.52), realm_t)
-    let sun_dir = v3_norm(vec3(0.66, 0.34, -0.66))
-    let blood_moon = clampf(blood_prox * 0.96f32 + smoothstep(3.0, 7.0, w.player.realm.to_f32()) * 0.32f32, 0.24, 1.0)
+    let (zenith, horizon, fog, sun_col, sun_dir, blood_moon) = if w.zone == ZONE_FROST_PALACE {
+        // Zone 1: 虛天冰殿 — Glacial sapphire zenith, crystalline ice-cyan horizon, aurora mist
+        (
+            vec3(0.024, 0.068, 0.165),
+            vec3(0.22, 0.54, 0.72),
+            vec3(0.12, 0.24, 0.34),
+            vec3(0.78, 0.94, 1.0),
+            v3_norm(vec3(0.55, 0.42, -0.72)),
+            0.05f32,
+        )
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        // Zone 2: 墜魔古淵 — Abyssal obsidian-violet zenith, crimson-magenta eclipse horizon & Blood Moon!
+        (
+            vec3(0.055, 0.018, 0.085),
+            vec3(0.54, 0.14, 0.22),
+            vec3(0.20, 0.08, 0.13),
+            vec3(1.0, 0.46, 0.34),
+            v3_norm(vec3(-0.62, 0.34, -0.70)),
+            1.0f32,
+        )
+    } else if w.zone == ZONE_SWORD_TOMB {
+        // Zone 3: 九霄劍塚 — Imperial storm-violet zenith, radiant thunder-gold cloud-sea horizon!
+        (
+            vec3(0.048, 0.038, 0.145),
+            vec3(0.64, 0.46, 0.24),
+            vec3(0.22, 0.18, 0.25),
+            vec3(1.0, 0.88, 0.52),
+            v3_norm(vec3(0.60, 0.46, -0.65)),
+            0.35f32,
+        )
+    } else {
+        let blood_prox = 1.0f32 - smoothstep(14.0, 42.0, v3_dist_xz(w.player.x, w.player.z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z))
+        let realm_t = clampf(w.player.realm.to_f32() / 9.0f32, 0.0, 1.0)
 
-    // Intensify Scorched Crimson-Amber Demonic Battlefield storm in the West (魔道大戰 · 血色古戰場, ref_00_01_0 & ref_00_07_0!)
-    if blood_prox > 0.01f32 {
-        zenith = v3_lerp(zenith, vec3(0.05, 0.03, 0.06), blood_prox * 0.88f32)
-        horizon = v3_lerp(horizon, vec3(0.62, 0.22, 0.12), blood_prox * 0.85f32)
-        fog = v3_lerp(fog, vec3(0.24, 0.11, 0.09), blood_prox * 0.82f32)
-        sun_col = v3_lerp(sun_col, vec3(1.0, 0.50, 0.24), blood_prox * 0.72f32)
+        // Theatrical 《凡人修仙傳》 Storm-Gold Atmosphere (deep indigo-obsidian zenith, molten-bronze cloud-rift horizon)
+        let z0 = v3_lerp(vec3(0.035, 0.065, 0.125), vec3(0.025, 0.045, 0.105), realm_t)
+        let h0 = v3_lerp(vec3(0.56, 0.36, 0.22), vec3(0.46, 0.30, 0.22), realm_t)
+        let f0 = v3_lerp(vec3(0.24, 0.21, 0.19), vec3(0.18, 0.17, 0.18), realm_t)
+        let s0 = v3_lerp(vec3(1.0, 0.74, 0.44), vec3(1.0, 0.78, 0.52), realm_t)
+        let sd = v3_norm(vec3(0.66, 0.34, -0.66))
+        let bm = clampf(blood_prox * 0.96f32 + smoothstep(3.0, 7.0, w.player.realm.to_f32()) * 0.32f32, 0.24, 1.0)
+
+        if blood_prox > 0.01f32 {
+            z0 = v3_lerp(z0, vec3(0.05, 0.03, 0.06), blood_prox * 0.88f32)
+            h0 = v3_lerp(h0, vec3(0.62, 0.22, 0.12), blood_prox * 0.85f32)
+            f0 = v3_lerp(f0, vec3(0.24, 0.11, 0.09), blood_prox * 0.82f32)
+            s0 = v3_lerp(s0, vec3(1.0, 0.50, 0.24), blood_prox * 0.72f32)
+        }
+        (z0, h0, f0, s0, sd, bm)
     }
 
     // Override with dramatic Violet-Indigo Heavenly Tribulation Storm during 九霄天劫
@@ -142,7 +175,9 @@ pub fn pack_render_frame(
 
     let inst_count: u64 = 0
     let light_count: u64 = 0
+    let gate_y = terrain_height(0.0, -14.5) - 0.2f32
 
+    if w.zone == ZONE_OVERWORLD {
     // 1. Sculpted Autumn Qinghe Terrain & Mirror Ink-Jade Lake Water
     push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_TERRAIN, 1.0, 1.0, 1.0, 1.0, 0.0, 0.08, FLAG_NONE)
     push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_WATER, 1.0, 1.0, 1.0, 0.90, 0.0, 0.50, FLAG_WATER)
@@ -153,7 +188,6 @@ pub fn pack_render_frame(
         mat4_trs(vec3(PAGODA_X, PAGODA_Y - 0.15f32, PAGODA_Z), 0.0, 0.0, 0.0, 1.15, 1.15, 1.15),
         MESH_PAGODA, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_NONE,
     )
-    let gate_y = terrain_height(0.0, -14.5) - 0.2f32
     push_inst(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(0.0, gate_y, -14.5), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0),
@@ -426,6 +460,216 @@ pub fn pack_render_frame(
         )
     }
 
+    // 7b. Three Glowing Color-Coded Spatial Rift Dungeon Portals (三大秘境空間傳送陣) in Yellow Maple Valley!
+    let px_arr: [f32; 3] = [PORTAL1_X, PORTAL2_X, PORTAL3_X]
+    let pz_arr: [f32; 3] = [PORTAL1_Z, PORTAL2_Z, PORTAL3_Z]
+    let pr_arr: [f32; 3] = [0.35, 1.05, 1.15]
+    let pg_arr: [f32; 3] = [1.05, 0.30, 0.90]
+    let pb_arr: [f32; 3] = [1.20, 0.95, 0.32]
+    for p in 0..3u64 {
+        let ptx = px_arr[p]
+        let ptz = pz_arr[p]
+        let pty = terrain_height(ptx, ptz)
+        let bob = std.f32.sin(w.time * 2.2f32 + p.to_f32() * 2.1f32) * 0.22f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ptx, pty + 0.08f32, ptz), w.time * 1.1f32, 0.0, 0.0, 3.0, 1.0, 3.0),
+            MESH_RUNE_RING, pr_arr[p], pg_arr[p], pb_arr[p], 0.72, 0.78, 0.9, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ptx, pty + 2.4f32 + bob, ptz), std.f32.atan2(-ptx, -ptz), 0.0, w.time * 1.15f32, 0.95, 0.95, 0.95),
+            MESH_SPIRIT_VORTEX, pr_arr[p], pg_arr[p], pb_arr[p], 1.0, 0.45, 0.9, FLAG_NONE,
+        )
+    }
+    } else {
+    // ---- SECRET-REALM DUNGEON 3D ARCHITECTURE (Zones 1..3) ----
+    let (ar_r, ar_g, ar_b) = if w.zone == ZONE_FROST_PALACE {
+        (0.70f32, 0.96f32, 1.18f32)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        (0.76f32, 0.48f32, 0.56f32)
+    } else {
+        (1.04f32, 0.96f32, 0.80f32)
+    }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_identity(), MESH_DUNGEON_ARENA, ar_r, ar_g, ar_b, 1.0, 0.0, 0.22, FLAG_NONE,
+    )
+
+    // Luminous central dungeon formation circle
+    let (rr, rg, rb) = if w.zone == ZONE_FROST_PALACE {
+        (0.28f32, 0.90f32, 1.0f32)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        (0.96f32, 0.20f32, 0.36f32)
+    } else {
+        (1.0f32, 0.86f32, 0.30f32)
+    }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y + 0.05f32, 0.0), w.time * 0.35f32, 0.0, 0.0, 12.2, 1.0, 12.2),
+        MESH_RUNE_RING, rr, rg, rb, 0.36, 0.55, 0.7, FLAG_ADDITIVE,
+    )
+
+    // Zone-unique monumental 3D dungeon architecture!
+    if w.zone == ZONE_FROST_PALACE {
+        // Zone 1: 虛天冰殿 — Glacial Pagoda Sanctum, twin Ice-Jade Arches, 8 Frost Monoliths, Ice-Flame Braziers & Frozen Peaks!
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y - 0.1f32, -23.5), 0.0, 0.0, 0.0, 1.02, 1.08, 1.02),
+            MESH_PAGODA, 0.68, 0.95, 1.24, 1.0, 0.05, 0.35, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(-21.5, DUNGEON_FLOOR_Y - 0.1f32, 0.0), HALF_PI, 0.0, 0.0, 0.92, 0.95, 0.92),
+            MESH_ALTAR_ARCH, 0.66, 0.94, 1.20, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(21.5, DUNGEON_FLOOR_Y - 0.1f32, 0.0), HALF_PI, 0.0, 0.0, 0.92, 0.95, 0.92),
+            MESH_ALTAR_ARCH, 0.66, 0.94, 1.20, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        for k in 0..8u64 {
+            let a = (k.to_f32() / 8.0f32) * TAU + 0.39f32
+            let mx = std.f32.cos(a) * 26.5f32
+            let mz = std.f32.sin(a) * 26.5f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(mx, DUNGEON_FLOOR_Y - 0.1f32, mz), a, 0.0, 0.0, 0.95, 1.28, 0.95),
+                MESH_MONOLITH, 0.56, 0.90, 1.22, 1.0, 0.06, 0.42, FLAG_NONE,
+            )
+            if k < 6 {
+                let ba = (k.to_f32() / 6.0f32) * TAU
+                let bx = std.f32.cos(ba) * 14.5f32
+                let bz = std.f32.sin(ba) * 14.5f32
+                let is_ice = k % 2 == 0
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(bx, DUNGEON_FLOOR_Y - 0.04f32, bz), ba, 0.0, 0.0, 1.05, 1.05, 1.05),
+                    MESH_TORCH_BRAZIER, if is_ice { 0.45f32 } else { 1.15f32 }, if is_ice { 0.95f32 } else { 0.82f32 }, if is_ice { 1.25f32 } else { 0.52f32 }, 1.0, 0.0, 0.32, FLAG_NONE,
+                )
+            }
+        }
+        // Surrounding glacial floating crags over frozen mist sea
+        for i in 0..6u64 {
+            let a = (i.to_f32() / 6.0f32) * TAU + 0.25f32
+            let bob = std.f32.sin(w.time * 0.6f32 + i.to_f32()) * 0.45f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * 52.0f32, 9.0f32 + (i % 3).to_f32() * 4.5f32 + bob, std.f32.sin(a) * 52.0f32), a, 0.0, 0.0, 8.5, 9.5, 8.5),
+                MESH_FLOATING_PEAK, 0.64, 0.92, 1.22, 1.0, 0.0, 0.28, FLAG_NONE,
+            )
+        }
+        // Frozen reflective abyss sea far beneath the dais
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, -7.5, 0.0), 0.0, 0.0, 0.0, 2.8, 1.0, 2.8),
+            MESH_WATER, 0.55, 0.92, 1.22, 0.88, 0.05, 0.60, FLAG_WATER,
+        )
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        // Zone 2: 墜魔古淵 — 8 Demon-Sealing Monoliths (staggered off S-axis), 8 Banners, 4 Spatial Tears & Dark Sky-Arks!
+        for k in 0..8u64 {
+            let a = (k.to_f32() / 8.0f32) * TAU + 0.3927f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * 24.5f32, DUNGEON_FLOOR_Y - 0.1f32, std.f32.sin(a) * 24.5f32), a, 0.0, 0.0, 1.05, 1.38, 1.05),
+                MESH_MONOLITH, 0.85, 0.45, 0.56, 1.0, 0.04, 0.42, FLAG_NONE,
+            )
+            let ba = a + 0.28f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(ba) * 28.0f32, DUNGEON_FLOOR_Y - 0.08f32, std.f32.sin(ba) * 28.0f32), ba + 1.2f32, 0.0, 0.0, 1.25, 1.25, 1.25),
+                MESH_WAR_BANNER, 1.08, 0.72, 0.85, 1.0, 0.0, 0.30, FLAG_CLOTH,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * 16.5f32, DUNGEON_FLOOR_Y - 0.04f32, std.f32.sin(a) * 16.5f32), a, 0.0, 0.0, 1.05, 1.05, 1.05),
+                MESH_TORCH_BRAZIER, 1.1, 0.65, 0.72, 1.0, 0.0, 0.24, FLAG_NONE,
+            )
+        }
+        // Iconic Fallen Demon Valley Spatial Tears (空間裂縫) hovering ominously around the rim!
+        for k in 0..4u64 {
+            let a = (k.to_f32() / 4.0f32) * TAU + 0.78f32
+            let vx = std.f32.cos(a) * 29.0f32
+            let vz = std.f32.sin(a) * 29.0f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(vx, DUNGEON_FLOOR_Y + 6.8f32 + std.f32.sin(w.time * 1.5f32 + k.to_f32()) * 0.4f32, vz), a + HALF_PI, 0.0, w.time * 1.05f32, 1.65, 1.65, 1.65),
+                MESH_SPIRIT_VORTEX, 1.15, 0.34, 1.05, 1.0, 0.38, 0.9, FLAG_NONE,
+            )
+        }
+        // 2 Colossal Dark Sky-Ark Warships looming overhead
+        for k in 0..2u64 {
+            let side = if k == 0 { -1.0f32 } else { 1.0f32 }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 28.0f32, 23.5f32 + std.f32.sin(w.time * 0.5f32 + side) * 0.8f32, -26.0), side * 0.65f32, 0.03f32, 0.0, 1.25, 1.25, 1.25),
+                MESH_SKY_ARK, 0.92, 0.56, 0.62, 1.0, 0.0, 0.36, FLAG_NONE,
+            )
+        }
+    } else {
+        // Zone 3: 九霄劍塚 — 12 Colossal Ancient Plunged Monolith Swords, Gilded Sword Pagoda, Landable Floating Peaks & Cloud Sea!
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y - 0.1f32, -23.5), 0.0, 0.0, 0.0, 1.06, 1.12, 1.06),
+            MESH_PAGODA, 1.08, 0.96, 0.78, 1.0, 0.04, 0.32, FLAG_NONE,
+        )
+        // 12 Towering Ancient Giant Flying Swords framing the Sword Tomb perimeter (staggered clear of S-axis!)
+        for k in 0..12u64 {
+            let a = (k.to_f32() / 12.0f32) * TAU + 0.2618f32
+            let sx = std.f32.cos(a) * 26.8f32
+            let sz = std.f32.sin(a) * 26.8f32
+            let tilt = 0.18f32 * (if k % 2 == 0 { 1.0f32 } else { -1.0f32 })
+            let sc = if k % 3 == 0 { 4.8f32 } else { 3.7f32 }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(sx, DUNGEON_FLOOR_Y + sc * 0.72f32, sz), a + HALF_PI, HALF_PI + tilt, 0.0, sc, sc, sc),
+                MESH_FLYING_SWORD, 1.04, 0.94, 0.68, 1.0, 0.12, 0.75, FLAG_NONE,
+            )
+        }
+        // Counter-rotating inner golden Sword Tomb Bagua ring
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y + 0.08f32, 0.0), -w.time * 0.55f32, 0.0, 0.0, 21.5, 1.0, 21.5),
+            MESH_RUNE_RING, 0.42, 0.96, 0.84, 0.28, 0.48, 0.6, FLAG_ADDITIVE,
+        )
+        // 5 Landable Floating Immortal Peaks encircling the Sword Tomb!
+        for i in 0..PEAK_COUNT {
+            let pk = floating_peak(i)
+            let py = 14.5f32 + (i % 3).to_f32() * 3.2f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(pk.x * 0.72f32, py, pk.z * 0.72f32), i.to_f32() * 1.1f32, 0.0, 0.0, pk.radius * 0.85f32, pk.height * 0.48f32, pk.radius * 0.85f32),
+                MESH_FLOATING_PEAK, 0.96, 0.90, 0.84, 1.0, 0.0, 0.25, FLAG_NONE,
+            )
+        }
+    }
+
+    // Drifting clouds surrounding the floating dungeon sanctuary
+    for i in 0..MAX_CLOUDS {
+        let cl = w.clouds[i]
+        let r_cl = 38.0f32 + (i % 3).to_f32() * 14.0f32
+        let h_cl = if i % 2 == 0 { -5.5f32 } else { 19.0f32 + (i % 3).to_f32() * 4.5f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(std.f32.cos(cl.angle) * r_cl, h_cl, std.f32.sin(cl.angle) * r_cl), -cl.angle, 0.0, 0.0, cl.scale * 1.5f32, cl.scale * 0.65f32, cl.scale * 1.35f32),
+            MESH_CLOUD, ar_r, ar_g, ar_b, 0.46, 0.05, 0.25, FLAG_TRANSLUCENT,
+        )
+    }
+
+    // Glowing Emerald-Jade Return Portal (歸返黃楓谷傳送陣) at south rim of every dungeon!
+    let ex_boost = if w.dungeon_wave == 4 { 1.35f32 } else { 0.85f32 }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(EXIT_PORTAL_X, DUNGEON_FLOOR_Y + 0.08f32, EXIT_PORTAL_Z), -w.time * 1.4f32, 0.0, 0.0, 2.8f32 * ex_boost, 1.0, 2.8f32 * ex_boost),
+        MESH_RUNE_RING, 0.24, 1.0, 0.72, 0.78, 0.85, 0.9, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(EXIT_PORTAL_X, DUNGEON_FLOOR_Y + 2.3f32 + std.f32.sin(w.time * 2.4f32) * 0.22f32, EXIT_PORTAL_Z), 0.0, 0.0, w.time * 1.25f32, 0.90f32 * ex_boost, 0.90f32 * ex_boost, 0.90f32 * ex_boost),
+        MESH_SPIRIT_VORTEX, 0.28, 1.0, 0.78, 1.0, 0.48, 0.9, FLAG_NONE,
+    )
+    }
+
     // 8. Millennium Spirit Herbs (千年灵草) with glowing floating spirit rings!
     for i in 0..MAX_HERBS {
         if w.herbs[i].active == 0 { continue }
@@ -574,7 +818,7 @@ pub fn pack_render_frame(
 
     // 12. Active Heavenly Tribulation Warning Ring (天劫警示雷环)
     if w.trib.active != 0 && w.trib.warn_active != 0 {
-        let wy = terrain_height(w.trib.warn_x, w.trib.warn_z) + 0.16f32
+        let wy = (if w.zone == ZONE_OVERWORLD { terrain_height(w.trib.warn_x, w.trib.warn_z) } else { DUNGEON_FLOOR_Y }) + 0.16f32
         let pulse = 3.2f32 + std.f32.sin(w.time * 22.0f32) * 0.35f32
         push_inst(
             mut inst_count, mut instances, max_inst,
@@ -589,12 +833,16 @@ pub fn pack_render_frame(
         let e = w.enemies[i]
         let e_flags = if e.hit_flash > 0.01f32 { FLAG_HIT_FLASH } else { FLAG_NONE }
 
-        if e.kind.to_u32() == ENEMY_DRAGON_BOSS {
+        let ek = e.kind.to_u32()
+        if ek == ENEMY_DRAGON_BOSS || ek == ENEMY_BOSS_THUNDER {
+            let is_th = ek == ENEMY_BOSS_THUNDER
+            let d_sc = if is_th { 1.44f32 } else { 1.28f32 }
+            let (dr, dg, db) = if is_th { (1.16f32, 0.92f32, 0.48f32) } else { (1.0f32, 1.0f32, 1.0f32) }
             // Dragon Head oriented forward
             push_inst(
                 mut inst_count, mut instances, max_inst,
-                mat4_trs(vec3(e.x, e.y, e.z), e.yaw, std.f32.sin(e.phase * 2.0f32) * 0.14f32, 0.0, 1.28, 1.28, 1.28),
-                MESH_DRAGON_HEAD, 1.0, 1.0, 1.0, 1.0, 0.0, 0.90, e_flags,
+                mat4_trs(vec3(e.x, e.y, e.z), e.yaw, std.f32.sin(e.phase * 2.0f32) * 0.14f32, 0.0, d_sc, d_sc, d_sc),
+                MESH_DRAGON_HEAD, dr, dg, db, 1.0, if is_th { 0.16f32 } else { 0.0f32 }, 0.95, e_flags,
             )
             // Undulating body: each segment aims at the one ahead, so the overlapping scales stay continuous
             let back_x = -std.f32.sin(e.yaw)
@@ -611,22 +859,29 @@ pub fn pack_render_frame(
                     e.y + wave_y,
                     e.z + back_z * sf * 1.45f32 + right_z * wave_s,
                 )
-                let girth = 1.22f32 * (1.0f32 - sf * 0.052f32)
+                let girth = (if is_th { 1.36f32 } else { 1.22f32 }) * (1.0f32 - sf * 0.052f32)
                 let is_tail = seg > DRAGON_SEGMENTS
                 let m = mat4_aim_z(pos, v3_sub(ahead, pos), girth, girth, if is_tail { girth } else { 0.88f32 })
-                push_inst(mut inst_count, mut instances, max_inst, m, if is_tail { MESH_DRAGON_TAIL } else { MESH_DRAGON_SEG }, 1.0, 1.0, 1.0, 1.0, 0.0, 0.82, e_flags)
+                push_inst(mut inst_count, mut instances, max_inst, m, if is_tail { MESH_DRAGON_TAIL } else { MESH_DRAGON_SEG }, dr, dg, db, 1.0, if is_th { 0.12f32 } else { 0.0f32 }, 0.86, e_flags)
                 if seg == 3 || seg == 10 {
                     let cm = mat4_aim_z(pos, v3_sub(ahead, pos), girth, girth, girth)
-                    push_inst(mut inst_count, mut instances, max_inst, cm, MESH_DRAGON_CLAWS, 1.0, 1.0, 1.0, 1.0, 0.0, 0.82, e_flags)
+                    push_inst(mut inst_count, mut instances, max_inst, cm, MESH_DRAGON_CLAWS, dr, dg, db, 1.0, if is_th { 0.12f32 } else { 0.0f32 }, 0.86, e_flags)
                 }
                 ahead = pos
             }
-            // Boss dynamic molten crimson light!
-            push_light(mut light_count, mut lights, max_l, e.x, e.y + 1.0f32, e.z, 22.0, 1.0, 0.22, 0.18, 2.2)
+            // Boss dynamic molten crimson or golden-thunder light!
+            push_light(
+                mut light_count, mut lights, max_l, e.x, e.y + 1.0f32, e.z, 24.0,
+                1.0, if is_th { 0.82f32 } else { 0.22f32 }, if is_th { 0.28f32 } else { 0.18f32 }, 2.3,
+            )
         } else {
-            let (mesh, sc, sway) = if e.kind.to_u32() == ENEMY_BLOOD_CULT {
+            let (mesh, sc, sway) = if ek == ENEMY_BOSS_ABYSS {
+                (MESH_BLOOD_CULT, 1.58f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT)
+            } else if ek == ENEMY_BOSS_FROST {
+                (MESH_WRAITH, 1.56f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_WRAITH)
+            } else if ek == ENEMY_BLOOD_CULT {
                 (MESH_BLOOD_CULT, 1.18f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT)
-            } else if e.kind.to_u32() == ENEMY_WRAITH {
+            } else if ek == ENEMY_WRAITH {
                 (MESH_WRAITH, 1.12f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_WRAITH)
             } else {
                 (MESH_DEMON_BEAST, 1.15f32, FLAG_NONE)
@@ -636,6 +891,24 @@ pub fn pack_render_frame(
                 mat4_trs(vec3(e.x, e.y, e.z), e.yaw, 0.0, 0.0, sc, sc, sc),
                 mesh, 1.0, 1.0, 1.0, 1.0, 0.0, 0.72, e_flags + sway,
             )
+            // Sovereign Aura Halo & Dynamic Light for Humanoid Dungeon Bosses!
+            if ek == ENEMY_BOSS_FROST || ek == ENEMY_BOSS_ABYSS {
+                let is_f = ek == ENEMY_BOSS_FROST
+                let (hr, hg, hb) = if is_f { (0.30f32, 0.94f32, 1.0f32) } else { (1.0f32, 0.18f32, 0.34f32) }
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(e.x, DUNGEON_FLOOR_Y + 0.12f32, e.z), w.time * 1.8f32, 0.0, 0.0, 3.6, 1.0, 3.6),
+                    MESH_RUNE_RING, hr, hg, hb, 0.68, 0.85, 0.9, FLAG_ADDITIVE,
+                )
+                let hx = e.x - std.f32.sin(e.yaw) * 0.65f32
+                let hz = e.z - std.f32.cos(e.yaw) * 0.65f32
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(hx, e.y + 2.2f32, hz), e.yaw, HALF_PI, w.time * 1.4f32, 1.85, 1.85, 1.85),
+                    MESH_RUNE_RING, hr, hg, hb, 0.80, 0.95, 1.0, FLAG_ADDITIVE,
+                )
+                push_light(mut light_count, mut lights, max_l, e.x, e.y + 2.2f32, e.z, 22.0, hr, hg, hb, 2.2)
+            }
         }
     }
 
@@ -676,17 +949,34 @@ pub fn pack_render_frame(
         )
     }
 
-    // Dynamic World Point Lights (Han Li front cinematic key + emerald sword-wheel backlight, Gate, Pagoda, Bridge, Blood Forbidden Ground)
+    // Dynamic World Point Lights (Han Li key/rim + Zone-specific landmark lights!)
     let fk_x = w.player.x + std.f32.sin(w.player.yaw) * 1.6f32 + std.f32.cos(w.player.yaw) * 0.7f32
     let fk_z = w.player.z + std.f32.cos(w.player.yaw) * 1.6f32 - std.f32.sin(w.player.yaw) * 0.7f32
     push_light(mut light_count, mut lights, max_l, fk_x, w.player.y + 2.0f32, fk_z, 8.5, 1.0, 0.88, 0.74, 0.56)
     let bk_x = w.player.x - std.f32.sin(w.player.yaw) * 1.3f32
     let bk_z = w.player.z - std.f32.cos(w.player.yaw) * 1.3f32
     push_light(mut light_count, mut lights, max_l, bk_x, w.player.y + 1.9f32, bk_z, 10.5, 0.24, 0.98, 0.68, if w.array.active != 0 { 1.85f32 } else { 0.82f32 })
-    push_light(mut light_count, mut lights, max_l, 0.0, gate_y + 2.4f32, -13.0, 18.0, 1.0, 0.52, 0.16, 1.30)
-    push_light(mut light_count, mut lights, max_l, PAGODA_X, PAGODA_Y + 6.8f32, PAGODA_Z, 26.0, 1.0, 0.60, 0.22, 1.75)
-    push_light(mut light_count, mut lights, max_l, BRIDGE_X, BRIDGE_Y + 2.8f32, BRIDGE_Z, 18.0, 1.0, 0.58, 0.22, 1.10)
-    push_light(mut light_count, mut lights, max_l, BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 3.5f32, BLOOD_RIDGE_Z, 24.0, 1.0, 0.24, 0.10, 1.95)
+    if w.zone == ZONE_OVERWORLD {
+        push_light(mut light_count, mut lights, max_l, 0.0, gate_y + 2.4f32, -13.0, 18.0, 1.0, 0.52, 0.16, 1.30)
+        push_light(mut light_count, mut lights, max_l, PAGODA_X, PAGODA_Y + 6.8f32, PAGODA_Z, 26.0, 1.0, 0.60, 0.22, 1.75)
+        push_light(mut light_count, mut lights, max_l, BRIDGE_X, BRIDGE_Y + 2.8f32, BRIDGE_Z, 18.0, 1.0, 0.58, 0.22, 1.10)
+        push_light(mut light_count, mut lights, max_l, BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 3.5f32, BLOOD_RIDGE_Z, 24.0, 1.0, 0.24, 0.10, 1.95)
+    } else if w.zone == ZONE_FROST_PALACE {
+        push_light(mut light_count, mut lights, max_l, 0.0, DUNGEON_FLOOR_Y + 7.0f32, -22.0, 32.0, 0.30, 0.88, 1.0, 2.0)
+        push_light(mut light_count, mut lights, max_l, -14.0, DUNGEON_FLOOR_Y + 3.2f32, 0.0, 22.0, 0.26, 0.86, 1.0, 1.55)
+        push_light(mut light_count, mut lights, max_l, 14.0, DUNGEON_FLOOR_Y + 3.2f32, 0.0, 22.0, 1.0, 0.62, 0.22, 1.55)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, DUNGEON_FLOOR_Y + 3.0f32, EXIT_PORTAL_Z, 16.0, 0.24, 1.0, 0.72, 1.45)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        push_light(mut light_count, mut lights, max_l, 0.0, DUNGEON_FLOOR_Y + 6.5f32, -14.0, 34.0, 1.0, 0.22, 0.28, 2.15)
+        push_light(mut light_count, mut lights, max_l, -18.0, DUNGEON_FLOOR_Y + 4.5f32, 6.0, 24.0, 0.82, 0.20, 0.96, 1.75)
+        push_light(mut light_count, mut lights, max_l, 18.0, DUNGEON_FLOOR_Y + 4.5f32, 6.0, 24.0, 1.0, 0.34, 0.14, 1.75)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, DUNGEON_FLOOR_Y + 3.0f32, EXIT_PORTAL_Z, 16.0, 0.24, 1.0, 0.72, 1.45)
+    } else {
+        push_light(mut light_count, mut lights, max_l, 0.0, DUNGEON_FLOOR_Y + 8.0f32, -22.0, 34.0, 1.0, 0.84, 0.32, 2.2)
+        push_light(mut light_count, mut lights, max_l, -16.0, DUNGEON_FLOOR_Y + 5.0f32, 0.0, 26.0, 0.74, 0.44, 1.0, 1.75)
+        push_light(mut light_count, mut lights, max_l, 16.0, DUNGEON_FLOOR_Y + 5.0f32, 0.0, 26.0, 1.0, 0.86, 0.36, 1.75)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, DUNGEON_FLOOR_Y + 3.0f32, EXIT_PORTAL_Z, 16.0, 0.24, 1.0, 0.72, 1.45)
+    }
     if w.array.active != 0 {
         push_light(mut light_count, mut lights, max_l, w.array.x, w.array.y + 3.0f32, w.array.z, 18.0, 1.0, 0.86, 0.34, 2.2)
     }
@@ -797,13 +1087,15 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[34] = w.player.z
     hud[35] = w.cam.yaw
 
-    // Boss HP telemetry (index 15 is Ink-Blood Dragon Boss)
+    // Boss HP telemetry (index 15 is active realm Sovereign Boss: Overworld Ink-Blood Dragon OR Dungeon Wave 3 Boss!)
     let boss = w.enemies[15]
+    let boss_kind = boss.kind.to_u32()
     let boss_dist = v3_dist_xz(w.player.x, w.player.z, boss.x, boss.z)
-    hud[36] = if boss.alive != 0 && (boss_dist < 28.0f32 || boss.hp < boss.max_hp) { 1.0f32 } else { 0.0f32 }
+    let boss_active = boss.alive != 0 && is_boss_kind(boss_kind) && (w.zone != ZONE_OVERWORLD || boss_dist < 28.0f32 || boss.hp < boss.max_hp)
+    hud[36] = if boss_active { 1.0f32 } else { 0.0f32 }
     hud[37] = boss.hp
     hud[38] = boss.max_hp
-    hud[39] = if v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z) < 9.0f32 { 1.0f32 } else { 0.0f32 }
+    hud[39] = if (w.zone == ZONE_OVERWORLD && v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z) < 9.0f32) || (w.zone != ZONE_OVERWORLD && w.dungeon_wave == 4 && v3_dist_xz(w.player.x, w.player.z, 0.0, 0.0) < 12.0f32) { 1.0f32 } else { 0.0f32 }
     // Live VRM skeletal animation triggers (casting, hit-react, sword-array channeling, dash, airborne)
     hud[40] = w.player.attack_cd
     hud[41] = w.player.hit_flash
@@ -813,16 +1105,19 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[45] = w.player.vy
 
     // Minimap blips starting at offset 48: tuples of (x, z, kind)
-    // kind: 1=enemy, 2=boss, 3=herb, 4=floating_peak
+    // kind: 1=enemy, 2=boss, 3=herb, 4=frost portal, 5=abyss portal, 6=sword tomb portal, 7=return portal
     let blip_count: u64 = 0
-    let max_blips: u64 = 36
+    let max_blips: u64 = 33
     let blip_base: u64 = 48
+    let enemies_alive: u32 = 0
     for i in 0..MAX_ENEMIES {
-        if w.enemies[i].alive == 0 || blip_count >= max_blips { continue }
+        if w.enemies[i].alive == 0 { continue }
+        enemies_alive += 1
+        if blip_count >= max_blips { continue }
         let o = blip_base + blip_count * 3
         hud[o] = w.enemies[i].x
         hud[o + 1] = w.enemies[i].z
-        hud[o + 2] = if w.enemies[i].kind.to_u32() == ENEMY_DRAGON_BOSS { 2.0f32 } else { 1.0f32 }
+        hud[o + 2] = if is_boss_kind(w.enemies[i].kind.to_u32()) { 2.0f32 } else { 1.0f32 }
         blip_count += 1
     }
     for i in 0..MAX_HERBS {
@@ -833,6 +1128,53 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
         hud[o + 2] = 3.0f32
         blip_count += 1
     }
+    if w.zone == ZONE_OVERWORLD {
+        let px_b: [f32; 3] = [PORTAL1_X, PORTAL2_X, PORTAL3_X]
+        let pz_b: [f32; 3] = [PORTAL1_Z, PORTAL2_Z, PORTAL3_Z]
+        for p in 0..3u64 {
+            if blip_count < max_blips {
+                let o = blip_base + blip_count * 3
+                hud[o] = px_b[p]
+                hud[o + 1] = pz_b[p]
+                hud[o + 2] = (4 + p).to_f32()
+                blip_count += 1
+            }
+        }
+    } else if blip_count < max_blips {
+        let o = blip_base + blip_count * 3
+        hud[o] = EXIT_PORTAL_X
+        hud[o + 1] = EXIT_PORTAL_Z
+        hud[o + 2] = 7.0f32
+        blip_count += 1
+    }
     hud[47] = blip_count.to_f32()
+
+    // Extended Secret-Realm Dungeon & Dynamic BGM Telemetry (hud[150..156])
+    hud[150] = w.zone.to_f32()
+    hud[151] = w.dungeon_wave.to_f32()
+    hud[152] = enemies_alive.to_f32()
+    hud[153] = w.dungeons_cleared.to_f32()
+    let bgm_track: u32 = if w.trib.active != 0 || boss_active || w.zone == ZONE_SWORD_TOMB {
+        BGM_BATTLE
+    } else if w.zone == ZONE_FROST_PALACE {
+        BGM_FROST
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        BGM_ABYSS
+    } else {
+        BGM_VALLEY
+    }
+    hud[154] = bgm_track.to_f32()
+    let boss_ui_kind: u32 = if !boss_active {
+        0
+    } else if boss_kind == ENEMY_BOSS_FROST {
+        2
+    } else if boss_kind == ENEMY_BOSS_ABYSS {
+        3
+    } else if boss_kind == ENEMY_BOSS_THUNDER {
+        4
+    } else {
+        1
+    }
+    hud[155] = boss_ui_kind.to_f32()
     HUD_FLOATS.to_u32()
 }

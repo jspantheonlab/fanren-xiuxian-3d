@@ -101,10 +101,18 @@
       <div id="altar-pill" class="status-pill hidden">太極聚靈陣 · 打坐修煉 2.5×</div>
     </div>
 
-    <!-- Top Center: Boss Bar, Tribulation Bar & Calligraphic Notice -->
+    <!-- Top Center: Zone/Wave Pill, Boss Bar, Tribulation Bar & Calligraphic Notice -->
     <div class="panel-tc">
+      <div id="zone-pill" class="zone-pill hidden">
+        <span id="zone-name">虛天冰殿</span>
+        <span class="zone-sep">·</span>
+        <span id="zone-wave">第 1 / 3 波</span>
+        <span class="zone-sep">·</span>
+        <span id="zone-bgm">♪ 虛天冰殿</span>
+      </div>
+
       <div id="boss-panel" class="boss-panel hidden">
-        <div class="boss-title">血禁魔尊 · 墨蛟王 <span>Ink-Blood Dragon Sovereign</span></div>
+        <div class="boss-title"><strong id="boss-name-zh">血禁魔尊 · 墨蛟王</strong> <span id="boss-name-en">Ink-Blood Dragon Sovereign</span></div>
         <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
         <div id="boss-hp-text" class="boss-hp-text">920 / 920</div>
       </div>
@@ -135,10 +143,64 @@
         <div id="quest-en" class="quest-en">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</div>
       </div>
       <div class="tool-row">
-        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (笛子與古箏)">🔊 仙音</button>
+        <button id="btn-dungeons" class="tool-btn tool-btn-wide" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">⛩ 秘境副本 <span id="dungeon-prog">0/3</span></button>
+        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (四曲動態切換)">🔊 仙音</button>
         <button id="btn-vrm" class="tool-btn" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">👤 角色</button>
         <button id="btn-help" class="tool-btn" title="操作說明">? 秘笈</button>
         <button id="btn-reset-top" class="tool-btn" title="重新開始">↻ 重修</button>
+      </div>
+    </div>
+
+    <!-- Secret-Realm Dungeons & Adaptive Soundtrack Modal -->
+    <div id="dungeon-modal" class="hud-panel vrm-modal hidden">
+      <button class="modal-close" data-close-modal="dungeon-modal" aria-label="關閉">✕</button>
+      <div class="help-title">仙途秘境傳送陣 · Secret-Realm Dungeons</div>
+      <p class="vrm-hint">踏入黃楓谷三大空間裂縫，或於此一鍵傳送挑戰三大《凡人修仙傳》秘境首領！</p>
+      <div class="vrm-list">
+        <div class="vrm-row dungeon-row" data-zone-card="0">
+          <div class="vrm-meta">
+            <b>黃楓谷 · Yellow Maple Valley <span class="d-badge d-badge-hub" id="d-tag-0">主世界</span></b>
+            <span>太極靈台 · 黃楓古閣 · 血禁墨蛟王 · ♪ 黃楓雲海</span>
+          </div>
+          <div class="vrm-ctrl">
+            <button class="vrm-btn" data-enter-zone="0">歸返</button>
+          </div>
+        </div>
+        <div class="vrm-row dungeon-row dungeon-frost" data-zone-card="1">
+          <div class="vrm-meta">
+            <b>虛天冰殿 · Xu Tian Frost Palace <span class="d-badge" id="d-tag-1">煉氣後期</span></b>
+            <span>冰火道三波試煉 · 首領：玄骨寒驪尊 · ♪ 虛天冰殿</span>
+          </div>
+          <div class="vrm-ctrl">
+            <button class="vrm-btn" data-enter-zone="1">傳送</button>
+          </div>
+        </div>
+        <div class="vrm-row dungeon-row dungeon-abyss" data-zone-card="2">
+          <div class="vrm-meta">
+            <b>墜魔古淵 · Fallen Demon Abyss <span class="d-badge" id="d-tag-2">築基~結丹</span></b>
+            <span>空間裂縫魔潮 · 首領：古魔血焰君 · ♪ 墜魔古淵</span>
+          </div>
+          <div class="vrm-ctrl">
+            <button class="vrm-btn" data-enter-zone="2">傳送</button>
+          </div>
+        </div>
+        <div class="vrm-row dungeon-row dungeon-tomb" data-zone-card="3">
+          <div class="vrm-meta">
+            <b>九霄劍塚 · Nine-Heavens Sword Tomb <span class="d-badge" id="d-tag-3">結丹~元嬰</span></b>
+            <span>萬劍天雷台 · 首領：太古雷蛟王 · ♪ 血禁雷劫</span>
+          </div>
+          <div class="vrm-ctrl">
+            <button class="vrm-btn" data-enter-zone="3">傳送</button>
+          </div>
+        </div>
+      </div>
+      <div class="bgm-picker">
+        <span class="bgm-picker-lbl">♪ 仙樂配樂：</span>
+        <button class="bgm-chip active" data-bgm-pick="-1">自動</button>
+        <button class="bgm-chip" data-bgm-pick="0">黃楓雲海</button>
+        <button class="bgm-chip" data-bgm-pick="1">虛天冰殿</button>
+        <button class="bgm-chip" data-bgm-pick="2">墜魔古淵</button>
+        <button class="bgm-chip" data-bgm-pick="3">血禁雷劫</button>
       </div>
     </div>
 

@@ -2,7 +2,27 @@ namespace fanren
 
 pub const WORLD_HALF_SIZE: f32 = 88.0f32
 pub const PLAYABLE_RADIUS: f32 = 72.0f32
+pub const DUNGEON_RADIUS: f32 = 33.0f32
+pub const DUNGEON_FLOOR_Y: f32 = 2.40f32
 pub const WATER_Y: f32 = -0.35f32
+
+// Playable 3D Realms / Secret-Realm Dungeons (秘境副本)
+pub const ZONE_OVERWORLD: u32 = 0     // 黃楓谷 · Yellow Maple Valley
+pub const ZONE_FROST_PALACE: u32 = 1  // 虛天冰殿 · Xu Tian Frost Palace
+pub const ZONE_DEMON_ABYSS: u32 = 2   // 墜魔古淵 · Fallen Demon Abyss
+pub const ZONE_SWORD_TOMB: u32 = 3    // 九霄劍塚 · Nine-Heavens Sword Tomb
+
+// Overworld Spatial Rift Portal Coordinates (easy to spot & marked on minimap!)
+pub const PORTAL1_X: f32 = 17.5f32
+pub const PORTAL1_Z: f32 = -15.5f32
+pub const PORTAL2_X: f32 = -20.5f32
+pub const PORTAL2_Z: f32 = 15.5f32
+pub const PORTAL3_X: f32 = -15.5f32
+pub const PORTAL3_Z: f32 = -22.5f32
+
+// Dungeon Return Portal Coordinates (south-east sanctuary rim — clear of spawn camera!)
+pub const EXIT_PORTAL_X: f32 = 14.5f32
+pub const EXIT_PORTAL_Z: f32 = 18.5f32
 
 // Landmark coordinates
 pub const ALTAR_X: f32 = 0.0f32
@@ -172,6 +192,35 @@ pub fn support_height(x: f32, y: f32, z: f32) -> f32 {
         }
     }
     best
+}
+
+/// Zone-aware ground height: Overworld terrain + bridge + floating peaks, OR Dungeon Sanctuary floating arena!
+pub fn zone_ground_height(zone: u32, x: f32, y: f32, z: f32) -> f32 {
+    if zone == ZONE_OVERWORLD {
+        return support_height(x, y, z)
+    }
+    let r = std.f32.sqrt(x * x + z * z)
+    let base = if r <= 28.4f32 {
+        DUNGEON_FLOOR_Y
+    } else if r <= 29.8f32 {
+        lerpf(DUNGEON_FLOOR_Y, 2.95f32, smoothstep(28.4, 29.8, r))
+    } else {
+        2.95f32
+    }
+    // In Zone 3 (Nine-Heavens Sword Tomb), high floating peaks are also landable via Sword Flight!
+    if zone == ZONE_SWORD_TOMB {
+        let best = base
+        for i in 0..PEAK_COUNT {
+            let pk = floating_peak(i)
+            let d = v3_dist_xz(x, z, pk.x * 0.72f32, pk.z * 0.72f32)
+            let py = 14.5f32 + (i % 3).to_f32() * 3.2f32
+            if d <= pk.radius * 0.85f32 && y >= py - 1.2f32 && py > best {
+                best = py
+            }
+        }
+        return best
+    }
+    base
 }
 
 /// Evaluates smooth terrain surface normal via central finite differences.

@@ -21,7 +21,7 @@ pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: 
     if idx >= MAX_ENEMIES || w.enemies[idx].alive == 0 { return }
     w.enemies[idx].hp -= amount
     w.enemies[idx].hit_flash = 0.18
-    let kb_scale = if w.enemies[idx].kind.to_u32() == ENEMY_DRAGON_BOSS { 0.12f32 } else { 1.0f32 }
+    let kb_scale = if is_boss_kind(w.enemies[idx].kind.to_u32()) { 0.12f32 } else { 1.0f32 }
     w.enemies[idx].vx += knock_x * kb_scale
     w.enemies[idx].vz += knock_z * kb_scale
     w.sfx_mask |= SFX_HIT
@@ -34,8 +34,8 @@ pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: 
     if w.enemies[idx].hp <= 0.0f32 {
         w.enemies[idx].alive = 0
         w.enemies[idx].hp = 0.0
-        let is_boss = w.enemies[idx].kind.to_u32() == ENEMY_DRAGON_BOSS
-        w.enemies[idx].respawn_timer = if is_boss { 45.0f32 } else { 18.0f32 }
+        let is_boss = is_boss_kind(w.enemies[idx].kind.to_u32())
+        w.enemies[idx].respawn_timer = if w.zone != ZONE_OVERWORLD { 9999.0f32 } else if is_boss { 45.0f32 } else { 18.0f32 }
         w.player.enemies_slain += 1
         w.player.bottle_charge = clampf(w.player.bottle_charge + if is_boss { 65.0f32 } else { 14.0f32 }, 0.0, 100.0)
 
@@ -150,7 +150,7 @@ pub fn cast_sword_array(mut w: World) {
     } else {
         w.player.z - std.f32.cos(w.cam.yaw) * 9.5f32
     }
-    let cy = terrain_height(cx, cz)
+    let cy = if w.zone == ZONE_OVERWORLD { terrain_height(cx, cz) } else { DUNGEON_FLOOR_Y }
 
     w.array = SwordArray { active: 1, x: cx, y: cy, z: cz, radius: 8.2, timer: 4.5, tick_timer: 0.05 }
     w.sfx_mask |= SFX_ARRAY
@@ -201,7 +201,7 @@ pub fn cast_evil_warding_thunder(mut w: World) {
     if hits == 0 {
         let tx = w.player.x - std.f32.sin(w.cam.yaw) * 11.0f32
         let tz = w.player.z - std.f32.cos(w.cam.yaw) * 11.0f32
-        let ty = terrain_height(tx, tz)
+        let ty = if w.zone == ZONE_OVERWORLD { terrain_height(tx, tz) } else { DUNGEON_FLOOR_Y }
         spawn_bolt(mut w, 0, tx, ty, tz, 24.0, 0.48)
         spawn_burst(mut w, 20, 1, tx, ty + 1.2f32, tz, 11.0, 1.0, 0.90, 0.34, 0.34, 0.55)
     }
@@ -367,7 +367,14 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
             // Check collision with any enemy
             let hit = for e in 0..MAX_ENEMIES {
                 if w.enemies[e].alive == 0 { continue }
-                let hit_r = if w.enemies[e].kind.to_u32() == ENEMY_DRAGON_BOSS { 3.6f32 } else { 2.0f32 }
+                let ek = w.enemies[e].kind.to_u32()
+                let hit_r = if ek == ENEMY_DRAGON_BOSS || ek == ENEMY_BOSS_THUNDER {
+                    3.8f32
+                } else if ek == ENEMY_BOSS_FROST || ek == ENEMY_BOSS_ABYSS {
+                    2.6f32
+                } else {
+                    2.0f32
+                }
                 let d = v3_dist(
                     vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z),
                     vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
@@ -442,6 +449,7 @@ pub fn step_enemies(mut w: World, dt: f32) {
         let kind = w.enemies[i].kind.to_u32()
         if kind == ENEMY_NONE { continue }
         if w.enemies[i].alive == 0 {
+            if w.zone != ZONE_OVERWORLD { continue }
             w.enemies[i].respawn_timer -= dt
             if w.enemies[i].respawn_timer <= 0.0f32 {
                 let tier_scale = 1.0f32 + w.enemies[i].tier.to_f32() * 0.45f32
@@ -482,24 +490,28 @@ pub fn step_enemies(mut w: World, dt: f32) {
         let dz = pz - w.enemies[i].z
         let dist_xz = std.f32.sqrt(dx * dx + dz * dz)
 
-        if kind == ENEMY_DRAGON_BOSS {
+        if kind == ENEMY_DRAGON_BOSS || kind == ENEMY_BOSS_THUNDER {
+            let is_thunder = kind == ENEMY_BOSS_THUNDER
             // Announce Boss only when player ventures into Western Blood Forbidden Ridge!
-            if dist_xz < 24.0f32 && w.boss_announced == 0 {
+            if !is_thunder && dist_xz < 24.0f32 && w.boss_announced == 0 {
                 w.boss_announced = 1
                 w.sfx_mask |= SFX_BOSS_ROAR
                 set_notice(mut w, NOTICE_BOSS_AWAKEN, 0)
             }
-            // Majestic high-soaring serpentine dragon flight circling above Blood Forbidden Ridge
-            let engaged = dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
-            let orbit_cx = if engaged { lerpf(BLOOD_RIDGE_X - 4.0f32, px, 0.30f32) } else { BLOOD_RIDGE_X - 4.0f32 }
-            let orbit_cz = if engaged { lerpf(BLOOD_RIDGE_Z, pz, 0.30f32) } else { BLOOD_RIDGE_Z }
-            let orbit_r = if engaged { 12.5f32 } else { 8.5f32 }
-            let ang = w.enemies[i].phase * 0.68f32
+            // Majestic high-soaring serpentine dragon flight
+            let engaged = is_thunder || dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
+            let base_cx = if is_thunder { 0.0f32 } else { BLOOD_RIDGE_X - 4.0f32 }
+            let base_cz = if is_thunder { -3.0f32 } else { BLOOD_RIDGE_Z }
+            let base_y = if is_thunder { DUNGEON_FLOOR_Y + 7.2f32 } else { BLOOD_RIDGE_Y + 7.6f32 }
+            let orbit_cx = if engaged { lerpf(base_cx, px, 0.30f32) } else { base_cx }
+            let orbit_cz = if engaged { lerpf(base_cz, pz, 0.30f32) } else { base_cz }
+            let orbit_r = if is_thunder { 13.5f32 } else if engaged { 12.5f32 } else { 8.5f32 }
+            let ang = w.enemies[i].phase * (if is_thunder { 0.82f32 } else { 0.68f32 })
             let tx = orbit_cx + std.f32.cos(ang) * orbit_r
             let tz = orbit_cz + std.f32.sin(ang) * orbit_r
-            let ty = BLOOD_RIDGE_Y + 7.6f32 + std.f32.sin(w.enemies[i].phase * 1.45f32) * 2.1f32
+            let ty = base_y + std.f32.sin(w.enemies[i].phase * 1.55f32) * 2.2f32
 
-            let follow = clampf(dt * 2.4f32, 0.0, 1.0)
+            let follow = clampf(dt * 2.6f32, 0.0, 1.0)
             let nx = lerpf(w.enemies[i].x, tx, follow)
             let ny = lerpf(w.enemies[i].y, ty, follow)
             let nz = lerpf(w.enemies[i].z, tz, follow)
@@ -512,21 +524,83 @@ pub fn step_enemies(mut w: World, dt: f32) {
             w.enemies[i].y = ny
             w.enemies[i].z = nz
 
-            // Breath crimson blood-flame volley when engaged!
+            // Breath crimson blood-flame (or 5-way Primordial Thunder breath + sky bolt!) when engaged
             if engaged && w.enemies[i].atk_cd <= 0.0f32 && w.state == STATE_PLAYING {
-                w.enemies[i].atk_cd = 2.15f32
+                w.enemies[i].atk_cd = if is_thunder { 1.85f32 } else { 2.15f32 }
                 let to_p = v3_norm(vec3(dx, dy, dz))
-                for k in 0..3u64 {
-                    let spread = (k.to_f32() - 1.0f32) * 0.22f32
+                let shots: u64 = if is_thunder { 5 } else { 3 }
+                let half_s = (shots - 1).to_f32() * 0.5f32
+                for k in 0..shots {
+                    let spread = (k.to_f32() - half_s) * 0.19f32
                     let cs = std.f32.cos(spread)
                     let sn = std.f32.sin(spread)
-                    let vx = (to_p.x * cs - to_p.z * sn) * 16.5f32
-                    let vz = (to_p.x * sn + to_p.z * cs) * 16.5f32
-                    let vy = to_p.y * 16.5f32
-                    spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, 24.0, 0.72)
+                    let spd = if is_thunder { 18.5f32 } else { 16.5f32 }
+                    let vx = (to_p.x * cs - to_p.z * sn) * spd
+                    let vz = (to_p.x * sn + to_p.z * cs) * spd
+                    let vy = to_p.y * spd
+                    spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, if is_thunder { 28.0f32 } else { 24.0f32 }, 0.72)
+                }
+                if is_thunder {
+                    // Primordial Thunder Dragon also calls down a dramatic lightning bolt near the battlefield!
+                    let bx = px + rng_range(mut w.rng, -6.5, 6.5)
+                    let bz = pz + rng_range(mut w.rng, -6.5, 6.5)
+                    spawn_bolt(mut w, 0, bx, DUNGEON_FLOOR_Y, bz, 30.0, 0.45)
+                    if v3_dist_xz(px, pz, bx, bz) < 2.6f32 {
+                        damage_player(mut w, 22.0)
+                    }
+                    w.sfx_mask |= SFX_THUNDER
                 }
                 w.sfx_mask |= SFX_BOSS_ROAR
-                spawn_burst(mut w, 12, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 7.5, 1.0, 0.22, 0.14, 0.42, 0.55)
+                spawn_burst(mut w, 14, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 8.0, if is_thunder { 1.0f32 } else { 1.0f32 }, if is_thunder { 0.82f32 } else { 0.22f32 }, if is_thunder { 0.32f32 } else { 0.14f32 }, 0.44, 0.55)
+            }
+            continue
+        }
+
+        if kind == ENEMY_BOSS_FROST || kind == ENEMY_BOSS_ABYSS {
+            // Humanoid Sovereign Dungeon Bosses (Xu Tian Frost Sovereign / Fallen Devil Sovereign)
+            let is_frost = kind == ENEMY_BOSS_FROST
+            let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
+            let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
+            w.enemies[i].yaw = std.f32.atan2(dir_x, dir_z)
+            // Graceful orbiting strafe at mid-range
+            let orbit_sign = if is_frost { 1.0f32 } else { -1.0f32 }
+            let desired_rad = if dist_xz > 13.5f32 { 5.2f32 } else if dist_xz < 7.0f32 { -3.8f32 } else { 0.0f32 }
+            let strafe = 4.6f32 * orbit_sign
+            w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_rad - dir_z * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
+            w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_rad + dir_x * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
+            w.enemies[i].x += w.enemies[i].vx * dt
+            w.enemies[i].z += w.enemies[i].vz * dt
+            let br = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
+            if br > DUNGEON_RADIUS - 4.0f32 {
+                let s = (DUNGEON_RADIUS - 4.0f32) / br
+                w.enemies[i].x *= s
+                w.enemies[i].z *= s
+            }
+            let hover = (if is_frost { 2.4f32 } else { 0.85f32 }) + std.f32.sin(w.enemies[i].phase * 2.4f32) * 0.45f32
+            w.enemies[i].y = lerpf(w.enemies[i].y, DUNGEON_FLOOR_Y + hover, clampf(dt * 7.0f32, 0.0, 1.0))
+
+            if w.enemies[i].atk_cd <= 0.0f32 && w.state == STATE_PLAYING {
+                w.enemies[i].atk_cd = if is_frost { 2.05f32 } else { 1.85f32 }
+                let aim = v3_norm(vec3(dx, dy, dz))
+                let shots: u64 = if is_frost { 5 } else { 7 }
+                let half_s = (shots - 1).to_f32() * 0.5f32
+                for k in 0..shots {
+                    let spread = (k.to_f32() - half_s) * (if is_frost { 0.22f32 } else { 0.28f32 })
+                    let cs = std.f32.cos(spread)
+                    let sn = std.f32.sin(spread)
+                    let spd = if is_frost { 14.5f32 } else { 15.5f32 }
+                    spawn_enemy_proj(
+                        mut w, 1, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
+                        (aim.x * cs - aim.z * sn) * spd, aim.y * spd, (aim.x * sn + aim.z * cs) * spd,
+                        if is_frost { 19.0f32 } else { 23.0f32 }, 0.55,
+                    )
+                }
+                w.sfx_mask |= SFX_BOSS_ROAR
+                spawn_burst(
+                    mut w, 14, 0, w.enemies[i].x, w.enemies[i].y + 1.6f32, w.enemies[i].z, 7.2,
+                    if is_frost { 0.34f32 } else { 0.96f32 }, if is_frost { 0.90f32 } else { 0.16f32 }, if is_frost { 1.0f32 } else { 0.28f32 },
+                    0.34, 0.55,
+                )
             }
             continue
         }
@@ -589,22 +663,25 @@ pub fn step_enemies(mut w: World, dt: f32) {
 
         w.enemies[i].x += w.enemies[i].vx * dt
         w.enemies[i].z += w.enemies[i].vz * dt
-        // Sacred Taiji Spirit Altar Sanctuary Ward: keeps unprovoked demons outside the central meditation dais
-        let d_sanct = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, ALTAR_X, ALTAR_Z)
-        if d_sanct < 12.2f32 && w.enemies[i].hp >= w.enemies[i].max_hp - 0.1f32 {
-            let nx = if d_sanct > 0.01f32 { w.enemies[i].x / d_sanct } else { 1.0f32 }
-            let nz = if d_sanct > 0.01f32 { w.enemies[i].z / d_sanct } else { 0.0f32 }
-            w.enemies[i].x = nx * 12.2f32
-            w.enemies[i].z = nz * 12.2f32
+        // Sacred Taiji Spirit Altar Sanctuary Ward (Overworld only!)
+        if w.zone == ZONE_OVERWORLD {
+            let d_sanct = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, ALTAR_X, ALTAR_Z)
+            if d_sanct < 12.2f32 && w.enemies[i].hp >= w.enemies[i].max_hp - 0.1f32 {
+                let nx = if d_sanct > 0.01f32 { w.enemies[i].x / d_sanct } else { 1.0f32 }
+                let nz = if d_sanct > 0.01f32 { w.enemies[i].z / d_sanct } else { 0.0f32 }
+                w.enemies[i].x = nx * 12.2f32
+                w.enemies[i].z = nz * 12.2f32
+            }
         }
-        // Keep inside playable valley
+        // Keep inside playable valley or dungeon sanctuary
+        let max_r = if w.zone == ZONE_OVERWORLD { PLAYABLE_RADIUS - 4.0f32 } else { DUNGEON_RADIUS - 2.5f32 }
         let r = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
-        if r > PLAYABLE_RADIUS - 4.0f32 {
-            let s = (PLAYABLE_RADIUS - 4.0f32) / r
+        if r > max_r {
+            let s = max_r / r
             w.enemies[i].x *= s
             w.enemies[i].z *= s
         }
-        let ground = terrain_height(w.enemies[i].x, w.enemies[i].z)
+        let ground = if w.zone == ZONE_OVERWORLD { terrain_height(w.enemies[i].x, w.enemies[i].z) } else { DUNGEON_FLOOR_Y }
         let hover = if kind == ENEMY_WRAITH {
             2.1f32 + std.f32.sin(w.enemies[i].phase * 2.5f32) * 0.45f32
         } else if kind == ENEMY_BLOOD_CULT {
@@ -636,7 +713,7 @@ pub fn step_projectiles(mut w: World, dt: f32) {
         }
 
         // Ground hit
-        let th = terrain_height(w.projs[i].x, w.projs[i].z)
+        let th = if w.zone == ZONE_OVERWORLD { terrain_height(w.projs[i].x, w.projs[i].z) } else { DUNGEON_FLOOR_Y }
         if w.projs[i].y < th + 0.15f32 {
             w.projs[i].active = 0
             spawn_burst(mut w, 6, 0, w.projs[i].x, th + 0.3f32, w.projs[i].z, 4.0, 1.0, 0.24, 0.16, 0.24, 0.35)
@@ -690,6 +767,91 @@ pub fn step_particles_and_bolts(mut w: World, dt: f32) {
             }
         }
         w.particles[i].a = clampf(w.particles[i].life / w.particles[i].max_life, 0.0, 1.0)
+    }
+}
+
+/// Handles Secret-Realm Dungeon wave progression, completion treasure drops & 3D portal teleports!
+priv fn step_dungeon_and_portals(mut w: World, dt: f32) {
+    if w.portal_cooldown > 0.0f32 {
+        w.portal_cooldown = clampf(w.portal_cooldown - dt, 0.0, 10.0)
+    }
+
+    if w.zone == ZONE_OVERWORLD {
+        if w.portal_cooldown <= 0.0f32 && w.state == STATE_PLAYING {
+            if v3_dist_xz(w.player.x, w.player.z, PORTAL1_X, PORTAL1_Z) < 2.6f32 {
+                enter_zone(mut w, ZONE_FROST_PALACE)
+                return
+            }
+            if v3_dist_xz(w.player.x, w.player.z, PORTAL2_X, PORTAL2_Z) < 2.6f32 {
+                enter_zone(mut w, ZONE_DEMON_ABYSS)
+                return
+            }
+            if v3_dist_xz(w.player.x, w.player.z, PORTAL3_X, PORTAL3_Z) < 2.6f32 {
+                enter_zone(mut w, ZONE_SWORD_TOMB)
+                return
+            }
+        }
+        return
+    }
+
+    // Inside a Dungeon: check Return Portal at south edge
+    if w.portal_cooldown <= 0.0f32 && w.state == STATE_PLAYING {
+        if v3_dist_xz(w.player.x, w.player.z, EXIT_PORTAL_X, EXIT_PORTAL_Z) < 2.8f32 {
+            enter_zone(mut w, ZONE_OVERWORLD)
+            return
+        }
+    }
+
+    // Count remaining living enemies in current dungeon wave
+    let alive_count: u32 = 0
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive != 0 { alive_count += 1 }
+    }
+    if alive_count == 0 && w.dungeon_wave >= 1 && w.dungeon_wave <= 3 {
+        w.dungeon_wave_timer += dt
+        if w.dungeon_wave < 3 {
+            if w.dungeon_wave_timer >= 1.25f32 {
+                w.dungeon_wave += 1
+                w.dungeon_wave_timer = 0.0f32
+                spawn_dungeon_wave(mut w, w.zone, w.dungeon_wave)
+                set_notice(mut w, NOTICE_DUNGEON_WAVE, w.dungeon_wave)
+            }
+        } else {
+            // Wave 3 Dungeon Sovereign Boss defeated -> SECRET REALM CLEARED!
+            w.dungeon_wave = 4
+            w.dungeon_wave_timer = 0.0f32
+            let bit = 1u32 << (w.zone - 1)
+            w.dungeons_cleared |= bit
+            let xp_bonus = if w.zone == ZONE_FROST_PALACE { 320.0f32 } else if w.zone == ZONE_DEMON_ABYSS { 520.0f32 } else { 850.0f32 }
+            let stone_bonus = if w.zone == ZONE_FROST_PALACE { 50u32 } else if w.zone == ZONE_DEMON_ABYSS { 80u32 } else { 150u32 }
+            gain_xp(mut w, xp_bonus)
+            w.player.spirit_stones += stone_bonus
+            w.player.score += stone_bonus * 25
+            w.player.hp = w.player.max_hp
+            w.player.qi = w.player.max_qi
+            w.player.bottle_charge = 100.0
+            w.sfx_mask |= SFX_DUNGEON_CLEAR
+            w.cam.shake = 0.78
+            set_notice(mut w, NOTICE_DUNGEON_CLEAR, w.zone)
+            spawn_burst(mut w, 38, 0, 0.0, DUNGEON_FLOOR_Y + 2.0f32, 0.0, 12.5, 1.0, 0.88, 0.34, 0.42, 1.2)
+
+            // Spawn 4 glowing Matured Golden Celestial Fruits (天靈果) around the sanctuary center as clear treasure!
+            for k in 0..4u64 {
+                let a = (k.to_f32() / 4.0f32) * TAU + 0.78f32
+                let idx = 6 + k
+                w.herbs[idx] = SpiritHerb {
+                    active: 1,
+                    kind: 2,
+                    matured: 1,
+                    x: std.f32.cos(a) * 5.2f32,
+                    y: DUNGEON_FLOOR_Y,
+                    z: std.f32.sin(a) * 5.2f32,
+                    respawn_timer: 9999.0,
+                    phase: k.to_f32() * 1.4f32,
+                }
+            }
+            update_quest_stage(mut w)
+        }
     }
 }
 
@@ -776,7 +938,7 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
 
     // Passive Qi & Palm Heaven Bottle lunar-essence recharge
     let altar_dist = v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z)
-    let on_altar = altar_dist < 9.0f32
+    let on_altar = (w.zone == ZONE_OVERWORLD && altar_dist < 9.0f32) || (w.zone != ZONE_OVERWORLD && w.dungeon_wave == 4 && altar_dist < 12.0f32)
     let qi_regen = (if on_altar { 10.0f32 } else { 5.2f32 }) * (1.0f32 + w.player.realm.to_f32() * 0.14f32)
     w.player.qi = clampf(w.player.qi + qi_regen * dt, 0.0, w.player.max_qi)
     w.player.bottle_charge = clampf(w.player.bottle_charge + dt * 2.8f32, 0.0, 100.0)
@@ -916,43 +1078,58 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     w.player.y += w.player.vy * dt
     w.player.z += w.player.vz * dt
 
-    // Clamp to playable Xianxia mountain valley
+    // Clamp to playable Xianxia mountain valley or Secret-Realm Dungeon sanctuary
+    let play_r = if w.zone == ZONE_OVERWORLD { PLAYABLE_RADIUS } else { DUNGEON_RADIUS }
     let pr = std.f32.sqrt(w.player.x * w.player.x + w.player.z * w.player.z)
-    if pr > PLAYABLE_RADIUS {
-        let s = PLAYABLE_RADIUS / pr
+    if pr > play_r {
+        let s = play_r / pr
         w.player.x *= s
         w.player.z *= s
     }
 
-    // Solid architectural collision: Song Cliff Pagoda stone base & Paifang gate pillars
-    if w.player.y < PAGODA_Y + 13.5f32 {
-        let dx = w.player.x - PAGODA_X
-        let dz = w.player.z - PAGODA_Z
-        let d = std.f32.sqrt(dx * dx + dz * dz)
-        let min_r = 6.5f32
-        if d < min_r {
-            let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
-            let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
-            w.player.x = PAGODA_X + nx * min_r
-            w.player.z = PAGODA_Z + nz * min_r
-        }
-    }
-    if w.player.y < terrain_height(0.0, -14.5) + 6.5f32 {
-        let cols: [f32; 4] = [-5.7, -3.2, 3.2, 5.7]
-        for c in 0..4u64 {
-            let dx = w.player.x - cols[c]
-            let dz = w.player.z - (-14.5f32)
+    // Solid architectural collision: Overworld Song Cliff Pagoda & Paifang gate pillars (or Dungeon Northern Sanctum)
+    if w.zone == ZONE_OVERWORLD {
+        if w.player.y < PAGODA_Y + 13.5f32 {
+            let dx = w.player.x - PAGODA_X
+            let dz = w.player.z - PAGODA_Z
             let d = std.f32.sqrt(dx * dx + dz * dz)
-            if d < 1.05f32 && d > 0.001f32 {
-                w.player.x = cols[c] + (dx / d) * 1.05f32
-                w.player.z = -14.5f32 + (dz / d) * 1.05f32
+            let min_r = 6.5f32
+            if d < min_r {
+                let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
+                let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
+                w.player.x = PAGODA_X + nx * min_r
+                w.player.z = PAGODA_Z + nz * min_r
+            }
+        }
+        if w.player.y < terrain_height(0.0, -14.5) + 6.5f32 {
+            let cols: [f32; 4] = [-5.7, -3.2, 3.2, 5.7]
+            for c in 0..4u64 {
+                let dx = w.player.x - cols[c]
+                let dz = w.player.z - (-14.5f32)
+                let d = std.f32.sqrt(dx * dx + dz * dz)
+                if d < 1.05f32 && d > 0.001f32 {
+                    w.player.x = cols[c] + (dx / d) * 1.05f32
+                    w.player.z = -14.5f32 + (dz / d) * 1.05f32
+                }
+            }
+        }
+    } else if w.zone == ZONE_FROST_PALACE || w.zone == ZONE_SWORD_TOMB {
+        if w.player.y < DUNGEON_FLOOR_Y + 14.0f32 {
+            let dx = w.player.x
+            let dz = w.player.z - (-23.5f32)
+            let d = std.f32.sqrt(dx * dx + dz * dz)
+            if d < 5.6f32 {
+                let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
+                let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
+                w.player.x = nx * 5.6f32
+                w.player.z = -23.5f32 + nz * 5.6f32
             }
         }
     }
 
-    // Terrain + Floating Peak surface landing & water buoyancy
-    let floor_y = support_height(w.player.x, w.player.y, w.player.z)
-    let min_y = if floor_y < WATER_Y - 0.12f32 { WATER_Y - 0.12f32 } else { floor_y }
+    // Terrain + Floating Peak / Dungeon Arena surface landing & water buoyancy
+    let floor_y = zone_ground_height(w.zone, w.player.x, w.player.y, w.player.z)
+    let min_y = if w.zone == ZONE_OVERWORLD && floor_y < WATER_Y - 0.12f32 { WATER_Y - 0.12f32 } else { floor_y }
     if w.player.y <= min_y {
         w.player.y = min_y
         if w.player.vy < 0.0f32 { w.player.vy = 0.0 }
@@ -968,21 +1145,41 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         if w.player.vy > 0.0f32 { w.player.vy = 0.0 }
     }
 
-    // Ambient drifting glowing battlefield embers & golden maple leaves + high-speed cyan/gold sky sword-light comets (ref_00_07_0!)
+    // Zone-specific atmospheric particles (autumn leaves/embers in Valley, frost snow in Frost Palace, crimson/violet abyss motes, thunder sparks!)
     if w.tick % 4 == 0 {
         let lx = w.player.x + rng_range(mut w.rng, -24.0, 24.0)
         let lz = w.player.z + rng_range(mut w.rng, -24.0, 24.0)
-        let ly = terrain_height(lx, lz) + rng_range(mut w.rng, 1.8, 10.5)
-        let is_ember = (w.tick % 8) == 0
-        let lr = if is_ember { 1.0f32 } else { 0.96f32 }
-        let lg = if is_ember { rng_range(mut w.rng, 0.36, 0.62) } else { rng_range(mut w.rng, 0.62, 0.82) }
-        let lb = if is_ember { 0.10f32 } else { 0.14f32 }
-        spawn_particle(
-            mut w, if is_ember { 0 } else { 2 },
-            lx, ly, lz,
-            rng_range(mut w.rng, 0.8, 2.2), if is_ember { rng_range(mut w.rng, 0.6, 1.8) } else { rng_range(mut w.rng, -0.8, -0.35) }, rng_range(mut w.rng, 0.2, 1.2),
-            lr, lg, lb, if is_ember { rng_range(mut w.rng, 0.10, 0.18) } else { rng_range(mut w.rng, 0.16, 0.26) }, rng_range(mut w.rng, 3.0, 5.5),
-        )
+        let ly = (if w.zone == ZONE_OVERWORLD { terrain_height(lx, lz) } else { DUNGEON_FLOOR_Y }) + rng_range(mut w.rng, 1.8, 10.5)
+        if w.zone == ZONE_FROST_PALACE {
+            spawn_particle(
+                mut w, 0, lx, ly, lz,
+                rng_range(mut w.rng, -0.9, 0.9), rng_range(mut w.rng, -1.2, -0.4), rng_range(mut w.rng, -0.9, 0.9),
+                0.56, 0.94, 1.0, rng_range(mut w.rng, 0.10, 0.18), rng_range(mut w.rng, 3.0, 5.0),
+            )
+        } else if w.zone == ZONE_DEMON_ABYSS {
+            spawn_particle(
+                mut w, 0, lx, ly, lz,
+                rng_range(mut w.rng, -0.8, 0.8), rng_range(mut w.rng, 0.8, 2.2), rng_range(mut w.rng, -0.8, 0.8),
+                0.96, 0.22, 0.56, rng_range(mut w.rng, 0.12, 0.22), rng_range(mut w.rng, 2.6, 4.5),
+            )
+        } else if w.zone == ZONE_SWORD_TOMB {
+            spawn_particle(
+                mut w, 0, lx, ly, lz,
+                rng_range(mut w.rng, -1.2, 1.2), rng_range(mut w.rng, 1.0, 2.6), rng_range(mut w.rng, -1.2, 1.2),
+                1.0, 0.86, 0.36, rng_range(mut w.rng, 0.11, 0.20), rng_range(mut w.rng, 2.4, 4.2),
+            )
+        } else {
+            let is_ember = (w.tick % 8) == 0
+            let lr = if is_ember { 1.0f32 } else { 0.96f32 }
+            let lg = if is_ember { rng_range(mut w.rng, 0.36, 0.62) } else { rng_range(mut w.rng, 0.62, 0.82) }
+            let lb = if is_ember { 0.10f32 } else { 0.14f32 }
+            spawn_particle(
+                mut w, if is_ember { 0 } else { 2 },
+                lx, ly, lz,
+                rng_range(mut w.rng, 0.8, 2.2), if is_ember { rng_range(mut w.rng, 0.6, 1.8) } else { rng_range(mut w.rng, -0.8, -0.35) }, rng_range(mut w.rng, 0.2, 1.2),
+                lr, lg, lb, if is_ember { rng_range(mut w.rng, 0.10, 0.18) } else { rng_range(mut w.rng, 0.16, 0.26) }, rng_range(mut w.rng, 3.0, 5.5),
+            )
+        }
     }
     // Iconic streaking cyan-blue & molten-amber sky cultivator sword-light comets arcing across the stormy battlefield (ref_00_07_0!)
     if w.tick % 14 == 0 {
@@ -1002,7 +1199,7 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
             0.34, 2.4,
         )
     }
-    if w.tick % 10 == 0 {
+    if w.zone == ZONE_OVERWORLD && w.tick % 10 == 0 {
         let b_idx = ((w.tick / 10) % 4).to_u64()
         let bx = if b_idx == 0 { -5.8f32 } else if b_idx == 1 { 5.8f32 } else if b_idx == 2 { -4.8f32 } else { 4.8f32 }
         let bz = if b_idx < 2 { -12.6f32 } else { -32.2f32 }
@@ -1016,6 +1213,7 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     }
 
     // Step all subsystems
+    step_dungeon_and_portals(mut w, dt)
     step_herbs(mut w, dt)
     step_tribulation(mut w, dt)
     step_flying_swords(mut w, dt)
@@ -1033,17 +1231,20 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     let ideal_x = ideal_look_x + std.f32.sin(w.cam.yaw) * horiz
     let ideal_z = ideal_look_z + std.f32.cos(w.cam.yaw) * horiz
     let ideal_y_raw = ideal_look_y + std.f32.sin(w.cam.pitch) * w.cam.dist + lerpf(0.02f32, 0.55f32, zoom_t)
-    // Keep camera smoothly outside the solid Song Pagoda stone base
-    let cpdx = ideal_x - PAGODA_X
-    let cpdz = ideal_z - PAGODA_Z
-    let cpd = std.f32.sqrt(cpdx * cpdx + cpdz * cpdz)
-    if cpd < 7.2f32 && ideal_y_raw < PAGODA_Y + 14.0f32 {
-        let nx = if cpd > 0.001f32 { cpdx / cpd } else { 0.0f32 }
-        let nz = if cpd > 0.001f32 { cpdz / cpd } else { 1.0f32 }
-        ideal_x = PAGODA_X + nx * 7.2f32
-        ideal_z = PAGODA_Z + nz * 7.2f32
+    // Keep camera smoothly outside the solid Song Pagoda stone base (Overworld)
+    if w.zone == ZONE_OVERWORLD {
+        let cpdx = ideal_x - PAGODA_X
+        let cpdz = ideal_z - PAGODA_Z
+        let cpd = std.f32.sqrt(cpdx * cpdx + cpdz * cpdz)
+        if cpd < 7.2f32 && ideal_y_raw < PAGODA_Y + 14.0f32 {
+            let nx = if cpd > 0.001f32 { cpdx / cpd } else { 0.0f32 }
+            let nz = if cpd > 0.001f32 { cpdz / cpd } else { 1.0f32 }
+            ideal_x = PAGODA_X + nx * 7.2f32
+            ideal_z = PAGODA_Z + nz * 7.2f32
+        }
     }
-    let cam_floor = terrain_height(ideal_x, ideal_z) + lerpf(0.75f32, 1.4f32, zoom_t)
+    let cam_ground = if w.zone == ZONE_OVERWORLD { terrain_height(ideal_x, ideal_z) } else { DUNGEON_FLOOR_Y }
+    let cam_floor = cam_ground + lerpf(0.75f32, 1.4f32, zoom_t)
     let ideal_y = if ideal_y_raw < cam_floor { cam_floor } else { ideal_y_raw }
 
     let cf = clampf(dt * 9.0f32, 0.0, 1.0)

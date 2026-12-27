@@ -186,7 +186,7 @@ pub fn step_tribulation(mut w: World, dt: f32) {
             // STRIKE! Nine-Heavens Tribulation Lightning!
             let tx = w.trib.warn_x
             let tz = w.trib.warn_z
-            let ty = terrain_height(tx, tz)
+            let ty = if w.zone == ZONE_OVERWORLD { terrain_height(tx, tz) } else { DUNGEON_FLOOR_Y }
             spawn_bolt(mut w, 1, tx, ty, tz, 34.0, 0.55)
             spawn_burst(mut w, 26, 1, tx, ty + 1.2f32, tz, 13.0, 0.84, 0.52, 1.0, 0.38, 0.72)
             spawn_burst(mut w, 14, 0, tx, ty + 0.6f32, tz, 8.5, 1.0, 0.92, 0.55, 0.35, 0.55)

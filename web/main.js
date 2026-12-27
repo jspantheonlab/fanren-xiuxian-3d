@@ -56,6 +56,27 @@ const QUESTS = [
   },
 ];
 
+const ZONES = [
+  { id: 0, zh: "黃楓谷", en: "Yellow Maple Valley" },
+  { id: 1, zh: "虛天冰殿", en: "Xu Tian Frost Palace" },
+  { id: 2, zh: "墜魔古淵", en: "Fallen Demon Abyss" },
+  { id: 3, zh: "九霄劍塚", en: "Nine-Heavens Sword Tomb" },
+];
+
+const BGM_TRACKS = [
+  { id: 0, name: "黃楓雲海", dur: 24 },
+  { id: 1, name: "虛天冰殿", dur: 20 },
+  { id: 2, name: "墜魔古淵", dur: 20 },
+  { id: 3, name: "血禁雷劫", dur: 20 },
+];
+
+const BOSS_INFO = {
+  1: { zh: "血禁魔尊 · 墨蛟王", en: "Ink-Blood Dragon Sovereign" },
+  2: { zh: "虛天冰尊 · 玄骨寒驪", en: "Xuan Gu Frost Sovereign" },
+  3: { zh: "墜魔古魔 · 血焰魔君", en: "Ancient Devil Sovereign" },
+  4: { zh: "九霄劍龍 · 太古雷蛟", en: "Primordial Thunder Dragon" },
+};
+
 function formatNotice(code, val) {
   switch (code) {
     case 1: {
@@ -71,7 +92,7 @@ function formatNotice(code, val) {
     case 5:
       return "🐉 血色禁地劇震！「墨蛟王」蘇醒！";
     case 6:
-      return "⚔ 斬殺血禁魔尊 · 墨蛟王！獲得太古妖丹！";
+      return "⚔ 斬殺秘境魔尊！獲得太古妖丹！";
     case 7:
       return "✨ 九霄天光降臨！化神大圓滿 · 飛升靈界！ ✨";
     case 8:
@@ -80,6 +101,18 @@ function formatNotice(code, val) {
       return "❂ 大庚劍陣 · 展開！";
     case 11:
       return "⚡ 辟邪神雷 · 誅邪！";
+    case 12: {
+      const zn = ZONES[Math.min(val, ZONES.length - 1)];
+      return `⛩ 踏入秘境【${zn.zh}】· ${zn.en}！斬盡三波妖魔！`;
+    }
+    case 13:
+      return val >= 3 ? "🔥 秘境最終首領降臨！迎戰太古魔尊！" : `⚔ 秘境試煉 · 第 ${val} / 3 波妖潮現身！`;
+    case 14: {
+      const zn = ZONES[Math.min(val, ZONES.length - 1)];
+      return `✨ 【${zn.zh}】破境成功！天靈果現世，修為大進！ ✨`;
+    }
+    case 15:
+      return "✦ 空間傳送完成 · 歸返黃楓谷 ✦";
     default:
       return "";
   }
@@ -91,9 +124,40 @@ class BloodAudioEngine {
     this.ctx = null;
     this.muted = false;
     this.sfxBuffers = new Map();
-    this.bgmSource = null;
-    this.bgmGain = null;
+    this.bgmBuffers = new Map();
+    this.bgmMaster = null;
+    this.activeTrack = -1;
+    this.overrideTrack = -1;
+    this.activeNode = null;
+    this.activeGain = null;
     this.ready = false;
+    this.sr = 22050;
+  }
+
+  _synthTrackBuffer(trackId) {
+    if (this.bgmBuffers.has(trackId)) return this.bgmBuffers.get(trackId);
+    const meta = BGM_TRACKS[trackId] || BGM_TRACKS[0];
+    const len = this.sr * meta.dur;
+    const ptr = this.wasm.blood_alloc(len * 4, 16) >>> 0;
+    const fn = this.wasm.fanren_synth_bgm_track || ((_, sr, p, n) => this.wasm.fanren_synth_bgm(sr, p, n));
+    const written = fn(trackId, this.sr, ptr, len) >>> 0;
+    let buf = null;
+    if (written > 0) {
+      // Create lush subtle stereo width by offsetting R channel by 11ms (Haas concert-hall image!)
+      buf = this.ctx.createBuffer(2, written, this.sr);
+      const pcm = new Float32Array(this.wasm.memory.buffer, ptr, written);
+      const chL = buf.getChannelData(0);
+      const chR = buf.getChannelData(1);
+      chL.set(pcm);
+      const haas = Math.floor(this.sr * 0.011);
+      for (let i = 0; i < written; i++) {
+        const j = i >= haas ? i - haas : i + written - haas;
+        chR[i] = pcm[i] * 0.72 + pcm[j] * 0.28;
+      }
+      this.bgmBuffers.set(trackId, buf);
+    }
+    this.wasm.blood_free(ptr, len * 4);
+    return buf;
   }
 
   init() {
@@ -104,12 +168,12 @@ class BloodAudioEngine {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     this.ctx = new AudioCtx();
-    const sr = 22050;
+    const sr = this.sr;
 
-    // Synthesize all 11 SFX buffers directly inside Blood WASM!
-    const sfxMax = Math.floor(sr * 1.7);
+    // Synthesize all 13 SFX buffers directly inside Blood WASM!
+    const sfxMax = Math.floor(sr * 1.9);
     const sfxPtr = this.wasm.blood_alloc(sfxMax * 4, 16) >>> 0;
-    for (let id = 0; id < 11; id++) {
+    for (let id = 0; id < 13; id++) {
       const count = this.wasm.fanren_synth_sfx(id, sr, sfxPtr, sfxMax) >>> 0;
       if (count > 0) {
         const buf = this.ctx.createBuffer(1, count, sr);
@@ -120,49 +184,83 @@ class BloodAudioEngine {
     }
     this.wasm.blood_free(sfxPtr, sfxMax * 4);
 
-    // Synthesize 16-second 《凡人修仙傳》 Dizi Flute + Guzheng Xianxia Theme directly inside Blood WASM!
-    const bgmLen = sr * 16;
-    const bgmPtr = this.wasm.blood_alloc(bgmLen * 4, 16) >>> 0;
-    const written = this.wasm.fanren_synth_bgm(sr, bgmPtr, bgmLen) >>> 0;
-    if (written > 0) {
-      const bgmBuf = this.ctx.createBuffer(1, written, sr);
-      bgmBuf.getChannelData(0).set(new Float32Array(this.wasm.memory.buffer, bgmPtr, written));
-      this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = this.muted ? 0 : 0.24;
-      this.bgmGain.connect(this.ctx.destination);
-      const src = this.ctx.createBufferSource();
-      src.buffer = bgmBuf;
-      src.loop = true;
-      src.connect(this.bgmGain);
-      src.start();
-      this.bgmSource = src;
-    }
-    this.wasm.blood_free(bgmPtr, bgmLen * 4);
+    // Master BGM bus with warm high-shelf softening & smooth crossfade support
+    this.bgmMaster = this.ctx.createGain();
+    this.bgmMaster.gain.value = this.muted ? 0 : 0.30;
+    const tone = this.ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.value = 6800;
+    this.bgmMaster.connect(tone);
+    tone.connect(this.ctx.destination);
+
     this.ready = true;
+    this.setTrack(this.overrideTrack >= 0 ? this.overrideTrack : 0);
+  }
+
+  setTrack(trackId) {
+    const target = this.overrideTrack >= 0 ? this.overrideTrack : trackId;
+    if (!this.ready || target === this.activeTrack) return;
+    const buf = this._synthTrackBuffer(target);
+    if (!buf) return;
+    const now = this.ctx.currentTime;
+
+    // Fade out previous track smoothly over 1.35s
+    if (this.activeNode && this.activeGain) {
+      const oldNode = this.activeNode;
+      const oldGain = this.activeGain;
+      try {
+        oldGain.gain.cancelScheduledValues(now);
+        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+        oldGain.gain.linearRampToValueAtTime(0.0001, now + 1.35);
+        oldNode.stop(now + 1.45);
+      } catch {}
+    }
+
+    // Fade in new Blood-synthesized Xianxia track smoothly over 1.35s
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(1.0, now + 1.35);
+    g.connect(this.bgmMaster);
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(g);
+    src.start(now);
+    this.activeNode = src;
+    this.activeGain = g;
+    this.activeTrack = target;
+  }
+
+  setOverride(trackId) {
+    this.overrideTrack = trackId;
+    if (this.ready && trackId >= 0) this.setTrack(trackId);
   }
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.bgmGain) this.bgmGain.gain.value = this.muted ? 0 : 0.24;
+    if (this.bgmMaster && this.ctx) {
+      this.bgmMaster.gain.setTargetAtTime(this.muted ? 0 : 0.30, this.ctx.currentTime, 0.08);
+    }
     return this.muted;
   }
 
   playMask(mask) {
     if (!this.ready || this.muted || mask === 0) return;
-    // Map SFX bit flags to Blood synth_sfx IDs
     const map = [
-      [1, 0, 0.28],     // SFX_SWORD
-      [2, 1, 0.36],     // SFX_ARRAY
-      [4, 2, 0.42],     // SFX_THUNDER
-      [8, 3, 0.36],     // SFX_BOTTLE
-      [16, 4, 0.36],    // SFX_SHIELD
-      [32, 5, 0.34],    // SFX_HERB
-      [64, 6, 0.22],    // SFX_HIT
-      [128, 7, 0.48],   // SFX_BREAKTHROUGH
-      [256, 2, 0.46],   // SFX_TRIBULATION
-      [512, 8, 0.32],   // SFX_HURT
-      [1024, 9, 0.44],  // SFX_BOSS_ROAR
-      [2048, 10, 0.26], // SFX_FLIGHT
+      [1, 0, 0.28],      // SFX_SWORD
+      [2, 1, 0.36],      // SFX_ARRAY
+      [4, 2, 0.42],      // SFX_THUNDER
+      [8, 3, 0.36],      // SFX_BOTTLE
+      [16, 4, 0.36],     // SFX_SHIELD
+      [32, 5, 0.34],     // SFX_HERB
+      [64, 6, 0.22],     // SFX_HIT
+      [128, 7, 0.48],    // SFX_BREAKTHROUGH
+      [256, 2, 0.46],    // SFX_TRIBULATION
+      [512, 8, 0.32],    // SFX_HURT
+      [1024, 9, 0.44],   // SFX_BOSS_ROAR
+      [2048, 10, 0.26],  // SFX_FLIGHT
+      [4096, 11, 0.42],  // SFX_PORTAL
+      [8192, 12, 0.50],  // SFX_DUNGEON_CLEAR
     ];
     for (const [bit, id, vol] of map) {
       if ((mask & bit) !== 0) {
@@ -478,9 +576,33 @@ async function boot() {
   document.getElementById("btn-breakthrough").addEventListener("click", () => {
     pulseMask |= IN_BREAKTHROUGH;
   });
+  const dungeonModal = document.getElementById("dungeon-modal");
   document.getElementById("btn-help").addEventListener("click", () => {
     document.getElementById("vrm-modal").classList.add("hidden");
+    dungeonModal.classList.add("hidden");
     document.getElementById("help-modal").classList.toggle("hidden");
+  });
+  document.getElementById("btn-dungeons").addEventListener("click", () => {
+    audio.init();
+    document.getElementById("vrm-modal").classList.add("hidden");
+    document.getElementById("help-modal").classList.add("hidden");
+    dungeonModal.classList.toggle("hidden");
+  });
+  document.querySelectorAll("[data-enter-zone]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const z = Number(btn.dataset.enterZone);
+      if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, z);
+      dungeonModal.classList.add("hidden");
+    });
+  });
+  document.querySelectorAll("[data-bgm-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const tid = Number(btn.dataset.bgmPick);
+      audio.setOverride(tid);
+      document.querySelectorAll("[data-bgm-pick]").forEach((c) => c.classList.toggle("active", c === btn));
+    });
   });
   const vrmModal = document.getElementById("vrm-modal");
   const vrmStatus = document.getElementById("vrm-status");
@@ -493,6 +615,7 @@ async function boot() {
   };
   document.getElementById("btn-vrm").addEventListener("click", () => {
     document.getElementById("help-modal").classList.add("hidden");
+    dungeonModal.classList.add("hidden");
     vrmModal.classList.toggle("hidden");
   });
   const loadCustomVrmFile = async (slot, file) => {
@@ -602,8 +725,12 @@ async function boot() {
     },
     getHud: () => {
       wasm.fanren_pack_hud(worldPtr, hudPtr, HUD_FLOATS);
-      return Array.from(new Float32Array(wasm.memory.buffer, hudPtr, 48));
+      return Array.from(new Float32Array(wasm.memory.buffer, hudPtr, HUD_FLOATS));
     },
+    enterZone: (z) => {
+      if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, z >>> 0);
+    },
+    audioEngine: audio,
     vrmReady: () => vrmBoot.then(() => ({
       han_li: Boolean(renderer.vrm.slots.han_li),
       blood_cult: Boolean(renderer.vrm.slots.blood_cult),
@@ -641,8 +768,15 @@ async function boot() {
     btnBreak: document.getElementById("btn-breakthrough"),
     altarPill: document.getElementById("altar-pill"),
     bossPanel: document.getElementById("boss-panel"),
+    bossNameZh: document.getElementById("boss-name-zh"),
+    bossNameEn: document.getElementById("boss-name-en"),
     bossFill: document.getElementById("boss-fill"),
     bossHpText: document.getElementById("boss-hp-text"),
+    zonePill: document.getElementById("zone-pill"),
+    zoneName: document.getElementById("zone-name"),
+    zoneWave: document.getElementById("zone-wave"),
+    zoneBgm: document.getElementById("zone-bgm"),
+    dungeonProg: document.getElementById("dungeon-prog"),
     tribPanel: document.getElementById("trib-panel"),
     tribSub: document.getElementById("trib-sub"),
     noticeBanner: document.getElementById("notice-banner"),
@@ -671,37 +805,45 @@ async function boot() {
 
   function drawMinimap(hud) {
     const ctx = el.minimap;
-    const W = 144, H = 144, cx = 72, cy = 72, scale = 0.88;
+    const W = 144, H = 144, cx = 72, cy = 72;
+    const zone = Math.round(hud[150] || 0);
+    const scale = zone === 0 ? 0.88 : 1.72;
     ctx.clearRect(0, 0, W, H);
 
     // Compass rings
-    ctx.strokeStyle = "rgba(240, 202, 107, 0.16)";
+    ctx.strokeStyle = zone === 1 ? "rgba(86, 224, 248, 0.28)" : zone === 2 ? "rgba(230, 68, 122, 0.28)" : zone === 3 ? "rgba(248, 208, 86, 0.30)" : "rgba(240, 202, 107, 0.16)";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 58, 0, Math.PI * 2); ctx.stroke();
 
-    // Landmarks: Jade Pond (24,12), Pagoda (0,-36), Blood Ridge (-34,-6), Taiji Altar (0,0)
     const toMap = (x, z) => [cx + x * scale, cy + z * scale];
 
-    // Jade Pond
-    const [px, pz] = toMap(24, 12);
-    ctx.fillStyle = "rgba(48, 178, 186, 0.35)";
-    ctx.beginPath(); ctx.arc(px, pz, 13, 0, Math.PI * 2); ctx.fill();
+    if (zone === 0) {
+      // Jade Pond
+      const [px, pz] = toMap(24, 12);
+      ctx.fillStyle = "rgba(48, 178, 186, 0.35)";
+      ctx.beginPath(); ctx.arc(px, pz, 13, 0, Math.PI * 2); ctx.fill();
 
-    // Blood Ridge
-    const [bx, bz] = toMap(-34, -6);
-    ctx.strokeStyle = "rgba(230, 65, 72, 0.65)";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(bx, bz, 11, 0, Math.PI * 2); ctx.stroke();
+      // Blood Ridge
+      const [bx, bz] = toMap(-34, -6);
+      ctx.strokeStyle = "rgba(230, 65, 72, 0.65)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(bx, bz, 11, 0, Math.PI * 2); ctx.stroke();
 
-    // Pagoda
-    const [gx, gz] = toMap(0, -36);
-    ctx.fillStyle = "#f0ca6b";
-    ctx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
+      // Pagoda
+      const [gx, gz] = toMap(0, -36);
+      ctx.fillStyle = "#f0ca6b";
+      ctx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
 
-    // Taiji Altar
-    ctx.fillStyle = "#3ce8b5";
-    ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+      // Taiji Altar
+      ctx.fillStyle = "#3ce8b5";
+      ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Circular Dungeon Sanctuary perimeter
+      ctx.strokeStyle = zone === 1 ? "rgba(80, 225, 255, 0.55)" : zone === 2 ? "rgba(235, 72, 118, 0.55)" : "rgba(255, 212, 88, 0.60)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, 33 * scale, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // Blips from Blood HUD buffer
     const blips = Math.floor(hud[47]);
@@ -724,6 +866,11 @@ async function boot() {
         ctx.lineTo(mx - 5.5, mz);
         ctx.closePath();
         ctx.fill();
+      } else if (kind >= 4 && kind <= 7) {
+        // Spatial Rift Dungeon Portals (4=Frost Cyan, 5=Abyss Violet, 6=Sword Tomb Gold, 7=Return Emerald)
+        ctx.strokeStyle = kind === 4 ? "#4ee8ff" : kind === 5 ? "#f452d6" : kind === 6 ? "#ffd954" : "#3ce8b5";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(mx, mz, 4.4, 0, Math.PI * 2); ctx.stroke();
       }
     }
 
@@ -797,13 +944,51 @@ async function boot() {
     el.btnBreak.classList.toggle("hidden", hud[24] < 0.5);
     el.altarPill.classList.toggle("hidden", hud[39] < 0.5);
 
-    // Boss bar
+    // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses!)
     const bossOn = hud[36] > 0.5;
     el.bossPanel.classList.toggle("hidden", !bossOn);
     if (bossOn) {
+      const bKind = Math.round(hud[155] || 1);
+      const bInfo = BOSS_INFO[bKind] || BOSS_INFO[1];
+      if (el.bossNameZh) el.bossNameZh.textContent = bInfo.zh;
+      if (el.bossNameEn) el.bossNameEn.textContent = bInfo.en;
       const bhp = Math.max(0, hud[37]), bmax = Math.max(1, hud[38]);
       el.bossFill.style.width = `${(bhp / bmax) * 100}%`;
       el.bossHpText.textContent = `${Math.round(bhp)} / ${Math.round(bmax)}`;
+    }
+
+    // Secret-Realm Dungeon Wave Pill, Clear Badges & Adaptive BGM Track Crossfade!
+    const curZone = Math.round(hud[150] || 0);
+    const curWave = Math.round(hud[151] || 0);
+    const remEnemies = Math.round(hud[152] || 0);
+    const clearedMask = Math.round(hud[153] || 0);
+    const desiredTrack = Math.round(hud[154] || 0);
+    if (audio.ready) audio.setTrack(desiredTrack);
+
+    const clearedCount = ((clearedMask & 1) ? 1 : 0) + ((clearedMask & 2) ? 1 : 0) + ((clearedMask & 4) ? 1 : 0);
+    if (el.dungeonProg) el.dungeonProg.textContent = `${clearedCount}/3`;
+    if (el.zonePill) {
+      el.zonePill.classList.toggle("hidden", curZone === 0);
+      if (curZone > 0) {
+        const zInfo = ZONES[Math.min(curZone, ZONES.length - 1)];
+        const tInfo = BGM_TRACKS[audio.activeTrack >= 0 ? audio.activeTrack : desiredTrack] || BGM_TRACKS[0];
+        el.zoneName.textContent = zInfo.zh;
+        el.zoneWave.textContent = curWave >= 4 ? "✦ 秘境已破 · 南門歸返" : `第 ${curWave}/3 波 · 餘 ${remEnemies} 妖`;
+        el.zoneBgm.textContent = `♪ ${tInfo.name}`;
+      }
+    }
+    const defaultTags = { 1: "煉氣後期", 2: "築基~結丹", 3: "結丹~元嬰" };
+    for (let z = 0; z < 4; z++) {
+      const row = document.querySelector(`[data-zone-card="${z}"]`);
+      if (row) row.classList.toggle("active-zone", z === curZone);
+      if (z >= 1) {
+        const tag = document.getElementById(`d-tag-${z}`);
+        const isClr = (clearedMask & (1 << (z - 1))) !== 0;
+        if (tag) {
+          tag.classList.toggle("cleared", isClr);
+          tag.textContent = isClr ? "✓ 已破境" : defaultTags[z];
+        }
+      }
     }
 
     // Heavenly Tribulation bar

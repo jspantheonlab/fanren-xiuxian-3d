@@ -4,6 +4,7 @@ priv fn make_test_world() -> World {
     let w = World {
         state: 0, tick: 0, time: 0.0, rng: 1, prev_buttons: 0, sfx_mask: 0,
         notice_code: 0, notice_timer: 0.0, notice_value: 0, quest_stage: 0, boss_announced: 0, particle_cursor: 0,
+        zone: 0, dungeon_wave: 0, dungeon_wave_timer: 0.0, dungeons_cleared: 0, portal_cooldown: 0.0,
         player: Player {
             x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, yaw: 0.0,
             hp: 1.0, max_hp: 1.0, qi: 1.0, max_qi: 1.0, xp: 0.0, xp_need: 1.0,
@@ -193,9 +194,9 @@ test "Ink-Blood Dragon Boss defeat and Immortal Ascension reach STATE_VICTORY" {
     assert realm_sword_count(w.player.realm) == 24
 }
 
-test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM" {
+test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM across all SFX and 4 BGM tracks" {
     let buf = Vec.filled<f32>(22050, 0.0)
-    for id in 0..11u32 {
+    for id in 0..13u32 {
         let count = synth_sfx(id, 22050.0, mut buf)
         assert count > 1000u32
         let peak = 0.0f32
@@ -206,7 +207,44 @@ test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM" {
         }
         assert peak > 0.05f32
     }
-    let bgm = Vec.filled<f32>(22050, 0.0)
-    let bn = synth_bgm_loop(22050.0, mut bgm)
-    assert bn == 22050u32
+    let bgm = Vec.filled<f32>(22050 * 4, 0.0)
+    for tr in 0..4u32 {
+        let bn = synth_bgm_track(tr, 22050.0, mut bgm)
+        assert bn == 88200u32
+        let peak = 0.0f32
+        for i in 0..bn.to_u64() {
+            let v = bgm[i].abs()
+            assert v <= 1.0f32
+            if v > peak { peak = v }
+        }
+        assert peak > 0.08f32
+    }
+}
+
+test "all 3 Secret-Realm Dungeons advance waves, spawn bosses, grant clear seals, and return to Overworld" {
+    let w = make_test_world()
+    for z in 1..=3u32 {
+        enter_zone(mut w, z)
+        assert w.zone == z
+        assert w.dungeon_wave == 1
+        // Clear Wave 1 -> advances to Wave 2
+        for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+        for _ in 0..90u64 { world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0) }
+        assert w.dungeon_wave == 2
+        // Clear Wave 2 -> advances to Wave 3 Boss!
+        for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+        for _ in 0..90u64 { world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0) }
+        assert w.dungeon_wave == 3
+        assert w.enemies[15].alive == 1
+        assert is_boss_kind(w.enemies[15].kind.to_u32())
+        // Clear Wave 3 Boss & escorts -> Dungeon Cleared!
+        for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+        world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+        assert w.dungeon_wave == 4
+        assert (w.dungeons_cleared & (1u32 << (z - 1))) != 0
+    }
+    assert w.dungeons_cleared == 7u32
+    enter_zone(mut w, ZONE_OVERWORLD)
+    assert w.zone == ZONE_OVERWORLD
+    assert w.dungeon_wave == 0
 }

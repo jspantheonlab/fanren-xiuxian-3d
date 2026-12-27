@@ -25,10 +25,17 @@ pub const SWORD_RIDE: u32 = 4
 
 // Enemy kinds
 pub const ENEMY_NONE: u32 = 0
-pub const ENEMY_MANTIS: u32 = 1      // 金背妖螳 (Gold-Back Demon Mantis)
-pub const ENEMY_BLOOD_CULT: u32 = 2  // 血影魔修 (Blood-Shadow Demonic Cultivator)
-pub const ENEMY_WRAITH: u32 = 3      // 陰冥鬼魅 (Nether Wraith)
-pub const ENEMY_DRAGON_BOSS: u32 = 4 // 血禁魔尊 · 墨蛟王 (Ancient Ink-Blood Dragon Boss)
+pub const ENEMY_MANTIS: u32 = 1       // 金背妖螳 (Gold-Back Demon Mantis)
+pub const ENEMY_BLOOD_CULT: u32 = 2   // 血影魔修 (Blood-Shadow Demonic Cultivator)
+pub const ENEMY_WRAITH: u32 = 3       // 陰冥鬼魅 (Nether Wraith)
+pub const ENEMY_DRAGON_BOSS: u32 = 4  // 血禁魔尊 · 墨蛟王 (Ancient Ink-Blood Dragon Boss)
+pub const ENEMY_BOSS_FROST: u32 = 5   // 虛天冰尊 · 玄骨寒驪 (Xu Tian Frost Palace Boss)
+pub const ENEMY_BOSS_ABYSS: u32 = 6   // 墜魔古魔 · 血焰魔君 (Fallen Demon Abyss Boss)
+pub const ENEMY_BOSS_THUNDER: u32 = 7 // 九霄劍龍 · 太古雷蛟 (Nine-Heavens Sword Tomb Boss)
+
+pub fn is_boss_kind(k: u32) -> bool {
+    k == ENEMY_DRAGON_BOSS || k == ENEMY_BOSS_FROST || k == ENEMY_BOSS_ABYSS || k == ENEMY_BOSS_THUNDER
+}
 
 // Input bitflags passed from browser or test harness
 pub const IN_FORWARD: u32 = 1
@@ -62,6 +69,8 @@ pub const SFX_TRIBULATION: u32 = 256
 pub const SFX_HURT: u32 = 512
 pub const SFX_BOSS_ROAR: u32 = 1024
 pub const SFX_FLIGHT: u32 = 2048
+pub const SFX_PORTAL: u32 = 4096
+pub const SFX_DUNGEON_CLEAR: u32 = 8192
 
 // Banner / notice event codes
 pub const NOTICE_NONE: u32 = 0
@@ -76,6 +85,10 @@ pub const NOTICE_LOW_QI: u32 = 8
 pub const NOTICE_FLIGHT_LOCKED: u32 = 9
 pub const NOTICE_ARRAY_CAST: u32 = 10
 pub const NOTICE_THUNDER_CAST: u32 = 11
+pub const NOTICE_DUNGEON_ENTER: u32 = 12
+pub const NOTICE_DUNGEON_WAVE: u32 = 13
+pub const NOTICE_DUNGEON_CLEAR: u32 = 14
+pub const NOTICE_RETURN_VALLEY: u32 = 15
 
 @repr(C)
 pub struct Player {
@@ -282,6 +295,11 @@ pub struct World {
     pub quest_stage: u32
     pub boss_announced: u32
     pub particle_cursor: u32
+    pub zone: u32
+    pub dungeon_wave: u32
+    pub dungeon_wave_timer: f32
+    pub dungeons_cleared: u32
+    pub portal_cooldown: f32
     pub player: Player
     pub cam: Camera
     pub array: SwordArray
@@ -527,6 +545,11 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
     w.quest_stage = 0
     w.boss_announced = 0
     w.particle_cursor = 0
+    w.zone = ZONE_OVERWORLD
+    w.dungeon_wave = 0
+    w.dungeon_wave_timer = 0.0
+    w.dungeons_cleared = 0
+    w.portal_cooldown = 0.0
 
     let start_y = terrain_height(0.0, 4.5)
     w.player = Player {
@@ -620,4 +643,190 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
     populate_herbs(mut w)
     populate_enemies(mut w)
     populate_scenery(mut w)
+}
+
+priv fn clear_enemies(mut w: World) {
+    for i in 0..MAX_ENEMIES {
+        w.enemies[i] = Enemy {
+            kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
+            home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0,
+            hit_flash: 0.0, respawn_timer: 9999.0, phase: 0.0,
+        }
+    }
+}
+
+priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp: f32, tier: u16) {
+    if idx >= MAX_ENEMIES { return }
+    let y = if kind == ENEMY_BOSS_THUNDER {
+        DUNGEON_FLOOR_Y + 7.2f32
+    } else if kind == ENEMY_WRAITH || kind == ENEMY_BOSS_FROST {
+        DUNGEON_FLOOR_Y + 1.9f32
+    } else if kind == ENEMY_BLOOD_CULT || kind == ENEMY_BOSS_ABYSS {
+        DUNGEON_FLOOR_Y + 0.45f32
+    } else {
+        DUNGEON_FLOOR_Y
+    }
+    w.enemies[idx] = Enemy {
+        kind: kind.to_u8(),
+        alive: 1,
+        tier,
+        x,
+        y,
+        z,
+        vx: 0.0,
+        vz: 0.0,
+        home_x: x,
+        home_z: z,
+        yaw: 0.0,
+        hp,
+        max_hp: hp,
+        atk_cd: 1.1f32 + (idx % 4).to_f32() * 0.35f32,
+        hit_flash: 0.0,
+        respawn_timer: 9999.0,
+        phase: idx.to_f32() * 0.85f32,
+    }
+}
+
+/// Populates one escalating wave (`wave` 1..3) inside Secret-Realm Dungeon `zone` (1..3).
+pub fn spawn_dungeon_wave(mut w: World, zone: u32, wave: u32) {
+    clear_enemies(mut w)
+    let r_scale = 1.0f32 + w.player.realm.to_f32() * 0.14f32
+    let z_mult = if zone == ZONE_FROST_PALACE { 1.0f32 } else if zone == ZONE_DEMON_ABYSS { 1.32f32 } else { 1.72f32 }
+
+    if wave == 1 {
+        let count: u64 = if zone == ZONE_SWORD_TOMB { 6 } else if zone == ZONE_DEMON_ABYSS { 5 } else { 4 }
+        for i in 0..count {
+            let ang = (i.to_f32() / count.to_f32()) * TAU + 0.4f32
+            let x = std.f32.cos(ang) * 14.5f32
+            let z = std.f32.sin(ang) * 14.5f32 - 3.0f32
+            let kind = if zone == ZONE_FROST_PALACE {
+                if i % 2 == 0 { ENEMY_WRAITH } else { ENEMY_MANTIS }
+            } else if zone == ZONE_DEMON_ABYSS {
+                if i % 2 == 0 { ENEMY_MANTIS } else { ENEMY_BLOOD_CULT }
+            } else {
+                if i % 3 == 0 { ENEMY_BLOOD_CULT } else if i % 3 == 1 { ENEMY_MANTIS } else { ENEMY_WRAITH }
+            }
+            let hp = (105.0f32 * z_mult * r_scale)
+            put_dungeon_enemy(mut w, i, kind, x, z, hp, 0)
+            spawn_burst(mut w, 12, 0, x, DUNGEON_FLOOR_Y + 1.4f32, z, 6.5, 0.45, 0.92, 1.0, 0.30, 0.65)
+        }
+    } else if wave == 2 {
+        let count: u64 = if zone == ZONE_SWORD_TOMB { 6 } else { 5 }
+        for i in 0..count {
+            let ang = (i.to_f32() / count.to_f32()) * TAU
+            let x = std.f32.cos(ang) * 16.0f32
+            let z = std.f32.sin(ang) * 15.0f32 - 4.0f32
+            let kind = if i % 2 == 0 { ENEMY_BLOOD_CULT } else if zone == ZONE_FROST_PALACE { ENEMY_WRAITH } else { ENEMY_MANTIS }
+            let hp = (135.0f32 * z_mult * r_scale)
+            put_dungeon_enemy(mut w, i, kind, x, z, hp, 1)
+            spawn_burst(mut w, 14, 0, x, DUNGEON_FLOOR_Y + 1.4f32, z, 7.0, 0.92, 0.35, 0.85, 0.32, 0.70)
+        }
+    } else {
+        // Wave 3: Grand Secret-Realm Dungeon Sovereign Boss (slot 15) + 2 Royal Escorts!
+        let (boss_kind, boss_hp, esc_kind) = if zone == ZONE_FROST_PALACE {
+            (ENEMY_BOSS_FROST, 1080.0f32 * r_scale, ENEMY_WRAITH)
+        } else if zone == ZONE_DEMON_ABYSS {
+            (ENEMY_BOSS_ABYSS, 1460.0f32 * r_scale, ENEMY_BLOOD_CULT)
+        } else {
+            (ENEMY_BOSS_THUNDER, 1980.0f32 * r_scale, ENEMY_WRAITH)
+        }
+        put_dungeon_enemy(mut w, 15, boss_kind, 0.0, -9.0, boss_hp, 2)
+        put_dungeon_enemy(mut w, 0, esc_kind, -11.5, -6.5, 130.0f32 * z_mult * r_scale, 1)
+        put_dungeon_enemy(mut w, 1, esc_kind, 11.5, -6.5, 130.0f32 * z_mult * r_scale, 1)
+        w.sfx_mask |= SFX_BOSS_ROAR
+        w.cam.shake = 0.72
+        spawn_burst(mut w, 32, 0, 0.0, DUNGEON_FLOOR_Y + 3.0f32, -9.0, 11.0, 1.0, 0.68, 0.28, 0.42, 0.95)
+    }
+}
+
+priv fn populate_dungeon_herbs(mut w: World, zone: u32) {
+    for i in 0..MAX_HERBS {
+        if i < 6 {
+            let ang = (i.to_f32() / 6.0f32) * TAU + 0.52f32
+            let hx = std.f32.cos(ang) * 23.0f32
+            let hz = std.f32.sin(ang) * 23.0f32
+            let kind: u32 = if zone == ZONE_SWORD_TOMB { 2 } else if zone == ZONE_DEMON_ABYSS { 1 } else { 0 }
+            w.herbs[i] = SpiritHerb {
+                active: 1, kind, matured: 0, x: hx, y: DUNGEON_FLOOR_Y, z: hz,
+                respawn_timer: 0.0, phase: i.to_f32() * 1.1f32,
+            }
+        } else {
+            w.herbs[i] = SpiritHerb {
+                active: 0, kind: 0, matured: 0, x: 0.0, y: 0.0, z: 0.0,
+                respawn_timer: 9999.0, phase: 0.0,
+            }
+        }
+    }
+}
+
+/// Seamlessly teleports Han Li between Yellow Maple Valley (`0`) and the 3 Secret-Realm Dungeons (`1..3`),
+/// preserving 100% of cultivation progress, realm, HP/Qi, spirit stones, and dungeon clear seals!
+pub fn enter_zone(mut w: World, target_zone: u32) {
+    let z = if target_zone > ZONE_SWORD_TOMB { ZONE_OVERWORLD } else { target_zone }
+    if w.state == STATE_TITLE {
+        w.state = STATE_PLAYING
+    }
+    w.zone = z
+    w.portal_cooldown = 2.2f32
+    w.dungeon_wave_timer = 0.0f32
+    w.array.active = 0
+    w.player.meditating = 0
+    w.player.flying = 0
+    w.player.vx = 0.0
+    w.player.vy = 0.0
+    w.player.vz = 0.0
+    w.player.invuln_timer = 1.4f32
+    for i in 0..MAX_PROJS { w.projs[i].active = 0 }
+    for i in 0..MAX_BOLTS { w.bolts[i].active = 0 }
+
+    if z == ZONE_OVERWORLD {
+        w.dungeon_wave = 0
+        let sy = terrain_height(0.0, 4.5)
+        w.player.x = 0.0
+        w.player.y = sy
+        w.player.z = 4.5
+        w.player.yaw = PI
+        w.cam.yaw = 0.0
+        w.cam.pitch = 0.16
+        w.cam.dist = 10.8
+        w.cam.cur_x = 0.0
+        w.cam.cur_y = sy + 3.8f32
+        w.cam.cur_z = 14.8
+        w.cam.look_x = 0.0
+        w.cam.look_y = sy + 2.4f32
+        w.cam.look_z = 0.0
+        populate_herbs(mut w)
+        populate_enemies(mut w)
+        set_notice(mut w, NOTICE_RETURN_VALLEY, 0)
+    } else {
+        w.dungeon_wave = 1
+        w.player.x = 0.0
+        w.player.y = DUNGEON_FLOOR_Y
+        w.player.z = 16.5
+        w.player.yaw = PI
+        w.cam.yaw = 0.0
+        w.cam.pitch = 0.22
+        w.cam.dist = 12.2
+        w.cam.cur_x = 0.0
+        w.cam.cur_y = DUNGEON_FLOOR_Y + 5.2f32
+        w.cam.cur_z = 27.5
+        w.cam.look_x = 0.0
+        w.cam.look_y = DUNGEON_FLOOR_Y + 2.6f32
+        w.cam.look_z = 4.0
+        populate_dungeon_herbs(mut w, z)
+        spawn_dungeon_wave(mut w, z, 1)
+        set_notice(mut w, NOTICE_DUNGEON_ENTER, z)
+    }
+
+    // Re-anchor all orbiting flying swords cleanly around Han Li in the new realm
+    for i in 0..MAX_SWORDS {
+        w.swords[i].x = w.player.x
+        w.swords[i].y = w.player.y + 1.8f32
+        w.swords[i].z = w.player.z
+        w.swords[i].state = SWORD_ORBIT
+        w.swords[i].target_idx = -1
+    }
+    w.sfx_mask |= SFX_PORTAL
+    w.cam.shake = 0.45
+    spawn_burst(mut w, 28, 1, w.player.x, w.player.y + 1.4f32, w.player.z, 9.5, 0.36, 0.96, 1.0, 0.34, 0.82)
 }

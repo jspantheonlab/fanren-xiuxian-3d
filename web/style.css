@@ -524,6 +524,95 @@ html, body {
   border-color: var(--gold);
   color: var(--gold);
 }
+.tool-btn-wide {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, rgba(20, 74, 68, 0.88), rgba(14, 34, 46, 0.90));
+  border-color: rgba(232, 198, 120, 0.62);
+  color: #fff4d2;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.tool-btn-wide span {
+  margin-left: 4px;
+  color: var(--jade);
+  font-size: 10.5px;
+}
+
+/* Zone / Dungeon Wave Pill & Dungeon Modal Cards */
+.zone-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(9, 18, 26, 0.84);
+  border: 1px solid rgba(89, 212, 176, 0.52);
+  color: #e9f9f3;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+  white-space: nowrap;
+}
+.zone-pill .zone-sep { color: var(--gold-dim); }
+#zone-name { color: var(--gold); }
+#zone-wave { color: var(--jade); }
+#zone-bgm { color: #b7d2cf; font-size: 11px; font-family: ui-sans-serif, system-ui, sans-serif; }
+
+.dungeon-row .vrm-meta span { max-width: 310px; }
+.dungeon-frost { border-color: rgba(74, 214, 240, 0.36); }
+.dungeon-abyss { border-color: rgba(230, 68, 122, 0.40); }
+.dungeon-tomb { border-color: rgba(242, 204, 96, 0.42); }
+.dungeon-row.active-zone {
+  background: rgba(34, 92, 86, 0.28);
+  border-color: var(--jade);
+}
+.d-badge {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #c8deda;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  vertical-align: middle;
+}
+.d-badge.cleared {
+  color: #10241e;
+  background: var(--jade);
+  border-color: #a6ffe3;
+}
+.d-badge-hub { color: var(--gold); border-color: rgba(232, 198, 120, 0.35); }
+
+.bgm-picker {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(240, 202, 107, 0.18);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.bgm-picker-lbl { font-size: 11px; color: var(--muted); }
+.bgm-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 202, 107, 0.28);
+  background: rgba(16, 26, 32, 0.8);
+  color: #cadad6;
+  font-size: 11px;
+  cursor: pointer;
+}
+.bgm-chip.active, .bgm-chip:hover {
+  border-color: var(--jade);
+  background: rgba(26, 86, 78, 0.72);
+  color: #fff6dc;
+}
 
 /* Help Modal */
 .help-modal {
@@ -922,11 +1011,13 @@ body.touch-mode .mobile-controls {
   .tool-btn { padding: 5px 2px; font-size: 10px; border-radius: 6px; }
 
   .panel-tc {
-    top: calc(156px + env(safe-area-inset-top, 0px));
+    top: calc(204px + env(safe-area-inset-top, 0px));
     width: min(330px, 92vw);
     min-width: 0;
     gap: 5px;
   }
+  .zone-pill { font-size: 10.5px; padding: 4px 10px; gap: 5px; }
+  #zone-bgm { display: none; }
   .boss-panel { padding: 6px 10px; }
   .boss-title { font-size: 12px; }
   .boss-title span { display: none; }
