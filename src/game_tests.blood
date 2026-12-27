@@ -1,0 +1,212 @@
+namespace fanren
+
+priv fn make_test_world() -> World {
+    let w = World {
+        state: 0, tick: 0, time: 0.0, rng: 1, prev_buttons: 0, sfx_mask: 0,
+        notice_code: 0, notice_timer: 0.0, notice_value: 0, quest_stage: 0, boss_announced: 0, particle_cursor: 0,
+        player: Player {
+            x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, yaw: 0.0,
+            hp: 1.0, max_hp: 1.0, qi: 1.0, max_qi: 1.0, xp: 0.0, xp_need: 1.0,
+            realm: 0, spirit_stones: 0, bottle_charge: 0.0, flying: 0, meditating: 0, grounded: 1,
+            shield_timer: 0.0, dash_timer: 0.0, dash_cd: 0.0, attack_cd: 0.0, array_cd: 0.0,
+            thunder_cd: 0.0, bottle_cd: 0.0, shield_cd: 0.0, invuln_timer: 0.0, walk_phase: 0.0,
+            hit_flash: 0.0, combo: 0, combo_timer: 0.0, score: 0, herbs_collected: 0, enemies_slain: 0, bosses_slain: 0,
+        },
+        cam: Camera { yaw: 0.0, pitch: 0.0, dist: 10.0, cur_x: 0.0, cur_y: 0.0, cur_z: 0.0, look_x: 0.0, look_y: 0.0, look_z: 0.0, shake: 0.0 },
+        array: SwordArray { active: 0, x: 0.0, y: 0.0, z: 0.0, radius: 5.0, timer: 0.0, tick_timer: 0.0 },
+        trib: Tribulation { active: 0, target_realm: 0, strikes_total: 0, strikes_done: 0, next_timer: 0.0, warn_active: 0, warn_x: 0.0, warn_z: 0.0, warn_timer: 0.0, flash: 0.0 },
+        swords: [FlyingSword { x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, state: 0, target_idx: -1, timer: 0.0, phase: 0.0 }; 24],
+        enemies: [Enemy { kind: 0, alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0, home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0, hit_flash: 0.0, respawn_timer: 0.0, phase: 0.0 }; 20],
+        projs: [Projectile { active: 0, friendly: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, damage: 0.0, radius: 0.4, life: 0.0 }; 40],
+        herbs: [SpiritHerb { active: 0, kind: 0, matured: 0, x: 0.0, y: 0.0, z: 0.0, respawn_timer: 0.0, phase: 0.0 }; 20],
+        bolts: [LightningBolt { active: 0, kind: 0, x: 0.0, y0: 0.0, z: 0.0, height: 10.0, life: 0.0, max_life: 0.4 }; 10],
+        trees: [TreeProp { x: 0.0, y: 0.0, z: 0.0, scale: 1.0, yaw: 0.0 }; 20],
+        clouds: [CloudProp { angle: 0.0, radius: 30.0, height: 24.0, scale: 2.0, speed: 0.02 }; 10],
+        particles: [Particle { active: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 0.0, size: 0.2, life: 0.0, max_life: 1.0 }; 220],
+    }
+    world_init(mut w, 424242, true)
+    w
+}
+
+test "3D math matrices and vectors maintain right-handed invariants" {
+    let a = vec3(1.0, 0.0, 0.0)
+    let b = vec3(0.0, 1.0, 0.0)
+    let c = v3_cross(a, b)
+    assert (c.z - 1.0f32).abs() < 0.0001f32
+    let view = mat4_look_at(vec3(0.0, 5.0, 10.0), vec3(0.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0))
+    let proj = mat4_perspective(1.0, 1.5, 0.2, 200.0)
+    let vp = mat4_mul(proj, view)
+    assert vp.m[15] != 0.0f32
+    let n = fbm2(3.5, -2.1)
+    assert n >= 0.0f32 && n <= 1.0f32
+}
+
+test "Xianxia terrain landmarks have distinct elevations and valid normals" {
+    let h_altar = terrain_height(ALTAR_X, ALTAR_Z)
+    let h_pond = terrain_height(POND_X, POND_Z)
+    let h_pagoda = terrain_height(PAGODA_X, PAGODA_Z)
+    let h_blood = terrain_height(BLOOD_RIDGE_X, BLOOD_RIDGE_Z)
+    assert (h_altar - ALTAR_Y).abs() < 0.25f32
+    assert h_pond < WATER_Y
+    assert h_pagoda > h_altar + 4.0f32
+    assert h_blood > h_altar + 1.5f32
+    let n = terrain_normal(ALTAR_X, ALTAR_Z)
+    assert n.y > 0.95f32
+    // Floating peak acts as landing surface when above it
+    let pk = floating_peak(0)
+    assert (support_height(pk.x, pk.y + 1.0f32, pk.z) - pk.y).abs() < 0.01f32
+}
+
+test "all procedural 3D meshes fit their buffers, index in bounds and face outwards" {
+    let verts = Vec.filled<f32>(MESH_MAX_FLOATS, 0.0)
+    let indices = Vec.filled<u32>(MESH_MAX_INDICES, 0)
+    let counts: [u32; 2] = [0, 0]
+    for mid in 0..MESH_COUNT {
+        let ok = build_mesh(mid, mut verts, mut indices, mut counts)
+        assert ok == 1u32
+        assert counts[0] >= 4u32
+        assert counts[1] >= 6u32
+        assert counts[1] % 3u32 == 0u32
+        // A full buffer means geometry was silently dropped
+        assert counts[0].to_u64() < MESH_MAX_FLOATS / VERT_FLOATS
+        assert counts[1].to_u64() < MESH_MAX_INDICES
+        for k in 0..counts[1].to_u64() {
+            assert indices[k] < counts[0]
+        }
+        // Ink outlines and two-sided lighting rely on winding agreeing with the stored normals
+        let inverted: u64 = 0
+        let k: u64 = 0
+        while k < counts[1].to_u64() {
+            let o = [indices[k].to_u64() * VERT_FLOATS, indices[k + 1].to_u64() * VERT_FLOATS, indices[k + 2].to_u64() * VERT_FLOATS]
+            let a = vec3(verts[o[0]], verts[o[0] + 1], verts[o[0] + 2])
+            let face = v3_cross(
+                v3_sub(vec3(verts[o[1]], verts[o[1] + 1], verts[o[1] + 2]), a),
+                v3_sub(vec3(verts[o[2]], verts[o[2] + 1], verts[o[2] + 2]), a),
+            )
+            let sum = vec3(
+                verts[o[0] + 3] + verts[o[1] + 3] + verts[o[2] + 3],
+                verts[o[0] + 4] + verts[o[1] + 4] + verts[o[2] + 4],
+                verts[o[0] + 5] + verts[o[1] + 5] + verts[o[2] + 5],
+            )
+            assert v3_len_sq(sum) >= 0.0f32 // false for NaN
+            if v3_dot(face, sum) < -0.000001f32 { inverted += 1 } // ignore zero-area pole slivers
+            k += 3
+        }
+        // Tight creases may flip a few slivers; a mis-wound part would flip far more
+        assert inverted * 100 < counts[1].to_u64() / 3
+    }
+}
+
+test "flying sword strike and Evil-Warding Thunder damage and slay nearby demon" {
+    let w = make_test_world()
+    // Move an enemy directly in front of Han Li
+    w.enemies[0].x = w.player.x
+    w.enemies[0].z = w.player.z - 8.0f32
+    w.enemies[0].y = terrain_height(w.enemies[0].x, w.enemies[0].z)
+    let hp_before = w.enemies[0].hp
+    // Cast Evil-Warding Thunder + Flying Sword strikes
+    world_step(mut w, 0.016, IN_SKILL_THUNDER | IN_ATTACK, 0.0, 0.0, 0.0)
+    for _ in 0..45u64 {
+        world_step(mut w, 0.016, IN_ATTACK, 0.0, 0.0, 0.0)
+    }
+    assert w.enemies[0].hp < hp_before || w.enemies[0].alive == 0
+    assert w.player.score > 0
+}
+
+test "Palm Heaven Bottle heals, matures nearby spirit herbs, and doubles herb XP" {
+    let w = make_test_world()
+    w.player.hp = 60.0
+    w.player.bottle_charge = 80.0
+    // Place herb 0 right beside Han Li
+    w.herbs[0].x = w.player.x + 1.0f32
+    w.herbs[0].z = w.player.z
+    w.herbs[0].y = w.player.y
+    w.herbs[0].kind = 0
+    w.herbs[0].matured = 0
+    // Trigger Palm Heaven Bottle first
+    cast_palm_heaven_bottle(mut w)
+    assert w.player.hp > 100.0f32
+    assert w.herbs[0].matured == 1
+    // Step to harvest the matured herb (2x base 28 = 56 XP!)
+    step_herbs(mut w, 0.016)
+    assert w.player.herbs_collected == 1
+    assert w.player.xp >= 55.0f32
+}
+
+test "cultivation breakthrough triggers Heavenly Tribulation at Foundation Establishment and ascends" {
+    let w = make_test_world()
+    // Advance to Realm 2 (Qi Condensation Peak) with full XP
+    w.player.realm = 2
+    w.player.xp_need = realm_xp_need(2)
+    w.player.xp = w.player.xp_need
+    w.player.max_hp = 500.0
+    w.player.hp = 500.0
+    try_breakthrough(mut w)
+    assert w.trib.active == 1
+    assert w.trib.target_realm == 3
+    // Survive the entire Heavenly Tribulation by activating Vajra Shield and dodging
+    w.player.shield_timer = 15.0
+    for _ in 0..480u64 {
+        world_step(mut w, 0.02, IN_RIGHT, 0.0, 0.0, 0.0)
+        if w.player.realm == 3 { break }
+    }
+    assert w.player.realm == 3
+    assert w.trib.active == 0
+    assert realm_sword_count(w.player.realm) == 10
+}
+
+test "render packing and HUD packing emit finite matrices, instances, and boss telemetry" {
+    let w = make_test_world()
+    world_step(mut w, 0.016, IN_TOGGLE_FLIGHT | IN_SKILL_ARRAY, 0.0, 0.0, 0.0)
+    let header = Vec.filled<f32>(HEADER_FLOATS, 0.0)
+    let insts = Vec.filled<f32>(MAX_INSTANCES * INST_FLOATS, 0.0)
+    let parts = Vec.filled<f32>(MAX_PARTICLES * PARTICLE_FLOATS, 0.0)
+    let lights = Vec.filled<f32>(MAX_LIGHTS * LIGHT_FLOATS, 0.0)
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+
+    let n = pack_render_frame(w, 16.0f32 / 9.0f32, mut header, mut insts, mut parts, mut lights)
+    assert n > 50u32
+    assert header[54] == n.to_f32()
+    assert header[56] >= 4.0f32
+    let hlen = pack_hud(w, mut hud)
+    assert hlen == HUD_FLOATS.to_u32()
+    assert hud[11] == 1.0f32 // flying active
+    assert hud[47] > 10.0f32 // minimap blips populated
+}
+
+test "Ink-Blood Dragon Boss defeat and Immortal Ascension reach STATE_VICTORY" {
+    let w = make_test_world()
+    // Slay Ink-Blood Dragon Boss (index 15) and verify boss counter, stones, and XP reward
+    let boss_hp = w.enemies[15].hp
+    damage_enemy(mut w, 15, boss_hp + 50.0f32, 0.0, 0.0)
+    assert w.enemies[15].alive == 0
+    assert w.player.bosses_slain == 1
+    assert w.player.spirit_stones >= 40
+
+    // Ascend from Realm 8 to Realm 9 (Immortal Ascension)
+    w.player.realm = 8
+    w.player.xp_need = realm_xp_need(8)
+    w.player.xp = w.player.xp_need
+    complete_breakthrough(mut w)
+    assert w.player.realm == MAX_REALM
+    assert w.state == STATE_VICTORY
+    assert realm_sword_count(w.player.realm) == 24
+}
+
+test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM" {
+    let buf = Vec.filled<f32>(22050, 0.0)
+    for id in 0..11u32 {
+        let count = synth_sfx(id, 22050.0, mut buf)
+        assert count > 1000u32
+        let peak = 0.0f32
+        for i in 0..count.to_u64() {
+            let v = buf[i].abs()
+            assert v <= 1.0f32
+            if v > peak { peak = v }
+        }
+        assert peak > 0.05f32
+    }
+    let bgm = Vec.filled<f32>(22050, 0.0)
+    let bn = synth_bgm_loop(22050.0, mut bgm)
+    assert bn == 22050u32
+}

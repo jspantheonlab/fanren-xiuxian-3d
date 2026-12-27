@@ -1,0 +1,291 @@
+namespace fanren
+
+pub const WORLD_HALF_SIZE: f32 = 88.0f32
+pub const PLAYABLE_RADIUS: f32 = 72.0f32
+pub const WATER_Y: f32 = -0.35f32
+
+// Landmark coordinates
+pub const ALTAR_X: f32 = 0.0f32
+pub const ALTAR_Z: f32 = 0.0f32
+pub const ALTAR_Y: f32 = 2.4f32
+
+pub const POND_X: f32 = 24.0f32
+pub const POND_Z: f32 = 12.0f32
+pub const POND_RADIUS: f32 = 16.5f32
+
+pub const PAGODA_X: f32 = 0.0f32
+pub const PAGODA_Z: f32 = -36.0f32
+pub const PAGODA_Y: f32 = 9.0f32
+
+pub const BLOOD_RIDGE_X: f32 = -34.0f32
+pub const BLOOD_RIDGE_Z: f32 = -6.0f32
+pub const BLOOD_RIDGE_Y: f32 = 5.2f32
+
+pub const HERB_GLEN_X: f32 = 8.0f32
+pub const HERB_GLEN_Z: f32 = 34.0f32
+
+// Curved Song wooden arch bridge spanning the northwestern cove of the Bamboo Lake
+pub const BRIDGE_X: f32 = 16.0f32
+pub const BRIDGE_Z: f32 = 7.85f32
+pub const BRIDGE_Y: f32 = -0.36f32
+pub const BRIDGE_YAW: f32 = 1.105f32
+pub const BRIDGE_SX: f32 = 1.66f32
+pub const BRIDGE_SY: f32 = 1.25f32
+pub const BRIDGE_SZ: f32 = 1.15f32
+
+// Floating Immortal Peaks (悬空仙山) — landing surfaces for Sword Flight!
+pub const PEAK_COUNT: u64 = 5
+
+@repr(C) @derive(Copy)
+pub struct FloatingPeak {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub radius: f32
+    pub height: f32
+}
+
+pub fn floating_peak(idx: u64) -> FloatingPeak {
+    match idx {
+        0 => FloatingPeak { x: -24.0, y: 18.0, z: -38.0, radius: 7.5, height: 15.0 },
+        1 => FloatingPeak { x: 32.0, y: 21.0, z: -28.0, radius: 8.5, height: 17.0 },
+        2 => FloatingPeak { x: 42.0, y: 16.5, z: 22.0, radius: 6.5, height: 13.0 },
+        3 => FloatingPeak { x: -38.0, y: 23.0, z: 26.0, radius: 8.0, height: 16.0 },
+        _ => FloatingPeak { x: 18.0, y: 26.0, z: -52.0, radius: 9.5, height: 20.0 },
+    }
+}
+
+/// Evaluates 3-octave ridged multifractal noise for craggy Chinese granite mountain ridges.
+priv fn ridged2(x: f32, z: f32) -> f32 {
+    let r1 = 1.0f32 - (fbm2(x, z) * 2.0f32 - 1.0f32).abs()
+    let r2 = 1.0f32 - (fbm2(x * 2.15f32 + 19.3f32, z * 2.15f32 - 13.7f32) * 2.0f32 - 1.0f32).abs()
+    let s1 = r1 * r1
+    let s2 = r2 * r2
+    clampf(s1 * 0.68f32 + s2 * s1 * 0.42f32, 0.0, 1.0)
+}
+
+/// Evaluates the sculpted Song-dynasty Wuxia terrain height at world (x, z).
+pub fn terrain_height(x: f32, z: f32) -> f32 {
+    // Base undulating valley floor with subtle micro-undulations & gullies
+    let n1 = fbm2(x * 0.028f32, z * 0.028f32)
+    let n2 = fbm2(x * 0.082f32 + 41.0f32, z * 0.082f32 - 23.0f32)
+    let ridge_hi = ridged2(x * 0.032f32 - 7.1f32, z * 0.032f32 + 11.4f32)
+    let base = (n1 - 0.45f32) * 5.6f32 + (n2 - 0.5f32) * 1.45f32 + 0.8f32
+
+    // Outer craggy Song-shan granite mountain ring framing the valley (sharp ridged peaks, NOT round domes!)
+    let r = std.f32.sqrt(x * x + z * z)
+    let rim_t = smoothstep(46.0, 86.0, r)
+    let angle = std.f32.atan2(z, x)
+    let spire_wave = 0.42f32 + 0.58f32 * std.f32.sin(angle * 7.0f32 + n1 * 4.2f32).abs()
+    let crag = ridge_hi * 18.0f32 + ridged2(x * 0.085f32 + 3.0f32, z * 0.085f32 - 5.0f32) * 5.5f32
+    let rim_height = rim_t * rim_t * (16.0f32 + 14.0f32 * spire_wave + crag)
+
+    let h = base + rim_height
+
+    // 1. Central Taiji Spirit Altar (太極靈台): crisp two-tier carved limestone martial plaza
+    let d_altar = v3_dist_xz(x, z, ALTAR_X, ALTAR_Z)
+    if d_altar < 15.2f32 {
+        let blend = 1.0f32 - smoothstep(7.4, 15.2, d_altar)
+        let tier = if d_altar < 7.4f32 {
+            ALTAR_Y
+        } else if d_altar < 10.6f32 {
+            lerpf(ALTAR_Y - 0.72f32, ALTAR_Y, 1.0f32 - smoothstep(7.4, 10.6, d_altar))
+        } else {
+            ALTAR_Y - 0.72f32
+        }
+        h = lerpf(h, tier, blend)
+    }
+
+    // 2. Misty Bamboo Lake (清河翠潭): natural eroded basin below WATER_Y
+    let d_pond = v3_dist_xz(x, z, POND_X, POND_Z)
+    if d_pond < 23.5f32 {
+        let blend = 1.0f32 - smoothstep(10.0, 23.5, d_pond)
+        let cove = (n2 - 0.5f32) * 1.4f32
+        let basin = -2.45f32 + smoothstep(0.0, 15.2, d_pond + cove) * 2.25f32
+        h = lerpf(h, basin, blend)
+    }
+
+    // 3. Northern Ancient Song Cliff Temple Peak (清河古閣峰) + stepped stone pilgrimage stairs
+    let d_pagoda = v3_dist_xz(x, z, PAGODA_X, PAGODA_Z)
+    if d_pagoda < 22.0f32 {
+        let blend = 1.0f32 - smoothstep(8.2, 22.0, d_pagoda)
+        h = lerpf(h, PAGODA_Y, blend)
+    }
+    if z < -8.0f32 && z > -30.0f32 && x.abs() < 6.5f32 {
+        let path_t = clampf((-z - 8.0f32) / 22.0f32, 0.0, 1.0)
+        // Subtle weathered stone stair risers along the mountain ascent
+        let smooth_t = smoothstep(0.0, 1.0, path_t)
+        let steps_n = 18.0f32
+        let st_phase = smooth_t * steps_n
+        let st_floor = (st_phase.to_i32()).to_f32()
+        let st_frac = smoothstep(0.15, 0.85, st_phase - st_floor)
+        let stepped_t = (st_floor + st_frac) / steps_n
+        let path_h = lerpf(ALTAR_Y - 0.5f32, PAGODA_Y - 0.3f32, lerpf(smooth_t, stepped_t, 0.45f32))
+        let side = 1.0f32 - smoothstep(2.6, 6.5, x.abs())
+        h = lerpf(h, path_h, side * 0.88f32)
+    }
+
+    // 4. Western Yanyun Blood Frontier Ridge (燕雲血色古戰場): dramatic boss plateau
+    let d_blood = v3_dist_xz(x, z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z)
+    if d_blood < 24.0f32 {
+        let blend = 1.0f32 - smoothstep(11.5, 24.0, d_blood)
+        h = lerpf(h, BLOOD_RIDGE_Y, blend)
+    }
+
+    // 5. Southern Spirit Herb Glen (靈藥幽谷): lush undulating autumn meadow
+    let d_glen = v3_dist_xz(x, z, HERB_GLEN_X, HERB_GLEN_Z)
+    if d_glen < 19.0f32 {
+        let blend = 1.0f32 - smoothstep(9.0, 19.0, d_glen)
+        let meadow = 1.15f32 + std.f32.sin(x * 0.14f32) * 0.45f32 + std.f32.cos(z * 0.14f32) * 0.45f32
+        h = lerpf(h, meadow, blend)
+    }
+
+    h
+}
+
+/// Checks whether (x, y, z) can land on top of a Floating Immortal Peak or curved footbridge; returns ground Y.
+pub fn support_height(x: f32, y: f32, z: f32) -> f32 {
+    let best = terrain_height(x, z)
+    // Walkable Song wooden arch bridge over the Bamboo Lake cove
+    let rx = x - BRIDGE_X
+    let rz = z - BRIDGE_Z
+    let cy = std.f32.cos(BRIDGE_YAW)
+    let sy = std.f32.sin(BRIDGE_YAW)
+    let lx = rx * cy - rz * sy
+    let lz = rx * sy + rz * cy
+    let half_len = 5.65f32 * BRIDGE_SX
+    let half_wid = 1.50f32 * BRIDGE_SZ
+    if lx.abs() <= half_len && lz.abs() <= half_wid {
+        let t = clampf((lx / half_len) * 0.5f32 + 0.5f32, 0.0, 1.0)
+        let deck_y = BRIDGE_Y + (std.f32.sin(t * PI) * 1.65f32 + 0.12f32) * BRIDGE_SY
+        if y >= deck_y - 1.6f32 && deck_y > best {
+            best = deck_y
+        }
+    }
+    for i in 0..PEAK_COUNT {
+        let pk = floating_peak(i)
+        let d = v3_dist_xz(x, z, pk.x, pk.z)
+        if d <= pk.radius * 0.94f32 && y >= pk.y - 1.2f32 {
+            if pk.y > best {
+                best = pk.y
+            }
+        }
+    }
+    best
+}
+
+/// Evaluates smooth terrain surface normal via central finite differences.
+pub fn terrain_normal(x: f32, z: f32) -> Vec3 {
+    let eps = 0.65f32
+    let hl = terrain_height(x - eps, z)
+    let hr = terrain_height(x + eps, z)
+    let hd = terrain_height(x, z - eps)
+    let hu = terrain_height(x, z + eps)
+    v3_norm(vec3(hl - hr, 2.0f32 * eps, hd - hu))
+}
+
+/// Computes realistic 《凡人修仙傳》 biome color `(r, g, b, mat)` for Yellow Maple Valley & Blood Forbidden Ground.
+pub fn terrain_color(x: f32, z: f32, h: f32, ny: f32) -> (f32, f32, f32, f32) {
+    let detail = fbm2(x * 0.14f32 + 5.0f32, z * 0.14f32 - 11.0f32)
+    let fine = fbm2(x * 0.34f32 - 9.0f32, z * 0.34f32 + 13.0f32)
+    let grove = fbm2(x * 0.048f32 - 17.0f32, z * 0.048f32 + 9.0f32)
+
+    // Grounded, cinematic 《凡人修仙傳》 misty mountain slate-moss & highland autumn turf
+    let gr_r = lerpf(0.09f32, 0.17f32, detail)
+    let gr_g = lerpf(0.16f32, 0.24f32, detail)
+    let gr_b = lerpf(0.12f32, 0.17f32, detail)
+    let md_r = lerpf(0.20f32, 0.30f32, detail)
+    let md_g = lerpf(0.21f32, 0.28f32, detail)
+    let md_b = lerpf(0.13f32, 0.17f32, detail)
+    let md_mix = smoothstep(0.32, 0.70, grove)
+    let r = lerpf(gr_r, md_r, md_mix)
+    let g = lerpf(gr_g, md_g, md_mix)
+    let b = lerpf(gr_b, md_b, md_mix)
+    // Fallen golden-amber maple leaves & scorched earth speckles across the valley slopes
+    let leaf_patch = smoothstep(0.64, 0.84, fine) * smoothstep(0.84, 0.96, ny) * smoothstep(11.0, 2.0, h)
+    r = lerpf(r, 0.48f32, leaf_patch * 0.42f32)
+    g = lerpf(g, 0.30f32, leaf_patch * 0.42f32)
+    b = lerpf(b, 0.10f32, leaf_patch * 0.42f32)
+    let mat = 0.04f32
+
+    // Spirit Lake shoreline: wet dark jade-slate pebbles & smooth damp bank
+    if h < WATER_Y + 0.95f32 {
+        let t = smoothstep(WATER_Y - 0.7f32, WATER_Y + 0.95f32, h)
+        r = lerpf(0.08f32, 0.22f32, t)
+        g = lerpf(0.12f32, 0.25f32, t)
+        b = lerpf(0.12f32, 0.21f32, t)
+        mat = lerpf(0.34f32, 0.06f32, t)
+    }
+
+    // Steep craggy Xianxia cliffs: blue-slate ink granite with subtle jade moss crevices
+    let cliff = 1.0f32 - smoothstep(0.56, 0.86, ny)
+    if cliff > 0.01f32 {
+        let strata = fbm2(x * 0.10f32, h * 0.35f32 + z * 0.10f32)
+        let cr = lerpf(0.11f32, 0.24f32, strata)
+        let cg = lerpf(0.14f32, 0.27f32, strata)
+        let cb = lerpf(0.17f32, 0.31f32, strata)
+        r = lerpf(r, cr, cliff)
+        g = lerpf(g, cg, cliff)
+        b = lerpf(b, cb, cliff)
+        mat = lerpf(mat, 0.12f32, cliff)
+    }
+
+    // High cloud-kissed mountain summits: pale misty granite
+    let frost = smoothstep(17.5, 30.0, h) * smoothstep(0.55, 0.88, ny)
+    if frost > 0.01f32 {
+        r = lerpf(r, 0.52f32, frost)
+        g = lerpf(g, 0.56f32, frost)
+        b = lerpf(b, 0.58f32, frost)
+    }
+
+    // Central Taiji Spirit Gathering Altar (太極聚靈台): carved pale-jade granite + inlaid antique-gold rim
+    let d_altar = v3_dist_xz(x, z, ALTAR_X, ALTAR_Z)
+    if d_altar < 10.8f32 {
+        let a_blend = 1.0f32 - smoothstep(7.8, 10.8, d_altar)
+        let is_ring = (d_altar > 5.8f32 && d_altar < 6.7f32) || d_altar < 1.7f32
+        let sr = if is_ring { 0.56f32 } else { 0.40f32 + detail * 0.08f32 }
+        let sg = if is_ring { 0.48f32 } else { 0.43f32 + detail * 0.08f32 }
+        let sb = if is_ring { 0.25f32 } else { 0.42f32 + detail * 0.07f32 }
+        r = lerpf(r, sr, a_blend)
+        g = lerpf(g, sg, a_blend)
+        b = lerpf(b, sb, a_blend)
+        mat = lerpf(mat, if is_ring { 0.48f32 } else { 0.14f32 }, a_blend)
+    }
+
+    // Ancient stepped stone pilgrimage road from Altar to Yellow Maple Pavilion
+    if z < -6.0f32 && z > -32.0f32 && x.abs() < 3.8f32 {
+        let p_blend = 1.0f32 - smoothstep(1.9, 3.8, x.abs())
+        r = lerpf(r, 0.39f32 + detail * 0.08f32, p_blend * 0.90f32)
+        g = lerpf(g, 0.41f32 + detail * 0.07f32, p_blend * 0.90f32)
+        b = lerpf(b, 0.39f32 + detail * 0.06f32, p_blend * 0.90f32)
+        mat = lerpf(mat, 0.14f32, p_blend * 0.90f32)
+    }
+
+    // Northern Yellow Maple Pavilion stone courtyard
+    let d_pagoda = v3_dist_xz(x, z, PAGODA_X, PAGODA_Z)
+    if d_pagoda < 10.5f32 {
+        let p_blend = 1.0f32 - smoothstep(7.6, 10.5, d_pagoda)
+        r = lerpf(r, 0.42f32 + detail * 0.06f32, p_blend)
+        g = lerpf(g, 0.43f32 + detail * 0.06f32, p_blend)
+        b = lerpf(b, 0.40f32 + detail * 0.05f32, p_blend)
+        mat = lerpf(mat, 0.14f32, p_blend)
+    }
+
+    // Western Blood Forbidden Ground Battlefield (血色禁地古戰場): scorched ember-ochre volcanic earth & molten fissures!
+    let d_blood = v3_dist_xz(x, z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z)
+    if d_blood < 25.0f32 {
+        let b_blend = 1.0f32 - smoothstep(11.0, 25.0, d_blood)
+        let vein = smoothstep(0.64, 0.82, fbm2(x * 0.24f32 - 3.0f32, z * 0.24f32 + 7.0f32))
+        let br = lerpf(0.18f32, 0.84f32, vein)
+        let bg = lerpf(0.09f32, 0.24f32, vein)
+        let bb = lerpf(0.07f32, 0.08f32, vein)
+        r = lerpf(r, br, b_blend)
+        g = lerpf(g, bg, b_blend)
+        b = lerpf(b, bb, b_blend)
+        if vein > 0.40f32 && b_blend > 0.42f32 {
+            mat = 0.82f32 * vein
+        }
+    }
+
+    (r, g, b, mat)
+}

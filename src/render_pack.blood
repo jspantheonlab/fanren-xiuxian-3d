@@ -1,0 +1,838 @@
+namespace fanren
+
+pub const HEADER_FLOATS: u64 = 64
+pub const INST_FLOATS: u64 = 24
+pub const MAX_INSTANCES: u64 = 640
+pub const PARTICLE_FLOATS: u64 = 12
+pub const LIGHT_FLOATS: u64 = 8
+pub const MAX_LIGHTS: u64 = 8
+pub const HUD_FLOATS: u64 = 160
+
+// Dragon boss body segments between the head and the tail
+priv const DRAGON_SEGMENTS: u64 = 13
+
+// Render instance flag bits (interpreted by WebGL2 shaders)
+pub const FLAG_NONE: f32 = 0.0f32
+pub const FLAG_ADDITIVE: f32 = 1.0f32
+pub const FLAG_HIT_FLASH: f32 = 2.0f32
+pub const FLAG_WATER: f32 = 4.0f32
+pub const FLAG_TRANSLUCENT: f32 = 8.0f32
+pub const FLAG_SHIELD: f32 = 16.0f32
+pub const FLAG_CLOTH: f32 = 32.0f32     // robes, cloaks and war banners sway in the breeze
+pub const FLAG_WIND: f32 = 64.0f32      // bamboo groves, autumn reeds, grass and tree crowns bend in mountain wind
+pub const FLAG_FOLIAGE: f32 = 128.0f32       // serrated leaf-cluster cutout & sunlit subsurface scattering on mat < 0.09
+pub const FLAG_CHARACTER: f32 = 256.0f32     // subtle living breathing & locomotion stride sway
+pub const FLAG_DONGHUA_CHAR: f32 = 512.0f32  // UV-mapped Donghua face/SDF, alpha hair cards, brocade & ink contour
+pub const FLAG_CHAR_CULT: f32 = 1024.0f32    // archetype 1: Blood-Cult Sorcerer painted face
+pub const FLAG_CHAR_WRAITH: f32 = 2048.0f32  // archetype 2: Drowned-Bride Wraith painted face
+
+priv fn push_inst(
+    mut count: u64,
+    mut buf: [f32],
+    max_inst: u64,
+    mat: Mat4,
+    mesh_id: u32,
+    tr: f32,
+    tg: f32,
+    tb: f32,
+    ta: f32,
+    emissive: f32,
+    rim: f32,
+    flags: f32,
+) {
+    if count >= max_inst { return }
+    let base = count * INST_FLOATS
+    for k in 0..16u64 {
+        buf[base + k] = mat.m[k]
+    }
+    buf[base + 16] = tr
+    buf[base + 17] = tg
+    buf[base + 18] = tb
+    buf[base + 19] = ta
+    buf[base + 20] = mesh_id.to_f32()
+    buf[base + 21] = emissive
+    buf[base + 22] = rim
+    buf[base + 23] = flags
+    count += 1
+}
+
+priv fn push_light(
+    mut count: u64,
+    mut buf: [f32],
+    max_l: u64,
+    x: f32,
+    y: f32,
+    z: f32,
+    radius: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    intensity: f32,
+) {
+    if count >= max_l { return }
+    let base = count * LIGHT_FLOATS
+    buf[base] = x
+    buf[base + 1] = y
+    buf[base + 2] = z
+    buf[base + 3] = radius
+    buf[base + 4] = r
+    buf[base + 5] = g
+    buf[base + 6] = b
+    buf[base + 7] = intensity
+    count += 1
+}
+
+/// Computes theatrical 《凡人修仙傳》 atmosphere (brooding storm-obsidian sky & molten-amber horizon
+/// making glowing emerald 青竹蜂雲劍陣, battlefield fires, Sky-Arks & cyan sword streaks pop dramatically!).
+priv fn atmosphere_colors(w: World) -> (Vec3, Vec3, Vec3, Vec3, Vec3, f32) {
+    let blood_prox = 1.0f32 - smoothstep(14.0, 42.0, v3_dist_xz(w.player.x, w.player.z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z))
+    let realm_t = clampf(w.player.realm.to_f32() / 9.0f32, 0.0, 1.0)
+    let trib_t = if w.trib.active != 0 { 1.0f32 } else { w.trib.flash }
+
+    // Theatrical 《凡人修仙傳》 Storm-Gold Atmosphere (deep indigo-obsidian zenith, molten-bronze cloud-rift horizon)
+    let zenith = v3_lerp(vec3(0.035, 0.065, 0.125), vec3(0.025, 0.045, 0.105), realm_t)
+    let horizon = v3_lerp(vec3(0.56, 0.36, 0.22), vec3(0.46, 0.30, 0.22), realm_t)
+    let fog = v3_lerp(vec3(0.24, 0.21, 0.19), vec3(0.18, 0.17, 0.18), realm_t)
+    let sun_col = v3_lerp(vec3(1.0, 0.74, 0.44), vec3(1.0, 0.78, 0.52), realm_t)
+    let sun_dir = v3_norm(vec3(0.66, 0.34, -0.66))
+    let blood_moon = clampf(blood_prox * 0.96f32 + smoothstep(3.0, 7.0, w.player.realm.to_f32()) * 0.32f32, 0.24, 1.0)
+
+    // Intensify Scorched Crimson-Amber Demonic Battlefield storm in the West (魔道大戰 · 血色古戰場, ref_00_01_0 & ref_00_07_0!)
+    if blood_prox > 0.01f32 {
+        zenith = v3_lerp(zenith, vec3(0.05, 0.03, 0.06), blood_prox * 0.88f32)
+        horizon = v3_lerp(horizon, vec3(0.62, 0.22, 0.12), blood_prox * 0.85f32)
+        fog = v3_lerp(fog, vec3(0.24, 0.11, 0.09), blood_prox * 0.82f32)
+        sun_col = v3_lerp(sun_col, vec3(1.0, 0.50, 0.24), blood_prox * 0.72f32)
+    }
+
+    // Override with dramatic Violet-Indigo Heavenly Tribulation Storm during 九霄天劫
+    if trib_t > 0.01f32 {
+        let flash_boost = w.trib.flash * 0.52f32
+        zenith = v3_lerp(zenith, vec3(0.06 + flash_boost, 0.05 + flash_boost * 0.7f32, 0.18 + flash_boost), trib_t * 0.88f32)
+        horizon = v3_lerp(horizon, vec3(0.28 + flash_boost, 0.20 + flash_boost * 0.8f32, 0.44 + flash_boost), trib_t * 0.88f32)
+        fog = v3_lerp(fog, vec3(0.16, 0.12, 0.26), trib_t * 0.78f32)
+        sun_col = v3_lerp(sun_col, vec3(0.86, 0.78, 1.0), trib_t * 0.80f32)
+    }
+
+    (zenith, horizon, fog, sun_col, sun_dir, blood_moon)
+}
+
+/// Packs all camera uniforms, 3D scene instances, particles, and dynamic lights for WebGL2.
+pub fn pack_render_frame(
+    w: World,
+    aspect: f32,
+    mut header: [f32],
+    mut instances: [f32],
+    mut particles: [f32],
+    mut lights: [f32],
+) -> u32 {
+    if header.len() < HEADER_FLOATS { return 0u32 }
+    let max_inst = instances.len() / INST_FLOATS
+    let max_part = particles.len() / PARTICLE_FLOATS
+    let max_l = lights.len() / LIGHT_FLOATS
+
+    // Camera with subtle organic trauma shake
+    let sx = if w.cam.shake > 0.01f32 { std.f32.sin(w.time * 47.0f32) * w.cam.shake * 0.35f32 } else { 0.0f32 }
+    let sy = if w.cam.shake > 0.01f32 { std.f32.cos(w.time * 53.0f32) * w.cam.shake * 0.35f32 } else { 0.0f32 }
+    let eye = vec3(w.cam.cur_x + sx, w.cam.cur_y + sy, w.cam.cur_z)
+    let look = vec3(w.cam.look_x, w.cam.look_y, w.cam.look_z)
+    let view = mat4_look_at(eye, look, vec3(0.0, 1.0, 0.0))
+    let proj = mat4_perspective(0.94f32, aspect, 0.25, 260.0)
+    let vp = mat4_mul(proj, view)
+
+    let inst_count: u64 = 0
+    let light_count: u64 = 0
+
+    // 1. Sculpted Autumn Qinghe Terrain & Mirror Ink-Jade Lake Water
+    push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_TERRAIN, 1.0, 1.0, 1.0, 1.0, 0.0, 0.08, FLAG_NONE)
+    push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_WATER, 1.0, 1.0, 1.0, 0.90, 0.0, 0.50, FLAG_WATER)
+
+    // 2. Song Cliff Pavilion Pagoda (清河古閣), Paifang Memorial Arch (燕雲牌坊) & Curved Footbridge (曲橋古渡)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(PAGODA_X, PAGODA_Y - 0.15f32, PAGODA_Z), 0.0, 0.0, 0.0, 1.15, 1.15, 1.15),
+        MESH_PAGODA, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_NONE,
+    )
+    let gate_y = terrain_height(0.0, -14.5) - 0.2f32
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, gate_y, -14.5), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0),
+        MESH_ALTAR_ARCH, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(BRIDGE_X, BRIDGE_Y, BRIDGE_Z), BRIDGE_YAW, 0.0, 0.0, BRIDGE_SX, BRIDGE_SY, BRIDGE_SZ),
+        MESH_BRIDGE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.18, FLAG_NONE,
+    )
+
+    // 3. Central Taiji Spirit Gathering Altar (太極聚靈陣) subtle celadon-gold formation ring & 4 Jade-Stone Steles
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(ALTAR_X, ALTAR_Y + 0.04f32, ALTAR_Z), w.time * 0.20f32, 0.0, 0.0, 6.2, 1.0, 6.2),
+        MESH_RUNE_RING, 0.64, 0.88, 0.62, 0.24, 0.32, 0.4, FLAG_ADDITIVE,
+    )
+    for k in 0..4u64 {
+        let ang = (k.to_f32() / 4.0f32) * TAU + PI * 0.25f32
+        let px = ALTAR_X + std.f32.cos(ang) * 8.6f32
+        let pz = ALTAR_Z + std.f32.sin(ang) * 8.6f32
+        let py = terrain_height(px, pz) - 0.15f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(px, py, pz), ang, 0.0, 0.0, 0.72, 0.82, 0.72),
+            MESH_MONOLITH, 0.94, 0.90, 0.84, 1.0, 0.0, 0.22, FLAG_NONE,
+        )
+    }
+
+    // 4. Western Yanyun Blood Frontier (燕雲血色古戰場) — 6 Sealing Steles, Cinnabar Ring & 6 Tattered War Banners
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 0.05f32, BLOOD_RIDGE_Z), -w.time * 0.28f32, 0.0, 0.0, 9.8, 1.0, 9.8),
+        MESH_RUNE_RING, 0.84, 0.14, 0.12, 0.30, 0.40, 0.5, FLAG_ADDITIVE,
+    )
+    for k in 0..6u64 {
+        let ang = (k.to_f32() / 6.0f32) * TAU
+        let mx = BLOOD_RIDGE_X + std.f32.cos(ang) * 11.4f32
+        let mz = BLOOD_RIDGE_Z + std.f32.sin(ang) * 11.4f32
+        let my = terrain_height(mx, mz) - 0.2f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(mx, my, mz), ang, 0.0, 0.0, 0.92, 1.10, 0.92),
+            MESH_MONOLITH, 0.88, 0.66, 0.62, 1.0, 0.0, 0.30, FLAG_NONE,
+        )
+        let bang = ang + 0.52f32
+        let bx = BLOOD_RIDGE_X + std.f32.cos(bang) * 14.2f32
+        let bz = BLOOD_RIDGE_Z + std.f32.sin(bang) * 14.2f32
+        let by = terrain_height(bx, bz) - 0.12f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), bang + 1.1f32, 0.0, 0.0, 1.12, 1.12, 1.12),
+            MESH_WAR_BANNER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_CLOTH,
+        )
+    }
+
+    // 5. Floating Immortal Spirit Peaks (懸空仙山) & Hovering Xianxia Sky-Ark Warships (仙門戰舟, ref_00_07_0 & ref_00_12_6!)
+    for i in 0..PEAK_COUNT {
+        let pk = floating_peak(i)
+        let bob = std.f32.sin(w.time * 0.55f32 + i.to_f32() * 1.4f32) * 0.35f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(pk.x, pk.y + bob, pk.z), i.to_f32() * 0.9f32, 0.0, 0.0, pk.radius, pk.height * 0.56f32, pk.radius),
+            MESH_FLOATING_PEAK, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+        )
+    }
+    // 3 Colossal Hovering Xianxia Sky-Arks patrolling the stormy heavens above the Pagoda & Blood Battlefield!
+    let arks: [f32; 15] = [
+        -26.0, 26.5, -42.0, 0.55, 1.25,
+        -48.0, 22.0, 12.0, -0.78, 1.15,
+        28.0, 29.0, -34.0, -2.35, 1.08,
+    ]
+    for i in 0..3u64 {
+        let drift = std.f32.sin(w.time * 0.28f32 + i.to_f32() * 2.1f32)
+        let ax = arks[i * 5] + drift * 2.2f32
+        let ay = arks[i * 5 + 1] + std.f32.cos(w.time * 0.42f32 + i.to_f32()) * 0.65f32
+        let az = arks[i * 5 + 2] + std.f32.cos(w.time * 0.22f32 + i.to_f32()) * 1.6f32
+        let ayaw = arks[i * 5 + 3]
+        let asc = arks[i * 5 + 4]
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ax, ay, az), ayaw, 0.04f32 * drift, 0.0, asc, asc, asc),
+            MESH_SKY_ARK, 1.0, 1.0, 1.0, 1.0, 0.0, 0.32, FLAG_NONE,
+        )
+    }
+    // Emerald Spatial Sword-Vortex Portals (青碧劍氣空間漩渦, ref_00_01_0) hovering over the Blood Battlefield!
+    let vortices: [f32; 12] = [
+        -25.5, 5.2, -13.5, 0.4,
+        -42.0, 6.4, -14.0, -0.5,
+        -41.5, 5.8, 3.2, 1.1,
+    ]
+    for i in 0..3u64 {
+        let vx = vortices[i * 4]
+        let vy = terrain_height(vx, vortices[i * 4 + 2]) + vortices[i * 4 + 1] + std.f32.sin(w.time * 1.4f32 + i.to_f32()) * 0.35f32
+        let vz = vortices[i * 4 + 2]
+        let vyaw = vortices[i * 4 + 3]
+        let vsc = 1.45f32 + std.f32.sin(w.time * 2.2f32 + i.to_f32() * 1.7f32) * 0.14f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(vx, vy, vz), vyaw, 0.0, w.time * 0.85f32, vsc, vsc, vsc),
+            MESH_SPIRIT_VORTEX, 1.0, 1.0, 1.0, 1.0, 0.28, 0.8, FLAG_NONE,
+        )
+    }
+
+    // 6. Autumn Crimson Maples (清河紅楓) & Weathered Ink Pines (懸崖古松) with serrated leaf-cluster canopies!
+    for i in 0..MAX_TREES {
+        let t = w.trees[i]
+        let is_maple = i < 15 && (i == 0 || i == 1 || i == 2 || i == 3 || i == 5 || i == 8 || i == 10 || i == 12 || i == 13 || i == 14)
+        let mesh = if is_maple { MESH_MAPLE_TREE } else { MESH_PINE_TREE }
+        let sc = if is_maple { t.scale * 1.15f32 } else { t.scale * 1.06f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(t.x, t.y, t.z), t.yaw, 0.0, 0.0, sc, sc, sc),
+            mesh, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+    // Extra showcase Autumn Crimson Maples framing the Plaza courtyard, Pagoda terrace & Bamboo Lake bridge
+    let extra_maples: [f32; 16] = [
+        -9.5, -28.0, 1.22, 0.6,
+        9.8, -28.5, 1.26, 2.2,
+        10.2, 18.2, 1.16, 3.8,
+        -19.5, 3.5, 1.18, 5.1,
+    ]
+    for i in 0..4u64 {
+        let mx = extra_maples[i * 4]
+        let mz = extra_maples[i * 4 + 1]
+        let ms = extra_maples[i * 4 + 2]
+        let myaw = extra_maples[i * 4 + 3]
+        let my = terrain_height(mx, mz) - 0.15f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(mx, my, mz), myaw, 0.0, 0.0, ms, ms, ms),
+            MESH_MAPLE_TREE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+
+    // 6b. Wuxia Swaying Bamboo Groves (清河墨竹林) ringing the Bamboo Lake & eastern hills
+    let bamboos: [f32; 42] = [
+        15.0, -3.5, 1.15,  22.5, -5.5, 1.25,  31.5, -3.2, 1.18,
+        38.5, 3.5, 1.22,   40.5, 13.5, 1.28,  38.2, 23.0, 1.15,
+        31.5, 29.0, 1.20,  22.0, 29.5, 1.12,  13.2, 23.8, 1.16,
+        8.5, 11.2, 1.05,   11.2, -5.8, 1.10,  16.5, -18.5, 1.18,
+        -13.5, -19.0, 1.12, -16.5, 18.5, 1.08,
+    ]
+    for i in 0..14u64 {
+        let bx = bamboos[i * 3]
+        let bz = bamboos[i * 3 + 1]
+        let bs = bamboos[i * 3 + 2]
+        let by = terrain_height(bx, bz) - 0.14f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), i.to_f32() * 1.61f32, 0.0, 0.0, bs, bs, bs),
+            MESH_BAMBOO_GROVE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+
+    // 6c. Carved Song Mossy Stone Lanterns (古道石燈籠) lining the Plaza, Mountain Road, Pagoda & Bridge
+    let lanterns: [f32; 20] = [
+        -3.6, -7.8,   3.6, -7.8,
+        -4.2, -16.2,  4.2, -16.2,
+        -3.8, -25.0,  3.8, -25.0,
+        -6.6, -31.0,  6.6, -31.0,
+        10.2, 15.8,   19.6, -1.6,
+    ]
+    for i in 0..10u64 {
+        let lx = lanterns[i * 2]
+        let lz = lanterns[i * 2 + 1]
+        let ly = terrain_height(lx, lz) - 0.06f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(lx, ly, lz), i.to_f32() * 0.52f32, 0.0, 0.0, 0.88, 0.88, 0.88),
+            MESH_STONE_LANTERN, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+        )
+    }
+
+    // 6d. Cast-Iron Song Frontier Fire Braziers (烽火鐵盆) with glowing embers at key architectural thresholds
+    let braziers: [f32; 16] = [
+        -5.8, -12.6,   5.8, -12.6,
+        -4.8, -32.2,   4.8, -32.2,
+        -24.2, -1.5,  -24.2, -10.5,
+        -43.0, -1.0,  -43.0, -11.0,
+    ]
+    for i in 0..8u64 {
+        let bx = braziers[i * 2]
+        let bz = braziers[i * 2 + 1]
+        let by = terrain_height(bx, bz) - 0.05f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), i.to_f32() * 0.9f32, 0.0, 0.0, 0.92, 0.92, 0.92),
+            MESH_TORCH_BRAZIER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.16, FLAG_NONE,
+        )
+    }
+
+    // 6e. Mossy Weathered Granite Boulder Clusters (苔岩巨石) anchoring bridge banks, lake shore & cliffs
+    let boulders: [f32; 66] = [
+        9.4, 15.0, 1.15,   13.8, 17.8, 0.95,   21.5, -1.5, 1.25,   18.2, -3.4, 1.05,
+        36.2, 16.5, 1.45,  33.8, 25.0, 1.30,   25.5, 27.5, 1.18,   34.5, 1.5, 1.35,
+        -7.2, -13.5, 1.12,  7.4, -13.2, 1.18,  -8.5, -22.5, 1.35,   8.8, -23.0, 1.40,
+        -10.8, -34.5, 1.55, 11.0, -34.8, 1.50, -11.5, 5.5, 1.05,    10.4, 4.8, 0.95,
+        -22.5, -14.0, 1.40, -25.0, 7.5, 1.32,  -45.5, -6.5, 1.60,   -34.0, -19.5, 1.45,
+        2.5, 21.0, 1.10,   -8.5, 18.0, 1.22,
+    ]
+    for i in 0..22u64 {
+        let rx = boulders[i * 3]
+        let rz = boulders[i * 3 + 1]
+        let rs = boulders[i * 3 + 2]
+        let ry = terrain_height(rx, rz) - 0.18f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(rx, ry, rz), i.to_f32() * 1.41f32, 0.0, 0.0, rs, rs * 0.88f32, rs),
+            MESH_BOULDER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.14, FLAG_NONE,
+        )
+    }
+
+    // 6f. Swaying Golden Autumn Reed Clumps (風起蘆葦) along the Lake shore, Herb Glen & hills
+    let reeds: [f32; 60] = [
+        11.2, 12.2, 1.15,  13.4, 18.8, 1.25,  18.8, 24.4, 1.20,  26.2, 26.2, 1.30,
+        34.2, 24.5, 1.22,  38.2, 18.2, 1.18,  38.5, 8.8, 1.26,   35.0, 1.2, 1.15,
+        28.2, -2.2, 1.22,  21.5, -2.5, 1.18,  15.5, 0.6, 1.12,   11.6, 6.2, 1.16,
+        9.4, 21.5, 1.24,   4.8, 27.5, 1.32,   13.0, 34.5, 1.28,  2.5, 36.2, 1.20,
+        -6.5, 29.5, 1.26,  -12.5, 21.0, 1.18, -14.2, 7.5, 1.14,  -13.0, -5.5, 1.10,
+    ]
+    for i in 0..20u64 {
+        let rx = reeds[i * 3]
+        let rz = reeds[i * 3 + 1]
+        let rs = reeds[i * 3 + 2]
+        let ry = terrain_height(rx, rz) - 0.08f32
+        if ry > WATER_Y - 0.15f32 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(rx, ry, rz), i.to_f32() * 1.17f32, 0.0, 0.0, rs, rs, rs),
+                MESH_REED_CLUMP, 1.0, 1.0, 1.0, 1.0, 0.0, 0.28, FLAG_WIND,
+            )
+        }
+    }
+
+    // 6g. Low Wild Autumn Grass & Fern Patches (秋草叢) softening Plaza borders, road edges, tree bases & shore
+    let grasses: [f32; 78] = [
+        -10.2, 1.5, 1.2,  -10.6, -3.5, 1.1,  -8.2, -9.2, 1.3,   8.4, -9.4, 1.2,
+        10.5, -2.8, 1.2,   10.2, 2.8, 1.1,    7.6, 9.5, 1.3,   -7.8, 9.6, 1.2,
+        -5.0, -11.5, 1.1,   5.2, -11.2, 1.1,  -5.4, -18.5, 1.2,  5.6, -18.2, 1.2,
+        -5.2, -26.2, 1.2,   5.4, -26.4, 1.2,  -8.5, -31.5, 1.3,  8.6, -31.8, 1.3,
+        11.2, 14.2, 1.2,   12.8, 17.2, 1.2,   19.2, -0.5, 1.2,  16.2, -2.2, 1.1,
+        24.5, -4.0, 1.3,   31.0, -1.8, 1.3,   37.5, 12.0, 1.3,  29.5, 27.0, 1.3,
+        15.0, 22.0, 1.2,   -14.5, 13.5, 1.3,
+    ]
+    for i in 0..26u64 {
+        let gx = grasses[i * 3]
+        let gz = grasses[i * 3 + 1]
+        let gs = grasses[i * 3 + 2]
+        let gy = terrain_height(gx, gz) - 0.04f32
+        if gy > WATER_Y + 0.05f32 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(gx, gy, gz), i.to_f32() * 1.73f32, 0.0, 0.0, gs, gs, gs),
+                MESH_GRASS_PATCH, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_WIND,
+            )
+        }
+    }
+
+    // 7. Drifting Song Mountain Valley Mist & Stratus Clouds (雲海流嵐)
+    for i in 0..MAX_CLOUDS {
+        let cl = w.clouds[i]
+        let cx = std.f32.cos(cl.angle) * cl.radius
+        let cz = std.f32.sin(cl.angle) * cl.radius
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(cx, cl.height, cz), -cl.angle, 0.0, 0.0, cl.scale * 1.35f32, cl.scale * 0.65f32, cl.scale * 1.25f32),
+            MESH_CLOUD, 1.0, 1.0, 1.0, 0.44, 0.04, 0.25, FLAG_TRANSLUCENT,
+        )
+    }
+
+    // 8. Millennium Spirit Herbs (千年灵草) with glowing floating spirit rings!
+    for i in 0..MAX_HERBS {
+        if w.herbs[i].active == 0 { continue }
+        let hb = w.herbs[i]
+        let bob = std.f32.sin(hb.phase) * 0.18f32
+        let sc = if hb.matured != 0 { 1.38f32 } else { 1.05f32 }
+        let mesh = match hb.kind {
+            2 => MESH_GOLDEN_FRUIT, // 天靈果
+            1 => MESH_VIOLET_FLOWER, // 紫猴花
+            _ => MESH_SPIRIT_HERB, // 玉髓芝
+        }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(hb.x, hb.y + 0.10f32 + bob, hb.z), hb.phase * 0.5f32, 0.0, 0.0, sc, sc, sc),
+            mesh, 1.0, 1.0, 1.0, 1.0, if hb.matured != 0 { 0.22f32 } else { 0.0f32 }, 0.45, FLAG_NONE,
+        )
+        if hb.matured != 0 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(hb.x, hb.y + 0.08f32, hb.z), -hb.phase, 0.0, 0.0, 1.45, 1.0, 1.45),
+                MESH_RUNE_RING, 0.24, 1.0, 0.62, 0.80, 1.0, 0.5, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+    // 9. Han Li (韓立), Palm Heaven Bottle (掌天瓶), Aura & Vajra Golden Shield!
+    let p_bob = if w.player.meditating != 0 {
+        0.75f32 + std.f32.sin(w.time * 2.6f32) * 0.22f32
+    } else if w.player.flying != 0 {
+        0.16f32 + std.f32.sin(w.time * 4.0f32) * 0.08f32
+    } else {
+        std.f32.sin(w.player.walk_phase).abs() * 0.12f32
+    }
+    let p_pitch = if w.player.flying != 0 { 0.14f32 } else { 0.0f32 }
+    let p_flags = FLAG_CLOTH
+        + FLAG_DONGHUA_CHAR
+        + (if w.player.meditating == 0 { FLAG_CHARACTER } else { FLAG_NONE })
+        + (if w.player.hit_flash > 0.02f32 { FLAG_HIT_FLASH } else { FLAG_NONE })
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(w.player.x, w.player.y + p_bob, w.player.z), w.player.yaw, p_pitch, 0.0, 1.0, 1.0, 1.0),
+        if w.player.meditating != 0 { MESH_CULTIVATOR_SEATED } else { MESH_CULTIVATOR }, 1.0, 1.0, 1.0, 1.0, 0.0, 0.50, p_flags,
+    )
+
+    // Palm Heaven Bottle (掌天瓶) orbiting gently at Han Li's right hip — real glossy Longquan celadon gourd!
+    let b_ang = w.time * 1.4f32
+    let bx = w.player.x + std.f32.cos(w.player.yaw + 0.6f32) * 0.95f32
+    let bz = w.player.z - std.f32.sin(w.player.yaw + 0.6f32) * 0.95f32
+    let by = w.player.y + p_bob + 0.95f32 + std.f32.sin(b_ang * 2.0f32) * 0.14f32
+    let bottle_glow = (w.player.bottle_charge / 100.0f32) * 0.14f32
+    // Close-ups of the hero stay clear of orbiting treasures
+    let close_up = w.cam.dist < 4.5f32
+    if !close_up {
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), b_ang, 0.15, 0.0, 0.55, 0.55, 0.55),
+            MESH_BOTTLE, 1.0, 1.0, 1.0, 1.0, bottle_glow, 0.60, FLAG_NONE,
+        )
+    }
+
+    // Iconic 《凡人修仙傳》 青竹蜂雲劍陣 Open-Center 36-Sword Mandala Wheel:
+    // Unfurls during 大庚劍陣, 御劍飛行, 打坐修煉 and combat combos —
+    // staying stowed during normal exploration from behind so Han Li's silhouette & world vista stay 100% unobstructed!
+    let show_wheel = w.array.active != 0 || w.player.meditating != 0 || w.player.flying != 0 || w.player.combo > 0
+    if show_wheel {
+        let back_d = if w.array.active != 0 { 0.88f32 } else { 0.72f32 }
+        let wx = w.player.x - std.f32.sin(w.player.yaw) * back_d
+        let wz = w.player.z - std.f32.cos(w.player.yaw) * back_d
+        let wy = w.player.y + p_bob + (if w.array.active != 0 { 2.45f32 } else if w.player.meditating != 0 { 1.32f32 } else { 1.72f32 })
+        let w_scale = if w.array.active != 0 {
+            1.42f32 + std.f32.sin(w.time * 6.0f32) * 0.06f32
+        } else if w.player.flying != 0 {
+            1.15f32
+        } else {
+            0.88f32 + clampf(w.player.realm.to_f32() * 0.04f32, 0.0, 0.36)
+        }
+        let w_spin = w.time * (if w.array.active != 0 { 1.85f32 } else { 0.42f32 })
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(wx, wy, wz), w.player.yaw, 0.0, w_spin, w_scale, w_scale, w_scale),
+            MESH_SWORD_WHEEL, 1.0, 1.0, 1.0, 1.0, if w.array.active != 0 { 0.55f32 } else { 0.24f32 }, 0.9, FLAG_NONE,
+        )
+    }
+
+    // Meditation Taiji Aura Ring (subtle celadon-gold Qi vortex) OR Nascent Soul Golden Halo (元嬰金輪)
+    if w.player.meditating != 0 {
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + 0.10f32, w.player.z), w.time * 1.2f32, 0.0, 0.0, 2.75, 1.0, 2.75),
+            MESH_RUNE_RING, 0.54, 0.90, 0.70, 0.42, 0.50, 0.6, FLAG_ADDITIVE,
+        )
+    }
+    if w.player.realm >= 7 {
+        // Vertical glowing Nascent Soul Immortal Halo behind the hero!
+        let hx = w.player.x - std.f32.sin(w.player.yaw) * 0.55f32
+        let hz = w.player.z - std.f32.cos(w.player.yaw) * 0.55f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(hx, w.player.y + p_bob + 1.55f32, hz), w.player.yaw, HALF_PI, w.time * 0.9f32, 1.35, 1.35, 1.35),
+            MESH_RUNE_RING, 1.0, 0.86, 0.32, 0.85, 1.0, 0.9, FLAG_ADDITIVE,
+        )
+    }
+    if w.player.shield_timer > 0.0f32 {
+        let pulse = 1.75f32 + std.f32.sin(w.time * 8.0f32) * 0.06f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + p_bob + 1.1f32, w.player.z), w.time * 1.2f32, 0.0, 0.0, pulse, pulse, pulse),
+            MESH_ORB, 1.0, 0.84, 0.28, 0.72, 0.85, 1.0, FLAG_ADDITIVE + FLAG_SHIELD,
+        )
+    }
+
+    // 10. Azure Bamboo Cloud-Swarm Flying Swords (青竹蜂雲劍)
+    let active_swords = realm_sword_count(w.player.realm)
+    for i in 0..active_swords {
+        let sw = w.swords[i]
+        if close_up && sw.state == SWORD_ORBIT { continue }
+        let aim = vec3(sw.vx, sw.vy, sw.vz)
+        let dir = if v3_len_sq(aim) < 0.001f32 { vec3(0.0, 1.0, 0.1) } else { aim }
+        let sc = if sw.state == SWORD_RIDE {
+            1.65f32
+        } else if sw.state == SWORD_ARRAY {
+            1.45f32
+        } else {
+            1.05f32
+        }
+        let is_gold = sw.state == SWORD_ARRAY || w.player.realm >= 7
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_aim_z(vec3(sw.x, sw.y, sw.z), dir, sc, sc, sc),
+            MESH_FLYING_SWORD,
+            if is_gold { 1.0f32 } else { 0.96f32 },
+            if is_gold { 0.90f32 } else { 0.98f32 },
+            if is_gold { 0.58f32 } else { 0.96f32 },
+            1.0, 0.0, 0.55, FLAG_NONE,
+        )
+    }
+
+    // 11. Active Great Geng Sword Array Ring (大庚劍陣)
+    if w.array.active != 0 {
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.array.x, w.array.y + 0.14f32, w.array.z), w.time * 2.4f32, 0.0, 0.0, w.array.radius, 1.0, w.array.radius),
+            MESH_RUNE_RING, 0.98, 0.82, 0.22, 0.56, 0.72, 0.8, FLAG_ADDITIVE,
+        )
+    }
+
+    // 12. Active Heavenly Tribulation Warning Ring (天劫警示雷环)
+    if w.trib.active != 0 && w.trib.warn_active != 0 {
+        let wy = terrain_height(w.trib.warn_x, w.trib.warn_z) + 0.16f32
+        let pulse = 3.2f32 + std.f32.sin(w.time * 22.0f32) * 0.35f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.trib.warn_x, wy, w.trib.warn_z), -w.time * 4.5f32, 0.0, 0.0, pulse, 1.0, pulse),
+            MESH_RUNE_RING, 0.86, 0.28, 1.0, 0.65, 0.80, 0.9, FLAG_ADDITIVE,
+        )
+    }
+
+    // 13. Enemies & Articulated Ink-Blood Dragon Sovereign Boss (墨蛟王)!
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let e = w.enemies[i]
+        let e_flags = if e.hit_flash > 0.01f32 { FLAG_HIT_FLASH } else { FLAG_NONE }
+
+        if e.kind.to_u32() == ENEMY_DRAGON_BOSS {
+            // Dragon Head oriented forward
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(e.x, e.y, e.z), e.yaw, std.f32.sin(e.phase * 2.0f32) * 0.14f32, 0.0, 1.28, 1.28, 1.28),
+                MESH_DRAGON_HEAD, 1.0, 1.0, 1.0, 1.0, 0.0, 0.90, e_flags,
+            )
+            // Undulating body: each segment aims at the one ahead, so the overlapping scales stay continuous
+            let back_x = -std.f32.sin(e.yaw)
+            let back_z = -std.f32.cos(e.yaw)
+            let right_x = std.f32.cos(e.yaw)
+            let right_z = -std.f32.sin(e.yaw)
+            let ahead = vec3(e.x, e.y, e.z)
+            for seg in 1..=DRAGON_SEGMENTS + 1 {
+                let sf = seg.to_f32() * 0.74f32
+                let wave_s = std.f32.sin(e.phase * 3.8f32 - sf * 0.72f32) * (0.75f32 + sf * 0.12f32)
+                let wave_y = std.f32.cos(e.phase * 2.8f32 - sf * 0.65f32) * (0.48f32 + sf * 0.07f32)
+                let pos = vec3(
+                    e.x + back_x * sf * 1.45f32 + right_x * wave_s,
+                    e.y + wave_y,
+                    e.z + back_z * sf * 1.45f32 + right_z * wave_s,
+                )
+                let girth = 1.22f32 * (1.0f32 - sf * 0.052f32)
+                let is_tail = seg > DRAGON_SEGMENTS
+                let m = mat4_aim_z(pos, v3_sub(ahead, pos), girth, girth, if is_tail { girth } else { 0.88f32 })
+                push_inst(mut inst_count, mut instances, max_inst, m, if is_tail { MESH_DRAGON_TAIL } else { MESH_DRAGON_SEG }, 1.0, 1.0, 1.0, 1.0, 0.0, 0.82, e_flags)
+                if seg == 3 || seg == 10 {
+                    let cm = mat4_aim_z(pos, v3_sub(ahead, pos), girth, girth, girth)
+                    push_inst(mut inst_count, mut instances, max_inst, cm, MESH_DRAGON_CLAWS, 1.0, 1.0, 1.0, 1.0, 0.0, 0.82, e_flags)
+                }
+                ahead = pos
+            }
+            // Boss dynamic molten crimson light!
+            push_light(mut light_count, mut lights, max_l, e.x, e.y + 1.0f32, e.z, 22.0, 1.0, 0.22, 0.18, 2.2)
+        } else {
+            let (mesh, sc, sway) = if e.kind.to_u32() == ENEMY_BLOOD_CULT {
+                (MESH_BLOOD_CULT, 1.18f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT)
+            } else if e.kind.to_u32() == ENEMY_WRAITH {
+                (MESH_WRAITH, 1.12f32, FLAG_CLOTH + FLAG_DONGHUA_CHAR + FLAG_CHAR_WRAITH)
+            } else {
+                (MESH_DEMON_BEAST, 1.15f32, FLAG_NONE)
+            }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(e.x, e.y, e.z), e.yaw, 0.0, 0.0, sc, sc, sc),
+                mesh, 1.0, 1.0, 1.0, 1.0, 0.0, 0.72, e_flags + sway,
+            )
+        }
+    }
+
+    // 14. Active Enemy Blood-Flame / Demonic Projectiles (molten crimson-orange core)
+    for i in 0..MAX_PROJS {
+        if w.projs[i].active == 0 { continue }
+        let pr = w.projs[i]
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_aim_z(vec3(pr.x, pr.y, pr.z), vec3(pr.vx, pr.vy, pr.vz), pr.radius * 0.85f32, pr.radius * 0.85f32, pr.radius * 0.85f32),
+            MESH_FIREBALL, 1.0, 1.0, 1.0, 1.0, 0.0, 0.6, FLAG_NONE,
+        )
+    }
+
+    // 15. Active Lightning Bolts (辟邪神雷 Gold / 九霄天劫 Violet)
+    for i in 0..MAX_BOLTS {
+        if w.bolts[i].active == 0 { continue }
+        let bl = w.bolts[i]
+        let alpha = clampf(bl.life / bl.max_life, 0.0, 1.0)
+        let is_trib = bl.kind != 0
+        let width = if is_trib { 4.8f32 * alpha + 1.2f32 } else { 3.2f32 * alpha + 0.8f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bl.x, bl.y0, bl.z), w.time * 17.0f32 + i.to_f32(), 0.0, 0.0, width, bl.height, width),
+            MESH_LIGHTNING,
+            if is_trib { 0.88f32 } else { 1.0f32 },
+            if is_trib { 0.48f32 } else { 0.92f32 },
+            if is_trib { 1.0f32 } else { 0.36f32 },
+            alpha, 1.0, 1.0, FLAG_ADDITIVE,
+        )
+        push_light(
+            mut light_count, mut lights, max_l,
+            bl.x, bl.y0 + 3.5f32, bl.z, 26.0,
+            if is_trib { 0.85f32 } else { 1.0f32 },
+            if is_trib { 0.45f32 } else { 0.90f32 },
+            if is_trib { 1.0f32 } else { 0.35f32 },
+            3.2f32 * alpha,
+        )
+    }
+
+    // Dynamic World Point Lights (Han Li front cinematic key + emerald sword-wheel backlight, Gate, Pagoda, Bridge, Blood Forbidden Ground)
+    let fk_x = w.player.x + std.f32.sin(w.player.yaw) * 1.6f32 + std.f32.cos(w.player.yaw) * 0.7f32
+    let fk_z = w.player.z + std.f32.cos(w.player.yaw) * 1.6f32 - std.f32.sin(w.player.yaw) * 0.7f32
+    push_light(mut light_count, mut lights, max_l, fk_x, w.player.y + 2.0f32, fk_z, 8.5, 1.0, 0.88, 0.74, 0.56)
+    let bk_x = w.player.x - std.f32.sin(w.player.yaw) * 1.3f32
+    let bk_z = w.player.z - std.f32.cos(w.player.yaw) * 1.3f32
+    push_light(mut light_count, mut lights, max_l, bk_x, w.player.y + 1.9f32, bk_z, 10.5, 0.24, 0.98, 0.68, if w.array.active != 0 { 1.85f32 } else { 0.82f32 })
+    push_light(mut light_count, mut lights, max_l, 0.0, gate_y + 2.4f32, -13.0, 18.0, 1.0, 0.52, 0.16, 1.30)
+    push_light(mut light_count, mut lights, max_l, PAGODA_X, PAGODA_Y + 6.8f32, PAGODA_Z, 26.0, 1.0, 0.60, 0.22, 1.75)
+    push_light(mut light_count, mut lights, max_l, BRIDGE_X, BRIDGE_Y + 2.8f32, BRIDGE_Z, 18.0, 1.0, 0.58, 0.22, 1.10)
+    push_light(mut light_count, mut lights, max_l, BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 3.5f32, BLOOD_RIDGE_Z, 24.0, 1.0, 0.24, 0.10, 1.95)
+    if w.array.active != 0 {
+        push_light(mut light_count, mut lights, max_l, w.array.x, w.array.y + 3.0f32, w.array.z, 18.0, 1.0, 0.86, 0.34, 2.2)
+    }
+
+    // Pack active 3D Particles
+    let part_count: u64 = 0
+    for i in 0..MAX_PARTICLES {
+        if w.particles[i].active == 0 || part_count >= max_part { continue }
+        let p = w.particles[i]
+        let base = part_count * PARTICLE_FLOATS
+        particles[base] = p.x
+        particles[base + 1] = p.y
+        particles[base + 2] = p.z
+        particles[base + 3] = p.vx
+        particles[base + 4] = p.vy
+        particles[base + 5] = p.vz
+        particles[base + 6] = p.r
+        particles[base + 7] = p.g
+        particles[base + 8] = p.b
+        particles[base + 9] = p.a
+        particles[base + 10] = p.size
+        particles[base + 11] = p.kind.to_f32()
+        part_count += 1
+    }
+
+    // Pack Header Uniforms
+    let (zenith, horizon, fog, sun_col, sun_dir, blood_moon) = atmosphere_colors(w)
+    for k in 0..16u64 {
+        header[k] = vp.m[k]
+        header[16 + k] = view.m[k]
+    }
+    header[32] = eye.x
+    header[33] = eye.y
+    header[34] = eye.z
+    header[35] = sun_dir.x
+    header[36] = sun_dir.y
+    header[37] = sun_dir.z
+    header[38] = sun_col.x
+    header[39] = sun_col.y
+    header[40] = sun_col.z
+    header[41] = zenith.x
+    header[42] = zenith.y
+    header[43] = zenith.z
+    header[44] = horizon.x
+    header[45] = horizon.y
+    header[46] = horizon.z
+    header[47] = fog.x
+    header[48] = fog.y
+    header[49] = fog.z
+    header[50] = 0.0033f32 // crisp golden autumn dusk atmospheric perspective preserving distant Pagoda & peaks
+    header[51] = w.time
+    header[52] = if w.trib.active != 0 { 0.85f32 + w.trib.flash * 0.15f32 } else { w.trib.flash }
+    header[53] = blood_moon
+    header[54] = inst_count.to_f32()
+    header[55] = part_count.to_f32()
+    header[56] = light_count.to_f32()
+    let p_spd = std.f32.sqrt(w.player.vx * w.player.vx + w.player.vz * w.player.vz)
+    header[57] = clampf(p_spd / 10.5f32, 0.0, 1.5) // normalized horizontal speed for procedural stride/cloak motion
+    header[58] = w.player.x
+    header[59] = w.player.y
+    header[60] = w.player.z
+    header[61] = w.player.walk_phase // continuous locomotion phase for subtle vertex stride animation
+    header[62] = w.player.realm.to_f32()
+    header[63] = w.state.to_f32()
+
+    inst_count.to_u32()
+}
+
+/// Packs complete HUD telemetry, cooldowns, audio triggers, and minimap blips into flat `[f32]`.
+pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
+    if hud.len() < HUD_FLOATS { return 0u32 }
+    for i in 0..HUD_FLOATS { hud[i] = 0.0 }
+
+    hud[0] = w.state.to_f32()
+    hud[1] = w.player.hp
+    hud[2] = w.player.max_hp
+    hud[3] = w.player.qi
+    hud[4] = w.player.max_qi
+    hud[5] = w.player.xp
+    hud[6] = w.player.xp_need
+    hud[7] = w.player.realm.to_f32()
+    hud[8] = realm_sword_count(w.player.realm).to_f32()
+    hud[9] = w.player.spirit_stones.to_f32()
+    hud[10] = w.player.bottle_charge
+    hud[11] = w.player.flying.to_f32()
+    hud[12] = w.player.meditating.to_f32()
+    hud[13] = if w.player.shield_timer > 0.0f32 { 1.0f32 } else { 0.0f32 }
+    hud[14] = w.player.array_cd
+    hud[15] = w.player.thunder_cd
+    hud[16] = w.player.bottle_cd
+    hud[17] = w.player.shield_cd
+    hud[18] = w.player.dash_cd
+    hud[19] = w.player.combo.to_f32()
+    hud[20] = w.player.score.to_f32()
+    hud[21] = w.player.herbs_collected.to_f32()
+    hud[22] = w.player.enemies_slain.to_f32()
+    hud[23] = w.player.bosses_slain.to_f32()
+    hud[24] = if w.player.realm < MAX_REALM && w.player.xp >= w.player.xp_need - 0.5f32 && w.trib.active == 0 { 1.0f32 } else { 0.0f32 }
+    hud[25] = w.trib.active.to_f32()
+    hud[26] = w.trib.strikes_done.to_f32()
+    hud[27] = w.trib.strikes_total.to_f32()
+    hud[28] = w.quest_stage.to_f32()
+    hud[29] = w.sfx_mask.to_f32()
+    hud[30] = w.notice_code.to_f32()
+    hud[31] = w.notice_value.to_f32()
+    hud[32] = w.notice_timer
+    hud[33] = w.player.x
+    hud[34] = w.player.z
+    hud[35] = w.cam.yaw
+
+    // Boss HP telemetry (index 15 is Ink-Blood Dragon Boss)
+    let boss = w.enemies[15]
+    let boss_dist = v3_dist_xz(w.player.x, w.player.z, boss.x, boss.z)
+    hud[36] = if boss.alive != 0 && (boss_dist < 28.0f32 || boss.hp < boss.max_hp) { 1.0f32 } else { 0.0f32 }
+    hud[37] = boss.hp
+    hud[38] = boss.max_hp
+    hud[39] = if v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z) < 9.0f32 { 1.0f32 } else { 0.0f32 }
+    // Live VRM skeletal animation triggers (casting, hit-react, sword-array channeling, dash, airborne)
+    hud[40] = w.player.attack_cd
+    hud[41] = w.player.hit_flash
+    hud[42] = if w.array.active != 0 { 1.0f32 } else { 0.0f32 }
+    hud[43] = w.player.dash_timer
+    hud[44] = w.player.grounded.to_f32()
+    hud[45] = w.player.vy
+
+    // Minimap blips starting at offset 48: tuples of (x, z, kind)
+    // kind: 1=enemy, 2=boss, 3=herb, 4=floating_peak
+    let blip_count: u64 = 0
+    let max_blips: u64 = 36
+    let blip_base: u64 = 48
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 || blip_count >= max_blips { continue }
+        let o = blip_base + blip_count * 3
+        hud[o] = w.enemies[i].x
+        hud[o + 1] = w.enemies[i].z
+        hud[o + 2] = if w.enemies[i].kind.to_u32() == ENEMY_DRAGON_BOSS { 2.0f32 } else { 1.0f32 }
+        blip_count += 1
+    }
+    for i in 0..MAX_HERBS {
+        if w.herbs[i].active == 0 || blip_count >= max_blips { continue }
+        let o = blip_base + blip_count * 3
+        hud[o] = w.herbs[i].x
+        hud[o + 1] = w.herbs[i].z
+        hud[o + 2] = 3.0f32
+        blip_count += 1
+    }
+    hud[47] = blip_count.to_f32()
+    HUD_FLOATS.to_u32()
+}

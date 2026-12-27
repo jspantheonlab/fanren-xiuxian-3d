@@ -1,0 +1,276 @@
+namespace fanren
+
+pub const MAX_REALM: u32 = 9
+
+/// Number of orbiting Azure Bamboo Cloud-Swarm Swords (青竹蜂雲劍) at a given realm.
+pub fn realm_sword_count(realm: u32) -> u64 {
+    match realm {
+        0 => 4,
+        1 => 6,
+        2 => 8,
+        3 => 10,
+        4 => 12,
+        5 => 14,
+        6 => 16,
+        7 => 18,
+        8 => 21,
+        _ => 24,
+    }
+}
+
+/// Base max HP for each realm from 煉氣一層 (0) to 化神飛升 (9).
+pub fn realm_max_hp(realm: u32) -> f32 {
+    match realm {
+        0 => 140.0,
+        1 => 185.0,
+        2 => 240.0,
+        3 => 320.0,
+        4 => 410.0,
+        5 => 530.0,
+        6 => 670.0,
+        7 => 850.0,
+        8 => 1080.0,
+        _ => 1450.0,
+    }
+}
+
+/// Base max Qi (靈力) for each realm.
+pub fn realm_max_qi(realm: u32) -> f32 {
+    match realm {
+        0 => 100.0,
+        1 => 125.0,
+        2 => 155.0,
+        3 => 195.0,
+        4 => 240.0,
+        5 => 300.0,
+        6 => 370.0,
+        7 => 450.0,
+        8 => 550.0,
+        _ => 720.0,
+    }
+}
+
+/// Cultivation XP required to break through from `realm` to `realm + 1`.
+pub fn realm_xp_need(realm: u32) -> f32 {
+    match realm {
+        0 => 100.0,
+        1 => 140.0,
+        2 => 200.0,
+        3 => 280.0,
+        4 => 370.0,
+        5 => 480.0,
+        6 => 610.0,
+        7 => 760.0,
+        8 => 920.0,
+        _ => 1200.0,
+    }
+}
+
+/// Attack power multiplier scaling with Cultivation Realm.
+pub fn realm_atk_mult(realm: u32) -> f32 {
+    1.0f32 + realm.to_f32() * 0.34f32
+}
+
+/// Whether breaking into `target_realm` triggers a Heavenly Tribulation (天劫)!
+/// Major realm bottlenecks: 築基期 (3), 結丹期 (5), 元嬰期 (7), 化神飛升 (9).
+pub fn is_tribulation_realm(target_realm: u32) -> bool {
+    target_realm == 3 || target_realm == 5 || target_realm == 7 || target_realm == 9
+}
+
+pub fn gain_xp(mut w: World, amount: f32) {
+    if w.player.realm >= MAX_REALM {
+        w.player.score += (amount * 2.0f32).to_u32()
+        return
+    }
+    w.player.xp += amount
+    if w.player.xp > w.player.xp_need {
+        w.player.xp = w.player.xp_need
+    }
+    w.player.score += amount.to_u32()
+}
+
+/// Completes a realm breakthrough, upgrading the hero's stats, swords, and unleashing golden aura!
+pub fn complete_breakthrough(mut w: World) {
+    if w.player.realm >= MAX_REALM { return }
+    w.player.realm += 1
+    w.player.xp = 0.0
+    w.player.xp_need = realm_xp_need(w.player.realm)
+    w.player.max_hp = realm_max_hp(w.player.realm)
+    w.player.max_qi = realm_max_qi(w.player.realm)
+    w.player.hp = w.player.max_hp
+    w.player.qi = w.player.max_qi
+    w.player.invuln_timer = 2.0
+    w.player.score += 400u32 * w.player.realm
+    w.cam.shake = 0.85
+    w.sfx_mask |= SFX_BREAKTHROUGH
+
+    // Golden-jade lotus ascension shockwave
+    spawn_burst(mut w, 34, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 11.5, 1.0, 0.88, 0.34, 0.42, 1.15)
+    spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 14.0, 0.28, 0.98, 0.78, 0.32, 0.85)
+
+    // Knock back and sear nearby demons with Daoist Breakthrough pressure
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let d = v3_dist(vec3(w.player.x, w.player.y, w.player.z), vec3(w.enemies[i].x, w.enemies[i].y, w.enemies[i].z))
+        if d < 14.0f32 {
+            let dir = v3_norm(vec3(w.enemies[i].x - w.player.x, 0.3f32, w.enemies[i].z - w.player.z))
+            w.enemies[i].vx += dir.x * 12.0f32
+            w.enemies[i].vz += dir.z * 12.0f32
+            w.enemies[i].hp -= 45.0f32 * realm_atk_mult(w.player.realm)
+            w.enemies[i].hit_flash = 0.25
+        }
+    }
+
+    if w.player.realm >= MAX_REALM {
+        w.state = STATE_VICTORY
+        set_notice(mut w, NOTICE_ASCENSION, w.player.realm)
+    } else {
+        set_notice(mut w, NOTICE_REALM_UP, w.player.realm)
+    }
+    update_quest_stage(mut w)
+}
+
+/// Initiates breakthrough — minor realms advance immediately; major realms summon Heavenly Tribulation!
+pub fn try_breakthrough(mut w: World) {
+    if w.trib.active != 0 { return }
+    if w.player.realm >= MAX_REALM { return }
+    if w.player.xp < w.player.xp_need - 0.5f32 { return }
+
+    let next_realm = w.player.realm + 1
+    if is_tribulation_realm(next_realm) {
+        let strikes: u32 = match next_realm {
+            3 => 3,
+            5 => 4,
+            7 => 5,
+            _ => 6,
+        }
+        w.player.meditating = 0
+        w.trib = Tribulation {
+            active: 1,
+            target_realm: next_realm,
+            strikes_total: strikes,
+            strikes_done: 0,
+            next_timer: 1.4,
+            warn_active: 0,
+            warn_x: w.player.x,
+            warn_z: w.player.z,
+            warn_timer: 0.0,
+            flash: 0.5,
+        }
+        w.sfx_mask |= SFX_TRIBULATION
+        set_notice(mut w, NOTICE_TRIBULATION_START, next_realm)
+    } else {
+        complete_breakthrough(mut w)
+    }
+}
+
+/// Advances active Heavenly Tribulation (天劫) warning rings and Nine-Heavens lightning strikes!
+pub fn step_tribulation(mut w: World, dt: f32) {
+    if w.trib.flash > 0.0f32 {
+        w.trib.flash = clampf(w.trib.flash - dt * 1.8f32, 0.0, 1.0)
+    }
+    if w.trib.active == 0 { return }
+
+    if w.trib.warn_active == 0 {
+        w.trib.next_timer -= dt
+        if w.trib.next_timer <= 0.0f32 {
+            // Lock warning ring slightly ahead of the hero so player can dodge or activate Vajra Barrier!
+            w.trib.warn_active = 1
+            w.trib.warn_x = w.player.x + w.player.vx * 0.35f32 + rng_range(mut w.rng, -1.6, 1.6)
+            w.trib.warn_z = w.player.z + w.player.vz * 0.35f32 + rng_range(mut w.rng, -1.6, 1.6)
+            w.trib.warn_timer = 1.05f32
+        }
+    } else {
+        w.trib.warn_timer -= dt
+        if w.trib.warn_timer <= 0.0f32 {
+            // STRIKE! Nine-Heavens Tribulation Lightning!
+            let tx = w.trib.warn_x
+            let tz = w.trib.warn_z
+            let ty = terrain_height(tx, tz)
+            spawn_bolt(mut w, 1, tx, ty, tz, 34.0, 0.55)
+            spawn_burst(mut w, 26, 1, tx, ty + 1.2f32, tz, 13.0, 0.84, 0.52, 1.0, 0.38, 0.72)
+            spawn_burst(mut w, 14, 0, tx, ty + 0.6f32, tz, 8.5, 1.0, 0.92, 0.55, 0.35, 0.55)
+            w.trib.flash = 1.0
+            w.cam.shake = 0.75
+            w.sfx_mask |= SFX_TRIBULATION
+
+            // Check if player was caught inside the lightning radius
+            let d = v3_dist_xz(w.player.x, w.player.z, tx, tz)
+            if d < 3.4f32 && w.player.invuln_timer <= 0.0f32 {
+                let raw_dmg = 34.0f32 + w.trib.target_realm.to_f32() * 9.0f32
+                let dmg = if w.player.shield_timer > 0.0f32 { raw_dmg * 0.28f32 } else { raw_dmg }
+                damage_player(mut w, dmg)
+            }
+
+            w.trib.warn_active = 0
+            w.trib.strikes_done += 1
+            if w.trib.strikes_done >= w.trib.strikes_total {
+                w.trib.active = 0
+                if w.player.hp > 0.0f32 {
+                    complete_breakthrough(mut w)
+                }
+            } else {
+                w.trib.next_timer = 0.95f32
+            }
+        }
+    }
+}
+
+/// Steps Spirit Herb harvesting and gentle regrowth across the valley and floating peaks.
+pub fn step_herbs(mut w: World, dt: f32) {
+    for i in 0..MAX_HERBS {
+        if w.herbs[i].active == 0 {
+            w.herbs[i].respawn_timer -= dt
+            if w.herbs[i].respawn_timer <= 0.0f32 {
+                w.herbs[i].active = 1
+                w.herbs[i].matured = 0
+            }
+            continue
+        }
+        w.herbs[i].phase += dt * 2.1f32
+        let d = v3_dist(
+            vec3(w.player.x, w.player.y + 0.9f32, w.player.z),
+            vec3(w.herbs[i].x, w.herbs[i].y + 0.6f32, w.herbs[i].z),
+        )
+        if d < 2.65f32 {
+            let base_xp = match w.herbs[i].kind {
+                2 => 68.0f32, // Golden Celestial Fruit atop Floating Peaks / Blood Ridge
+                1 => 42.0f32, // Purple Monkey Flower
+                _ => 28.0f32, // Jade Marrow Mushroom
+            }
+            let mult = if w.herbs[i].matured != 0 { 2.0f32 } else { 1.0f32 }
+            let xp_gain = base_xp * mult
+            gain_xp(mut w, xp_gain)
+            w.player.qi = clampf(w.player.qi + 22.0f32 * mult, 0.0, w.player.max_qi)
+            w.player.hp = clampf(w.player.hp + 14.0f32 * mult, 0.0, w.player.max_hp)
+            w.player.bottle_charge = clampf(w.player.bottle_charge + 18.0f32, 0.0, 100.0)
+            w.player.spirit_stones += if w.herbs[i].kind == 2 { 5 } else { 2 }
+            w.player.herbs_collected += 1
+            w.herbs[i].active = 0
+            w.herbs[i].respawn_timer = 26.0f32
+            w.sfx_mask |= SFX_HERB
+            set_notice(mut w, NOTICE_HERB_HARVEST, xp_gain.to_u32())
+
+            let cr = if w.herbs[i].kind == 2 { 1.0f32 } else if w.herbs[i].kind == 1 { 0.85f32 } else { 0.25f32 }
+            let cg = if w.herbs[i].kind == 2 { 0.88f32 } else if w.herbs[i].kind == 1 { 0.40f32 } else { 0.98f32 }
+            let cb = if w.herbs[i].kind == 2 { 0.28f32 } else if w.herbs[i].kind == 1 { 1.0f32 } else { 0.68f32 }
+            spawn_burst(mut w, 16, 0, w.herbs[i].x, w.herbs[i].y + 0.7f32, w.herbs[i].z, 5.2, cr, cg, cb, 0.28, 0.75)
+            update_quest_stage(mut w)
+        }
+    }
+}
+
+/// Computes current Daoist Quest Stage (0..4) for clear player guidance.
+pub fn update_quest_stage(mut w: World) {
+    if w.player.realm >= MAX_REALM {
+        w.quest_stage = 4
+    } else if w.player.bosses_slain > 0 && w.player.realm >= 5 {
+        w.quest_stage = 3 // Ascend through Nascent Soul to Immortal Ascension!
+    } else if w.player.realm >= 3 {
+        w.quest_stage = 2 // Soar on Flying Sword, conquer Blood Forbidden Ground & slay Ink-Blood Dragon Sovereign!
+    } else if w.player.herbs_collected >= 2 || w.player.enemies_slain >= 2 {
+        w.quest_stage = 1 // Cultivate / Breakthrough to Foundation Establishment (築基期)!
+    } else {
+        w.quest_stage = 0 // Harvest Spirit Herbs & test Azure Bamboo Swords against Blood Forbidden demons!
+    }
+}

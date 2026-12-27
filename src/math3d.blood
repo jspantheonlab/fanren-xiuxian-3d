@@ -1,0 +1,286 @@
+namespace fanren
+
+pub const PI: f32 = 3.14159265f32
+pub const TAU: f32 = 6.2831853f32
+pub const HALF_PI: f32 = 1.5707963f32
+
+@repr(C) @derive(Copy)
+pub struct Vec3 {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Mat4 {
+    pub m: [f32; 16]
+}
+
+pub fn vec3(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3 { x, y, z }
+}
+
+pub fn v3_zero() -> Vec3 {
+    Vec3 { x: 0.0, y: 0.0, z: 0.0 }
+}
+
+pub fn v3_add(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+pub fn v3_sub(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+pub fn v3_scale(a: Vec3, s: f32) -> Vec3 {
+    Vec3 { x: a.x * s, y: a.y * s, z: a.z * s }
+}
+
+pub fn v3_dot(a: Vec3, b: Vec3) -> f32 {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn v3_cross(a: Vec3, b: Vec3) -> Vec3 {
+    Vec3 {
+        x: a.y * b.z - a.z * b.y,
+        y: a.z * b.x - a.x * b.z,
+        z: a.x * b.y - a.y * b.x,
+    }
+}
+
+pub fn v3_len_sq(a: Vec3) -> f32 {
+    a.x * a.x + a.y * a.y + a.z * a.z
+}
+
+pub fn v3_len(a: Vec3) -> f32 {
+    std.f32.sqrt(v3_len_sq(a))
+}
+
+pub fn v3_dist(a: Vec3, b: Vec3) -> f32 {
+    v3_len(v3_sub(a, b))
+}
+
+pub fn v3_dist_xz(ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let dx = ax - bx
+    let dz = az - bz
+    std.f32.sqrt(dx * dx + dz * dz)
+}
+
+pub fn v3_norm(a: Vec3) -> Vec3 {
+    let l = v3_len(a)
+    if l < 0.00001f32 {
+        Vec3 { x: 0.0, y: 1.0, z: 0.0 }
+    } else {
+        let inv = 1.0f32 / l
+        Vec3 { x: a.x * inv, y: a.y * inv, z: a.z * inv }
+    }
+}
+
+pub fn v3_lerp(a: Vec3, b: Vec3, t: f32) -> Vec3 {
+    Vec3 {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        z: a.z + (b.z - a.z) * t,
+    }
+}
+
+pub fn clampf(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+pub fn lerpf(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+pub fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    if edge1 <= edge0 {
+        return if x < edge0 { 0.0f32 } else { 1.0f32 }
+    }
+    let t = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    t * t * (3.0f32 - 2.0f32 * t)
+}
+
+pub fn wrap_angle(a: f32) -> f32 {
+    let r = a
+    while r > PI { r -= TAU }
+    while r < -PI { r += TAU }
+    r
+}
+
+pub fn lerp_angle(a: f32, b: f32, t: f32) -> f32 {
+    let diff = wrap_angle(b - a)
+    a + diff * t
+}
+
+// Column-major 4x4 matrix operations (matches OpenGL / WebGL2 conventions)
+
+pub fn mat4_identity() -> Mat4 {
+    Mat4 {
+        m: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
+pub fn mat4_mul(a: Mat4, b: Mat4) -> Mat4 {
+    let out: [f32; 16] = [0.0; 16]
+    for col in 0..4u64 {
+        let c4 = col * 4
+        let b0 = b.m[c4]
+        let b1 = b.m[c4 + 1]
+        let b2 = b.m[c4 + 2]
+        let b3 = b.m[c4 + 3]
+        for row in 0..4u64 {
+            out[c4 + row] =
+                a.m[row] * b0 +
+                a.m[4 + row] * b1 +
+                a.m[8 + row] * b2 +
+                a.m[12 + row] * b3
+        }
+    }
+    Mat4 { m: out }
+}
+
+/// Right-handed OpenGL clip-space perspective matrix (depth [-1, 1]).
+pub fn mat4_perspective(fov_y_rad: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+    let safe_aspect = if aspect < 0.1f32 { 1.0f32 } else { aspect }
+    let f = 1.0f32 / std.f32.tan(fov_y_rad * 0.5f32)
+    let nf = 1.0f32 / (near - far)
+    Mat4 {
+        m: [
+            f / safe_aspect, 0.0, 0.0, 0.0,
+            0.0, f, 0.0, 0.0,
+            0.0, 0.0, (far + near) * nf, -1.0,
+            0.0, 0.0, 2.0f32 * far * near * nf, 0.0,
+        ],
+    }
+}
+
+/// Right-handed look-at view matrix.
+pub fn mat4_look_at(eye: Vec3, target: Vec3, up: Vec3) -> Mat4 {
+    let f = v3_norm(v3_sub(target, eye))
+    let s = v3_norm(v3_cross(f, up))
+    let u = v3_cross(s, f)
+    Mat4 {
+        m: [
+            s.x, u.x, -f.x, 0.0,
+            s.y, u.y, -f.y, 0.0,
+            s.z, u.z, -f.z, 0.0,
+            -v3_dot(s, eye), -v3_dot(u, eye), v3_dot(f, eye), 1.0,
+        ],
+    }
+}
+
+/// Builds a TRS matrix with Euler Y (yaw) -> X (pitch) -> Z (roll) rotation and non-uniform scale.
+pub fn mat4_trs(pos: Vec3, yaw: f32, pitch: f32, roll: f32, sx: f32, sy: f32, sz: f32) -> Mat4 {
+    let cy = std.f32.cos(yaw)
+    let sy_r = std.f32.sin(yaw)
+    let cx = std.f32.cos(pitch)
+    let sx_r = std.f32.sin(pitch)
+    let cz = std.f32.cos(roll)
+    let sz_r = std.f32.sin(roll)
+
+    // R = Ry * Rx * Rz
+    let r00 = cy * cz + sy_r * sx_r * sz_r
+    let r01 = cx * sz_r
+    let r02 = -sy_r * cz + cy * sx_r * sz_r
+
+    let r10 = -cy * sz_r + sy_r * sx_r * cz
+    let r11 = cx * cz
+    let r12 = sy_r * sz_r + cy * sx_r * cz
+
+    let r20 = sy_r * cx
+    let r21 = -sx_r
+    let r22 = cy * cx
+
+    Mat4 {
+        m: [
+            r00 * sx, r01 * sx, r02 * sx, 0.0,
+            r10 * sy, r11 * sy, r12 * sy, 0.0,
+            r20 * sz, r21 * sz, r22 * sz, 0.0,
+            pos.x, pos.y, pos.z, 1.0,
+        ],
+    }
+}
+
+/// Builds a matrix oriented so local +Z points along `dir`, with scale `(sx, sy, sz)`.
+pub fn mat4_aim_z(pos: Vec3, dir: Vec3, sx: f32, sy: f32, sz: f32) -> Mat4 {
+    let f = v3_norm(dir)
+    let ref_up = if f.y.abs() > 0.96f32 { vec3(1.0, 0.0, 0.0) } else { vec3(0.0, 1.0, 0.0) }
+    let r = v3_norm(v3_cross(ref_up, f))
+    let u = v3_cross(f, r)
+    Mat4 {
+        m: [
+            r.x * sx, r.y * sx, r.z * sx, 0.0,
+            u.x * sy, u.y * sy, u.z * sy, 0.0,
+            f.x * sz, f.y * sz, f.z * sz, 0.0,
+            pos.x, pos.y, pos.z, 1.0,
+        ],
+    }
+}
+
+/// Deterministic xorshift32 PRNG in [0, 1).
+@overflow(wrap)
+pub fn rng_u32(mut state: u32) -> u32 {
+    let x = if state == 0 { 0x9E3779B9u32 } else { state }
+    x ^= x << 13
+    x ^= x >> 17
+    x ^= x << 5
+    state = x
+    x
+}
+
+pub fn rng_f32(mut state: u32) -> f32 {
+    let v = rng_u32(mut state) & 0x00FFFFFFu32
+    v.to_f32() / 16777216.0f32
+}
+
+pub fn rng_range(mut state: u32, lo: f32, hi: f32) -> f32 {
+    lo + (hi - lo) * rng_f32(mut state)
+}
+
+/// Deterministic 2D value noise in [0, 1].
+@overflow(wrap)
+pub fn hash_grid(ix: i32, iz: i32) -> f32 {
+    let h = (ix.to_u32() * 374761393u32) ^ (iz.to_u32() * 668265263u32) ^ 0x517CC1B7u32
+    h = (h ^ (h >> 13)) * 1274126177u32
+    h = h ^ (h >> 16)
+    (h & 0x00FFFFFFu32).to_f32() / 16777216.0f32
+}
+
+pub fn value_noise2(x: f32, z: f32) -> f32 {
+    let fx = std.f32.floor(x)
+    let fz = std.f32.floor(z)
+    let ix = fx.to_i32()
+    let iz = fz.to_i32()
+    let tx = x - fx
+    let tz = z - fz
+    let ux = tx * tx * (3.0f32 - 2.0f32 * tx)
+    let uz = tz * tz * (3.0f32 - 2.0f32 * tz)
+
+    let a = hash_grid(ix, iz)
+    let b = hash_grid(ix + 1, iz)
+    let c = hash_grid(ix, iz + 1)
+    let d = hash_grid(ix + 1, iz + 1)
+    let ab = a + (b - a) * ux
+    let cd = c + (d - c) * ux
+    ab + (cd - ab) * uz
+}
+
+/// 4-octave fractal Brownian motion in [0, 1].
+pub fn fbm2(x: f32, z: f32) -> f32 {
+    let sum = 0.0f32
+    let amp = 0.5f32
+    let freq = 1.0f32
+    let norm = 0.0f32
+    for _ in 0..4u64 {
+        sum += value_noise2(x * freq + 17.3f32, z * freq - 9.7f32) * amp
+        norm += amp
+        freq *= 2.03f32
+        amp *= 0.5f32
+    }
+    sum / norm
+}

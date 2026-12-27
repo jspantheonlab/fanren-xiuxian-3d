@@ -1,0 +1,124 @@
+namespace fanren
+
+/// Native Blood CLI verifier & headless 3D simulation soak benchmark (`blood run`).
+/// Verifies all procedural 3D meshes, runs a 600-frame cultivation & combat simulation,
+/// checks audio synthesis, and prints world telemetry.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let out = std.bytes.Bytes.new()
+        out.push_str("=== 《凡人修仙傳 · 血色禁地》 Blood 3D Engine Diagnostics ===\n")
+
+        // 1. Verify all procedural 3D meshes
+        let verts = Vec.filled<f32>(MESH_MAX_FLOATS, 0.0)
+        let indices = Vec.filled<u32>(MESH_MAX_INDICES, 0)
+        let counts: [u32; 2] = [0, 0]
+        let total_v: u64 = 0
+        let total_tris: u64 = 0
+        for mid in 0..MESH_COUNT {
+            let ok = build_mesh(mid, mut verts, mut indices, mut counts)
+            if ok == 0 {
+                std.sys.Stdio.eprintln("ERROR: mesh generation failed")
+                return 1
+            }
+            total_v += counts[0].to_u64()
+            total_tris += (counts[1] / 3).to_u64()
+        }
+
+        // 2. Initialize World on heap via Box to keep stack lean, run 600-frame headless soak
+        let w = Box.new(World {
+            state: 0, tick: 0, time: 0.0, rng: 1, prev_buttons: 0, sfx_mask: 0,
+            notice_code: 0, notice_timer: 0.0, notice_value: 0, quest_stage: 0, boss_announced: 0, particle_cursor: 0,
+            player: Player {
+                x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, yaw: 0.0,
+                hp: 1.0, max_hp: 1.0, qi: 1.0, max_qi: 1.0, xp: 0.0, xp_need: 1.0,
+                realm: 0, spirit_stones: 0, bottle_charge: 0.0, flying: 0, meditating: 0, grounded: 1,
+                shield_timer: 0.0, dash_timer: 0.0, dash_cd: 0.0, attack_cd: 0.0, array_cd: 0.0,
+                thunder_cd: 0.0, bottle_cd: 0.0, shield_cd: 0.0, invuln_timer: 0.0, walk_phase: 0.0,
+                hit_flash: 0.0, combo: 0, combo_timer: 0.0, score: 0, herbs_collected: 0, enemies_slain: 0, bosses_slain: 0,
+            },
+            cam: Camera { yaw: 0.0, pitch: 0.0, dist: 10.0, cur_x: 0.0, cur_y: 0.0, cur_z: 0.0, look_x: 0.0, look_y: 0.0, look_z: 0.0, shake: 0.0 },
+            array: SwordArray { active: 0, x: 0.0, y: 0.0, z: 0.0, radius: 5.0, timer: 0.0, tick_timer: 0.0 },
+            trib: Tribulation { active: 0, target_realm: 0, strikes_total: 0, strikes_done: 0, next_timer: 0.0, warn_active: 0, warn_x: 0.0, warn_z: 0.0, warn_timer: 0.0, flash: 0.0 },
+            swords: [FlyingSword { x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, state: 0, target_idx: -1, timer: 0.0, phase: 0.0 }; 24],
+            enemies: [Enemy { kind: 0, alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0, home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0, hit_flash: 0.0, respawn_timer: 0.0, phase: 0.0 }; 20],
+            projs: [Projectile { active: 0, friendly: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, damage: 0.0, radius: 0.4, life: 0.0 }; 40],
+            herbs: [SpiritHerb { active: 0, kind: 0, matured: 0, x: 0.0, y: 0.0, z: 0.0, respawn_timer: 0.0, phase: 0.0 }; 20],
+            bolts: [LightningBolt { active: 0, kind: 0, x: 0.0, y0: 0.0, z: 0.0, height: 10.0, life: 0.0, max_life: 0.4 }; 10],
+            trees: [TreeProp { x: 0.0, y: 0.0, z: 0.0, scale: 1.0, yaw: 0.0 }; 20],
+            clouds: [CloudProp { angle: 0.0, radius: 30.0, height: 24.0, scale: 2.0, speed: 0.02 }; 10],
+            particles: [Particle { active: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 0.0, size: 0.2, life: 0.0, max_life: 1.0 }; 220],
+        })
+        let world_val = w.take()
+        world_init(mut world_val, 20261227, true)
+
+        let header = Vec.filled<f32>(HEADER_FLOATS, 0.0)
+        let insts = Vec.filled<f32>(MAX_INSTANCES * INST_FLOATS, 0.0)
+        let parts = Vec.filled<f32>(MAX_PARTICLES * PARTICLE_FLOATS, 0.0)
+        let lights = Vec.filled<f32>(MAX_LIGHTS * LIGHT_FLOATS, 0.0)
+        let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+
+        let t0 = std.perf.now_ns()
+        let last_insts: u32 = 0
+        for step_i in 0..600u64 {
+            let btns: u32 = if step_i < 120 {
+                IN_TOGGLE_MEDITATE
+            } else if step_i == 120 {
+                IN_TOGGLE_MEDITATE | IN_BREAKTHROUGH
+            } else if step_i == 130 {
+                IN_TOGGLE_FLIGHT | IN_FORWARD
+            } else if step_i == 180 {
+                IN_SKILL_ARRAY | IN_FORWARD
+            } else if step_i == 240 {
+                IN_SKILL_THUNDER | IN_FORWARD
+            } else if step_i == 300 {
+                IN_SKILL_BOTTLE
+            } else if step_i == 340 {
+                IN_SKILL_SHIELD
+            } else {
+                IN_FORWARD | IN_ATTACK
+            }
+            world_step(mut world_val, 1.0f32 / 60.0f32, btns, 0.01, 0.0, 0.0)
+            last_insts = pack_render_frame(world_val, 16.0f32 / 9.0f32, mut header, mut insts, mut parts, mut lights)
+            let _ = pack_hud(world_val, mut hud)
+        }
+        let elapsed_ms = (std.perf.now_ns() - t0) / 1_000_000
+
+        // 3. Verify procedural Xianxia audio synthesis
+        let pcm = Vec.filled<f32>(22050, 0.0)
+        let sfx_samples = synth_sfx(7, 22050.0, mut pcm)
+        let bgm_pcm = Vec.filled<f32>(22050 * 2, 0.0)
+        let bgm_samples = synth_bgm_loop(22050.0, mut bgm_pcm)
+
+        out.push_str("World struct bytes: ")
+        out.push_u64(std.mem.size_of<World>())
+        out.push_str("\nProcedural 3D meshes: ")
+        out.push_u64(MESH_COUNT.to_u64())
+        out.push_str(" (verts=")
+        out.push_u64(total_v)
+        out.push_str(", tris=")
+        out.push_u64(total_tris)
+        out.push_str(")\n600-frame soak: ")
+        out.push_u64(elapsed_ms)
+        out.push_str(" ms | render instances=")
+        out.push_u64(last_insts.to_u64())
+        out.push_str(" | realm=")
+        out.push_u64(world_val.player.realm.to_u64())
+        out.push_str(" | score=")
+        out.push_u64(world_val.player.score.to_u64())
+        out.push_str("\nAudio DSP samples: sfx=")
+        out.push_u64(sfx_samples.to_u64())
+        out.push_str(", bgm_preview=")
+        out.push_u64(bgm_samples.to_u64())
+        out.push_str("\nWeb play: run `./play.sh` and open http://127.0.0.1:8765\n")
+
+        try {
+            std.sys.Stdio.write_out(out)?
+            0u8
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("fanren: failed writing diagnostics to stdout")
+                1u8
+            }
+        }
+    }
+}

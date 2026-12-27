@@ -1,0 +1,11 @@
+# Generated static deployment bundle (rebuilt via ./package-site.sh)
+deploy-site/
+
+# Native Linux CLI binary (rebuilt via ./build.sh; keep portable dist/fanren.wasm)
+dist/fanren-cli
+
+# Blood / OS / temporary artifacts
+target/
+.blood-cache/
+*.log
+.DS_Store

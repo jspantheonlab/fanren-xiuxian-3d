@@ -1,0 +1,631 @@
+namespace fanren
+
+// Shared Donghua / Stylized Xianxia human modelling kit:
+// UV-mapped sculpted head (for 1024px painted face + Genshin Face SDF shadow map),
+// feathered alpha-cutout curved hair cards (for Kajiya-Kay angel-ring hair shading),
+// five-finger hands, and UV-mapped silk brocade draped robes & wide sleeves.
+// Heads are built around the eye line (y = 0, facing +Z) and then placed with `transform_from`.
+
+priv const SURF_FACE: u32 = 0
+priv const SURF_TORSO: u32 = 1
+
+// Explicit character material IDs read by web/renderer.js when FLAG_DONGHUA_CHAR is set
+priv const MAT_FACE: f32 = 0.05f32
+priv const MAT_SKIN: f32 = 0.14f32
+priv const MAT_ROBE: f32 = 0.20f32
+priv const MAT_TRIM: f32 = 0.25f32
+priv const MAT_HAIR: f32 = 0.35f32
+priv const MAT_HAIR_SOLID: f32 = 0.39f32
+
+/// Smooth 2D Gaussian used for gentle anime/Donghua facial sculpting.
+priv fn gauss2(dx: f32, dy: f32, sx: f32, sy: f32) -> f32 {
+    let u = dx / sx
+    let v = dy / sy
+    std.f32.exp(-(u * u + v * v))
+}
+
+/// 1 below `lo`, easing to 0 above `hi` (`smoothstep` itself needs ascending edges).
+priv fn fade_out(lo: f32, hi: f32, x: f32) -> f32 {
+    1.0f32 - smoothstep(lo, hi, x)
+}
+
+priv fn scale_paint(c: Paint, k: f32) -> Paint {
+    paint(clampf(c.r * k, 0.0, 1.0), clampf(c.g * k, 0.0, 1.0), clampf(c.b * k, 0.0, 1.0), c.mat)
+}
+
+/// Catmull-Rom value at `u` (0 .. len - 1) through evenly spaced `vals`.
+priv fn curve_at(vals: [f32], u: f32) -> f32 {
+    let last = vals.len() - 1
+    let uc = clampf(u, 0.0, last.to_f32())
+    let i = if uc >= last.to_f32() { last - 1 } else { uc.to_u64() }
+    let t = uc - i.to_f32()
+    let p0 = vals[if i == 0 { 0u64 } else { i - 1 }]
+    let p1 = vals[i]
+    let p2 = vals[i + 1]
+    let p3 = vals[if i + 2 > last { last } else { i + 2 }]
+    0.5f32 * (2.0f32 * p1 + (p2 - p0) * t + (2.0f32 * p0 - 5.0f32 * p1 + 4.0f32 * p2 - p3) * t * t + (3.0f32 * p1 - p0 - 3.0f32 * p2 + p3) * t * t * t)
+}
+
+// ---- Sleek Handsome Donghua Head Loft: shorter tapered V-jawline to graceful cranium ----
+
+priv fn head_y(u: f32, sa: f32) -> f32 {
+    let front = curve_at([-0.068, -0.082, -0.088, -0.079, -0.064, -0.047, -0.029, -0.012, 0.004, 0.024, 0.047, 0.071, 0.091, 0.105, 0.110], u)
+    let back = curve_at([-0.068, -0.062, -0.053, -0.040, -0.027, -0.013, 0.002, 0.017, 0.032, 0.048, 0.063, 0.079, 0.094, 0.106, 0.110], u)
+    lerpf(back, front, sa * 0.5f32 + 0.5f32)
+}
+
+priv fn head_ring(u: f32, ca: f32, sa: f32) -> Vec3 {
+    // Chiseled anime/Donghua male jawline: sleek chin, crisp jaw corners, balanced cheekbones & temples
+    let w = curve_at([0.0, 0.015, 0.026, 0.0385, 0.0490, 0.0575, 0.0645, 0.0695, 0.0730, 0.0745, 0.0748, 0.0715, 0.0610, 0.0390, 0.0], u)
+    let depth = if sa >= 0.0f32 {
+        curve_at([0.0, 0.052, 0.0745, 0.0830, 0.0850, 0.0865, 0.0875, 0.0882, 0.0885, 0.0915, 0.0920, 0.0848, 0.0680, 0.0420, 0.0], u)
+    } else {
+        curve_at([0.0, 0.038, 0.056, 0.069, 0.078, 0.086, 0.092, 0.096, 0.099, 0.100, 0.098, 0.090, 0.072, 0.045, 0.0], u)
+    }
+    vec3(w * ca, head_y(u, sa), depth * sa)
+}
+
+/// Clean stylized Donghua facial relief: sharp refined nose profile & gentle chin/cheek planes
+/// (no bumpy Gaussian warts — fine eyes/brows/lips are painted cleanly at 1024px & lit via Face SDF!).
+priv fn face_relief(ax: f32, fy: f32, gaunt: f32) -> f32 {
+    // Sleek refined Donghua straight nose ridge (clean 3/4 and profile silhouette!)
+    let run = clampf((0.010f32 - fy) / 0.042f32, 0.0, 1.0)
+    let ridge_w = 0.0050f32 + 0.0018f32 * run
+    let ridge = (0.0020f32 + 0.0135f32 * run) * fade_out(0.004, 0.022, fy) * smoothstep(-0.039, -0.030, fy)
+    let nose = ridge * gauss2(ax, 0.0, ridge_w, 1.0)
+        + gauss2(ax, fy + 0.0315f32, 0.0066, 0.0050) * 0.0032f32
+    // Very gentle clean mouth & chin contour
+    let mouth = gauss2(ax, fy + 0.0495f32, 0.016, 0.0070) * 0.0024f32
+        + gauss2(ax, fy + 0.0780f32, 0.013, 0.010) * 0.0030f32
+        - gauss2(ax, fy + 0.0650f32, 0.014, 0.0042) * 0.0012f32
+    let planes = gauss2(ax - 0.030f32, fy - 0.016f32, 0.022, 0.008) * 0.0018f32
+        - gauss2(ax - 0.029f32, fy + 0.002f32, 0.015, 0.008) * 0.0022f32
+        + gauss2(ax - 0.044f32, fy + 0.022f32, 0.020, 0.014) * 0.0022f32
+        - gauss2(ax - 0.041f32, fy + 0.046f32, 0.016, 0.016) * (0.0004f32 + 0.0045f32 * gaunt)
+    nose + mouth + planes
+}
+
+/// Depth of the sculpted face surface at `(x, fy)`; inverts the loft numerically.
+priv fn face_z(x: f32, fy: f32) -> f32 {
+    let sa = 0.9f32
+    let ring = v3_zero()
+    for _ in 0..7u64 {
+        let lo = 2.2f32
+        let hi = 13.5f32
+        for _ in 0..15u64 {
+            let mid = (lo + hi) * 0.5f32
+            if head_y(mid, sa) < fy { lo = mid } else { hi = mid }
+        }
+        let w = head_ring(lo, 1.0, 0.0).x
+        let ca = clampf(x / w, -0.999, 0.999)
+        sa = std.f32.sqrt(1.0f32 - ca * ca)
+        ring = head_ring(lo, ca, sa)
+    }
+    ring.z + face_relief(x.abs(), fy, 0.0) * smoothstep(0.0, 0.40, sa)
+}
+
+// ---- Heroic Xianxia Torso Loft (trim waist tapering up to broad heroic shoulders!) ----
+
+priv const TORSO_SQUASH: f32 = 0.63f32
+
+priv fn torso_r(u: f32) -> f32 {
+    curve_at([0.138, 0.136, 0.154, 0.180, 0.204, 0.212, 0.148, 0.068, 0.036], u)
+}
+
+priv fn torso_y(u: f32) -> f32 {
+    curve_at([0.96, 1.06, 1.17, 1.28, 1.38, 1.465, 1.525, 1.555, 1.572], u)
+}
+
+priv fn torso_z(x: f32, y: f32) -> f32 {
+    let lo = 0.0f32
+    let hi = 8.0f32
+    for _ in 0..15u64 {
+        let mid = (lo + hi) * 0.5f32
+        if torso_y(mid) < y { lo = mid } else { hi = mid }
+    }
+    let r = torso_r(lo)
+    std.f32.sqrt(clampf(r * r - x * x, 0.0, 1.0)) * TORSO_SQUASH
+}
+
+/// Lays a tapered UV-mapped band on the face or torso along `pts` (x, y, lift triples).
+/// When `brocade` is true, maps UVs into the crisp antique-gold embroidered border strip of `brocadeTex`.
+priv fn add_decal(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    surf: u32,
+    pts: [f32],
+    widths: [f32],
+    sub: u64,
+    core: Paint,
+    edge: Paint,
+    brocade: bool,
+) {
+    let v0 = cur.vcount
+    let steps = (widths.len() - 1) * sub
+    for s in 0..=steps {
+        let t = s.to_f32() / steps.to_f32()
+        let p = spline_at(pts, s, sub)
+        let d = spline_dir(pts, s, sub)
+        let w = value_at(widths, s, sub)
+        for c in 0..5u64 {
+            let k = c.to_f32() * 0.5f32 - 1.0f32
+            let x = p.x - d.y * k * w
+            let y = p.y + d.x * k * w
+            let z = if surf == SURF_FACE { face_z(x, y) } else { torso_z(x, y) }
+            let col = if c == 0 || c == 4 { edge } else { core }
+            if brocade {
+                let bu = t * 2.4f32
+                let bv = 0.02f32 + (c.to_f32() / 4.0f32) * 0.24f32
+                push_soft_uv(mut cur, mut verts, vec3(x, y, z + p.z * (1.0f32 - 0.30f32 * k * k)), col, bu, bv)
+            } else {
+                push_soft(mut cur, mut verts, vec3(x, y, z + p.z * (1.0f32 - 0.35f32 * k * k)), col)
+            }
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 5, false)
+}
+
+/// Sculpted Donghua head with continuous front-face UV projection (for 1024px painted face texture +
+/// Genshin Face SDF shadow map), subtle 3D upper eyelash rim & ears.
+priv fn add_head(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    detail: u64,
+    skin: Paint,
+    gaunt: f32,
+) {
+    let rows = 38 + 14 * detail
+    let cols = 42 + 16 * detail
+    let v0 = cur.vcount
+    let face_paint = paint(skin.r, skin.g, skin.b, MAT_FACE)
+    for r in 0..=rows {
+        let t = r.to_f32() / rows.to_f32()
+        let u = if t < 0.08f32 {
+            t / 0.08f32 * 2.2f32
+        } else if t < 0.84f32 {
+            2.2f32 + (t - 0.08f32) / 0.76f32 * 7.6f32
+        } else {
+            9.8f32 + (t - 0.84f32) / 0.16f32 * 4.2f32
+        }
+        for c in 0..cols {
+            let s = (c.to_f32() / cols.to_f32()) * TAU
+            let a = HALF_PI + s - 0.55f32 * std.f32.sin(s)
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            let p = head_ring(u, ca, sa)
+            let front = smoothstep(0.0, 0.42, sa) * smoothstep(0.6, 2.2, u)
+            p.z += face_relief(p.x.abs(), p.y, gaunt) * front
+
+            // Seamless C1 front-face UV projection matching web/char_textures.js:
+            //   fu = 0.5 + x / 0.156, fv = (y + 0.098) / 0.204 on front face;
+            //   back of skull smoothly maps to fv = 0.03 (pure skin margin, zero seam!).
+            let front_uv = smoothstep(-0.08, 0.18, sa)
+            let fu = clampf(0.5f32 + p.x / 0.156f32, 0.02, 0.98)
+            let fv = lerpf(0.03f32, clampf((p.y + 0.098f32) / 0.204f32, 0.02, 0.98), front_uv)
+            push_soft_uv(mut cur, mut verts, p, face_paint, fu, fv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, cols, true)
+
+    // Subtle 3D sculpted upper eyelash arch & sleek tucked ears
+    let vm = cur.vcount
+    let im = cur.icount
+    let lash = paint(0.05, 0.035, 0.045, 0.10)
+    let x0 = 0.0287f32
+    add_decal(
+        mut cur, mut verts, mut indices, SURF_FACE,
+        [x0 - 0.0120f32, -0.0020, 0.0010, x0 - 0.0025f32, 0.0072, 0.0020, x0 + 0.0072f32, 0.0078, 0.0020, x0 + 0.0138f32, 0.0026, 0.0012],
+        [0.0003, 0.0008, 0.0009, 0.0], 4, lash, lash, false,
+    )
+    let ear_skin = paint(skin.r, skin.g, skin.b, MAT_SKIN)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0715, -0.010, -0.010), vec3(0.0055, 0.0195, 0.0110), 8, scale_paint(ear_skin, 0.88))
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.0730, -0.005, 0.002, 0.0775, 0.011, -0.001, 0.0820, 0.015, -0.013, 0.0825, 0.001, -0.021, 0.0785, -0.015, -0.015, 0.0745, -0.027, -0.005],
+        [0.0020, 0.0030, 0.0034, 0.0032, 0.0032, 0.0038], 7, 4, 1.0, ear_skin, ear_skin,
+    )
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0748, -0.026, -0.005), vec3(0.0040, 0.0058, 0.0050), 6, ear_skin)
+    mirror_x(mut cur, mut verts, mut indices, vm, im)
+}
+
+/// Sculpted inner hair volume cap hugging the skull above `edge` (7 heights from front-center to nape).
+/// Mapped cleanly into the solid opaque region of `hairTex` so Kajiya-Kay angel-ring sheen matches hair cards!
+priv fn add_cap(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    detail: u64,
+    edge: [f32],
+    lift: f32,
+    lo: Paint,
+    hi: Paint,
+) {
+    let rows = 22 + 10 * detail
+    let cols = 42 + 26 * detail
+    let v0 = cur.vcount
+    for r in 0..=rows {
+        let u = 1.6f32 + r.to_f32() / rows.to_f32() * 12.4f32
+        for c in 0..cols {
+            let frac = c.to_f32() / cols.to_f32()
+            let a = HALF_PI + frac * TAU
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            let p = head_ring(u, ca, sa)
+            let away = (HALF_PI - std.f32.sin(sa * HALF_PI) * HALF_PI) / PI
+            let above = p.y - curve_at(edge, away * 6.0f32)
+            let on = smoothstep(-0.003, 0.010, above)
+            let comb = value_noise2(a * 18.0f32 + 40.0f32, p.y * 8.0f32)
+            let out = v3_norm(vec3(p.x * 1.15f32, (p.y - 0.015f32) * 0.85f32, p.z))
+            let off = lerpf(-0.008f32, lift + smoothstep(0.02, 0.10, p.y) * lift * 0.60f32 + (comb - 0.5f32) * 0.0035f32, on)
+            // Use MAT_HAIR_SOLID so the skull volume cap NEVER alpha-discards slits along hairline seams!
+            let hu = frac * 4.0f32
+            let hv = clampf(0.58f32 + (r.to_f32() / rows.to_f32()) * 0.38f32, 0.58, 0.96)
+            let col = paint(lerpf(lo.r, hi.r, comb * 0.45f32), lerpf(lo.g, hi.g, comb * 0.45f32), lerpf(lo.b, hi.b, comb * 0.45f32), MAT_HAIR_SOLID)
+            push_soft_uv(mut cur, mut verts, v3_add(p, v3_scale(out, off)), col, hu, hv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, cols, true)
+}
+
+/// Curved, convexly arched feathered Hair Card swept along 3D spline `pts` (root to tip).
+/// UV maps u in [0, 1] across width, v = 1 at root -> 0 at feathery alpha-cutout multi-wisp tips!
+priv fn add_hair_card(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    pts: [f32],
+    widths: [f32],
+    out_hint: Vec3,
+    arch: f32,
+    sub: u64,
+    lo: Paint,
+    hi: Paint,
+) {
+    let v0 = cur.vcount
+    let steps = (widths.len() - 1) * sub
+    let hint = v3_norm(out_hint)
+    for s in 0..=steps {
+        let t = s.to_f32() / steps.to_f32()
+        let p = spline_at(pts, s, sub)
+        let dir = spline_dir(pts, s, sub)
+        let raw_side = v3_cross(hint, dir)
+        let side = if v3_len_sq(raw_side) > 0.0001f32 {
+            v3_norm(raw_side)
+        } else {
+            v3_norm(v3_cross(vec3(0.0, 0.0, 1.0), dir))
+        }
+        let out = v3_norm(v3_cross(dir, side))
+        let w = value_at(widths, s, sub)
+        let col = paint(lerpf(lo.r, hi.r, t * 0.65f32), lerpf(lo.g, hi.g, t * 0.65f32), lerpf(lo.b, hi.b, t * 0.65f32), MAT_HAIR)
+        for c in 0..5u64 {
+            let k = c.to_f32() * 0.5f32 - 1.0f32
+            let u = c.to_f32() * 0.25f32
+            // Convex ridge curve across the card width gives real 3D lock volume & catches angel-ring specular!
+            let ridge = arch * (1.0f32 - k * k) * (1.0f32 - 0.55f32 * t)
+            let q = v3_add(p, v3_add(v3_scale(side, k * w), v3_scale(out, ridge)))
+            push_soft_uv(mut cur, mut verts, q, col, u, 1.0f32 - t)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 5, false)
+}
+
+/// Fitted ominous cowl draping closely over the brow & shoulders, open towards +Z with a brocade rim.
+priv fn add_hood(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], lo: Paint, hi: Paint, rim: Paint) {
+    let v0 = cur.vcount
+    for r in 0..=24u64 {
+        let t = r.to_f32() / 24.0f32
+        let u = t * 6.0f32
+        for c in 0..=48u64 {
+            let frac = c.to_f32() / 48.0f32
+            let s = 1.0f32 - frac * 2.0f32
+            let phi = clampf(s.abs() * 2.55f32, 0.0, HALF_PI)
+            let fall = clampf(s.abs() * 2.55f32 - HALF_PI, 0.0, 1.1)
+            let w = curve_at([0.088, 0.098, 0.105, 0.106, 0.098, 0.072, 0.0], u) * (1.0f32 - 0.14f32 * fall)
+            let h = curve_at([0.114, 0.126, 0.130, 0.128, 0.114, 0.078, 0.0], u)
+            let z = curve_at([0.118, 0.082, 0.032, -0.025, -0.082, -0.128, -0.146], u) - (1.0f32 - std.f32.cos(phi)) * 0.048f32 * (1.0f32 - t) + fall * 0.028f32 * (1.0f32 - t)
+            let f = std.f32.sin(t * 14.0f32 + s.abs() * 3.0f32) * 0.0030f32 * smoothstep(0.1, 0.4, t)
+            let sd = if s >= 0.0f32 { 1.0f32 } else { -1.0f32 }
+            let y = h * std.f32.cos(phi) - fall * 0.195f32 * (1.0f32 - 0.55f32 * smoothstep(0.75, 1.0, t))
+            let col = if r <= 3 { rim } else { mix_paint(hi, lo, smoothstep(0.1, 0.9, t) * 0.6f32 + f * 60.0f32) }
+            let bv = if r <= 3 { (r.to_f32() / 3.0f32) * 0.27f32 } else { 0.30f32 + t * 0.68f32 }
+            push_soft_uv(mut cur, mut verts, vec3(sd * (w + f) * std.f32.sin(phi), y + f, z), col, frac * 3.0f32, bv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 49, false)
+}
+
+/// Flowing feathered back hair curtain: tiles `hairTex` seamlessly across U with alpha-cutout wispy tips!
+priv fn add_hair_fall(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], ys: [f32], zs: [f32], ws: [f32], ragged: f32, lo: Paint, hi: Paint) {
+    let rows: u64 = 24
+    let cols: u64 = 48
+    let v0 = cur.vcount
+    let span = (ys.len() - 1).to_f32()
+    for r in 0..=rows {
+        let t = r.to_f32() / rows.to_f32()
+        for c in 0..=cols {
+            let frac = c.to_f32() / cols.to_f32()
+            let s = 1.0f32 - frac * 2.0f32
+            let lock = value_noise2(s * 8.0f32 + 31.0f32, t * 1.4f32)
+            let y = curve_at(ys, t * span) - (value_noise2(s * 6.0f32 + 11.0f32, 3.0) - 0.4f32 + (0.5f32 - s.abs()) * 0.45f32) * ragged * t * t
+            let bend = s * 1.32f32
+            let x = curve_at(ws, t * span) * std.f32.sin(bend) + std.f32.sin(t * 5.0f32 + s * 3.0f32) * 0.010f32 * t
+            let z = curve_at(zs, t * span) + (1.0f32 - std.f32.cos(bend)) * 0.052f32 - (lock - 0.5f32) * 0.024f32
+            let col = paint(lerpf(lo.r, hi.r, t * 0.55f32), lerpf(lo.g, hi.g, t * 0.55f32), lerpf(lo.b, hi.b, t * 0.55f32), MAT_HAIR)
+            // Tile 5 full 5-wisp feather clusters across the back curtain; v=1 at root -> 0 at wispy tips!
+            push_soft_uv(mut cur, mut verts, vec3(x, y, z), col, frac * 5.0f32, 1.0f32 - t)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, cols + 1, false)
+}
+
+/// Five-finger hand reaching along +Z, palm down, placed with `yaw, pitch, roll`. `side` is +1 for the left hand.
+priv fn add_human_hand(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], at: Vec3, yaw: f32, pitch: f32, roll: f32, side: f32, skin: Paint, curl: u32) {
+    let v0 = cur.vcount
+    let sk = paint(skin.r, skin.g, skin.b, MAT_SKIN)
+    let tip = paint(skin.r, skin.g * 0.94f32, skin.b * 0.92f32, MAT_SKIN)
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.0, 0.0, -0.045, 0.0, 0.0, 0.0, 0.0, 0.002, 0.030, 0.0, 0.002, 0.066, 0.0, -0.002, 0.086],
+        [0.020, 0.022, 0.033, 0.035, 0.025], 12, 4, 0.42, sk, sk,
+    )
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [-side * 0.020f32, -0.002, 0.008, -side * 0.037f32, -0.008, 0.032, -side * 0.042f32, -0.012, 0.056, -side * 0.037f32, -0.014, 0.075],
+        [0.0105, 0.0095, 0.0076, 0.0], 8, 4, 0.9, sk, tip,
+    )
+    let fx: [f32; 4] = [-0.0245, -0.0082, 0.0082, 0.0235]
+    let len: [f32; 4] = [0.069, 0.077, 0.071, 0.055]
+    for f in 0..4u64 {
+        let x = side * fx[f]
+        let l = len[f]
+        let bent = curl == 2 || (curl == 1 && f >= 2)
+        let k: [f32; 6] = if bent {
+            [-0.020, l * 0.40f32, -0.046, l * 0.30f32, -0.048, l * 0.02f32]
+        } else {
+            [-0.001f32 - f.to_f32() * 0.0016f32, l * 0.42f32, -0.007f32 - f.to_f32() * 0.0026f32, l * 0.76f32, -0.014f32 - f.to_f32() * 0.0030f32, l * 1.06f32]
+        }
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [x * 0.94f32, 0.001, 0.070, x * 1.03f32, k[0], 0.080f32 + k[1], x * 1.02f32, k[2], 0.080f32 + k[3], x * 0.98f32, k[4], 0.080f32 + k[5]],
+            [0.0088, 0.0076, 0.0066, 0.0028], 8, 4, 0.92, sk, tip,
+        )
+    }
+    transform_from(cur, mut verts, v0, mat4_trs(at, yaw, pitch, roll, 1.0, 1.0, 1.0))
+}
+
+/// Irregular but seamless drape around a full turn, in -1 ..= 1.
+priv fn drape(a: f32, seed: f32) -> f32 {
+    std.f32.sin(a * 8.0f32 + 1.6f32 * std.f32.sin(a * 2.0f32 + seed)) * 0.62f32
+        + std.f32.sin(a * 17.0f32 + seed * 2.3f32 + 1.1f32 * std.f32.sin(a * 3.0f32)) * 0.38f32
+}
+
+@repr(C) @derive(Copy)
+priv struct Cloth {
+    pub folds: f32  // relative fold depth at the hem
+    pub gap: f32    // radians left open at the front
+    pub band: f32   // fraction of length mapped to 1024px antique-gold brocade embroidery border
+    pub rag: f32    // metres of torn hem
+    pub seed: f32
+}
+
+/// Draped UV-mapped silk brocade garment lofted through `radii`/`ys` (hem to waist).
+/// Lower `k.band` maps cleanly to the 1024px antique-gold Chinese fretwork & cloud-wave embroidery border!
+priv fn add_robe(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    radii: [f32],
+    ys: [f32],
+    squash: f32,
+    segs: u64,
+    k: Cloth,
+    lo: Paint,
+    hi: Paint,
+    trim: Paint,
+) {
+    let band_rows: u64 = if k.band > 0.0f32 { 6 } else { 2 }
+    let rows = band_rows + 18
+    let band = if k.band > 0.0f32 { k.band } else { 0.05f32 }
+    let v0 = cur.vcount
+    let span = (radii.len() - 1).to_f32()
+    let open = k.gap > 0.0f32
+    let cols = if open { segs + 1 } else { segs }
+    let u_reps = if segs >= 120 { 5.0f32 } else { 3.0f32 }
+    for r in 0..=rows {
+        let in_band = k.band > 0.0f32 && r <= band_rows
+        let t = if r <= band_rows {
+            r.to_f32() / band_rows.to_f32() * band
+        } else {
+            band + 0.002f32 + (r - band_rows - 1).to_f32() / 17.0f32 * (0.998f32 - band)
+        }
+        let loose = std.f32.pow(1.0f32 - t, 1.25)
+        let bv = if in_band {
+            (r.to_f32() / band_rows.to_f32()) * 0.272f32
+        } else {
+            0.30f32 + clampf((t - band) / (1.0f32 - band), 0.0, 1.0) * 0.68f32
+        }
+        for c in 0..cols {
+            let around = c.to_f32() / segs.to_f32()
+            let a = HALF_PI + k.gap * 0.5f32 + around * (TAU - k.gap)
+            let f = drape(a, k.seed + t * 0.5f32)
+            let rad = curve_at(radii, t * span) * (1.0f32 + k.folds * loose * f)
+            let torn = value_noise2(around * 34.0f32 + k.seed * 9.0f32, 5.0) * k.rag * std.f32.pow(1.0f32 - t, 3.0)
+            let y = curve_at(ys, t * span) + 0.014f32 * f * loose + torn
+            let col_base = if in_band { trim } else { mix_paint(lo, hi, t) }
+            let col = paint(col_base.r, col_base.g, col_base.b, if in_band { MAT_TRIM } else { MAT_ROBE })
+            push_soft_uv(
+                mut cur, mut verts,
+                vec3(std.f32.cos(a) * rad, y, std.f32.sin(a) * rad * squash),
+                scale_paint(col, 1.0f32 + 0.20f32 * f * loose),
+                around * u_reps, bv,
+            )
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, cols, !open)
+}
+
+/// UV-mapped lotus-pose meditation robe with silk brocade body and embroidered gold hem border.
+priv fn add_lotus_skirt(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], cloth: Paint, shade: Paint, trim: Paint) {
+    let v0 = cur.vcount
+    for r in 0..=36u64 {
+        let in_band = r <= 5
+        let t = if in_band {
+            r.to_f32() / 5.0f32 * 0.115f32
+        } else {
+            0.118f32 + std.f32.pow((r - 6).to_f32() / 30.0f32, 1.2) * 0.882f32
+        }
+        let bv = if in_band {
+            (r.to_f32() / 5.0f32) * 0.272f32
+        } else {
+            0.30f32 + ((t - 0.115f32) / 0.885f32) * 0.68f32
+        }
+        for c in 0..128u64 {
+            let frac = c.to_f32() / 128.0f32
+            let a = HALF_PI + frac * TAU
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            let f = drape(a, 2.0)
+            let reach = (0.47f32 + 0.11f32 * gauss2(ca.abs() - 0.86f32, sa - 0.45f32, 0.42, 0.55) - 0.10f32 * smoothstep(0.0, 1.0, -sa)) * (1.0f32 + 0.05f32 * f * (1.0f32 - t))
+            let x = ca * reach * (1.0f32 - t * 0.86f32)
+            let z = sa * reach * (1.0f32 - t * 0.86f32) + 0.06f32 * (1.0f32 - t)
+            let ax = x.abs()
+            let body = gauss2(ax - 0.330f32, z - 0.215f32, 0.125, 0.130) * 0.200f32
+                + gauss2(ax - 0.170f32, z - 0.120f32, 0.140, 0.130) * 0.170f32
+                + gauss2(ax - 0.120f32, z - 0.370f32, 0.170, 0.080) * 0.135f32
+                + gauss2(ax, z + 0.020f32, 0.190, 0.150) * 0.300f32
+            let y = 0.010f32 + 0.25f32 * (1.0f32 - std.f32.exp(-body / 0.21f32)) * smoothstep(0.02, 0.30, t) + 0.014f32 * (f + 1.0f32) * fade_out(0.10, 0.60, t)
+            let crease = std.f32.sin(ax * 46.0f32 + z * 30.0f32) * gauss2(ax - 0.20f32, z - 0.26f32, 0.10, 0.09)
+            let base = if in_band { paint(trim.r, trim.g, trim.b, MAT_TRIM) } else { mix_paint(shade, cloth, smoothstep(0.02, 0.13, y)) }
+            push_soft_uv(mut cur, mut verts, vec3(x, y + crease * 0.004f32, z), scale_paint(base, 1.0f32 + 0.14f32 * f * fade_out(0.1, 0.8, t) + crease * 0.06f32), frac * 5.0f32, bv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 128, true)
+}
+
+/// Wide UV-mapped brocade sleeve swept along arm `pts`; cuff end maps cleanly to gold embroidery border.
+priv fn add_sleeve(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    pts: [f32],
+    radii: [f32],
+    drops: [f32],
+    hang: Vec3,
+    lo: Paint,
+    hi: Paint,
+    trim: Paint,
+) {
+    let sub: u64 = 7
+    let sides: u64 = 32
+    let v0 = cur.vcount
+    let steps = (radii.len() - 1) * sub
+    let first = spline_dir(pts, 0, sub)
+    let right = v3_norm(v3_cross(if first.y.abs() > 0.9f32 { vec3(0.0, 0.0, 1.0) } else { vec3(0.0, 1.0, 0.0) }, first))
+    for s in 0..=steps {
+        let t = s.to_f32() / steps.to_f32()
+        let dir = spline_dir(pts, s, sub)
+        right = v3_norm(v3_sub(right, v3_scale(dir, v3_dot(right, dir))))
+        let over = v3_cross(right, dir)
+        let p = spline_at(pts, s, sub)
+        let rad = value_at(radii, s, sub)
+        let drop = value_at(drops, s, sub)
+        let in_cuff = t >= 0.84f32
+        let bv = if in_cuff {
+            clampf((1.0f32 - t) / 0.16f32, 0.0, 1.0) * 0.272f32
+        } else {
+            0.30f32 + (t / 0.84f32) * 0.68f32
+        }
+        for c in 0..sides {
+            let frac = c.to_f32() / sides.to_f32()
+            let a = frac * TAU
+            let unit = v3_add(v3_scale(right, std.f32.cos(a)), v3_scale(over, std.f32.sin(a)))
+            let f = drape(a, t * 4.0f32) * (0.25f32 + 0.75f32 * t) + std.f32.sin(t * 42.0f32 + std.f32.sin(a) * 2.2f32) * 0.35f32 * gauss2(t - 0.42f32, 0.0, 0.16, 1.0)
+            let sag = clampf(v3_dot(unit, hang), 0.0, 1.0)
+            let q = v3_add(p, v3_add(v3_scale(unit, rad * (1.0f32 + 0.09f32 * f)), v3_scale(hang, drop * sag * sag)))
+            let base = if in_cuff { paint(trim.r, trim.g, trim.b, MAT_TRIM) } else { mix_paint(lo, hi, t) }
+            push_soft_uv(mut cur, mut verts, q, scale_paint(base, 1.0f32 + 0.16f32 * f - 0.09f32 * sag), frac * 2.0f32, bv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, sides, true)
+}
+
+/// Heroic robed torso with UV-mapped silk brocade, sleek neck, clean throat V-skin & crossed lapels (交領右衽).
+priv fn add_robed_torso(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], cloth: Paint, inner: Paint, trim: Paint, skin: Paint) {
+    let v0 = cur.vcount
+    let sk = paint(skin.r, skin.g, skin.b, MAT_SKIN)
+    for r in 0..=28u64 {
+        let u = r.to_f32() / 28.0f32 * 8.0f32
+        let bv = 0.32f32 + (r.to_f32() / 28.0f32) * 0.64f32
+        for c in 0..48u64 {
+            let frac = c.to_f32() / 48.0f32
+            let a = HALF_PI + frac * TAU
+            let y = torso_y(u)
+            let f = drape(a, 1.3) * fade_out(1.02, 1.26, y)
+            let rad = torso_r(u) * (1.0f32 + 0.024f32 * f)
+            let x = std.f32.cos(a) * rad
+            // Keep torso 100% pure MAT_ROBE (zero fuzzy vertex-interpolated V-neck seam!)
+            let col = scale_paint(paint(cloth.r, cloth.g, cloth.b, MAT_ROBE), 1.0f32 + 0.14f32 * f)
+            push_soft_uv(mut cur, mut verts, vec3(x, y, std.f32.sin(a) * rad * TORSO_SQUASH), col, frac * 3.0f32, bv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 48, true)
+    // Clean dedicated throat/collarbone skin triangle tucked right behind the crisp ivory inner lapels!
+    // Extends cleanly from V-point (1.448) all the way into the neck base (1.592) so NO torso strip crosses the throat!
+    let vs = cur.vcount
+    for r in 0..=8u64 {
+        let t = r.to_f32() / 8.0f32
+        let y = lerpf(1.446f32, 1.588f32, t)
+        let hw = lerpf(0.005f32, 0.046f32, smoothstep(0.0, 0.85, t))
+        for c in 0..=6u64 {
+            let k = c.to_f32() / 3.0f32 - 1.0f32
+            let x = k * hw
+            let tz = if y <= 1.570f32 { torso_z(x, y) + 0.0055f32 } else { 0.036f32 * std.f32.sqrt(clampf(1.0f32 - k * k * 0.7f32, 0.1, 1.0)) }
+            push_soft(mut cur, mut verts, vec3(x, y, tz), scale_paint(sk, lerpf(0.92f32, 0.99f32, t)))
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, vs, 7, false)
+    // Natural heroic neck (connects smoothly from inside the collar up into the jaw!)
+    add_lathe(mut cur, mut verts, mut indices, vec3(0.0, 0.0, -0.008), 1.0, 1.0, [0.054, 1.545, 0.0465, 1.576, 0.0445, 1.612, 0.0465, 1.665], 24, 0.0, 0.0, 0.0, scale_paint(sk, 0.97), scale_paint(sk, 0.88))
+    // Crisp inner ivory under-collar & brocade-embroidered outer crossed lapels (交領右衽)
+    let vl = cur.vcount
+    let il = cur.icount
+    add_decal(mut cur, mut verts, mut indices, SURF_TORSO, [0.040, 1.552, 0.007, 0.026, 1.510, 0.008, 0.009, 1.472, 0.007, -0.006, 1.438, 0.005], [0.011, 0.012, 0.013, 0.012], 6, inner, scale_paint(inner, 0.88), false)
+    mirror_x(mut cur, mut verts, mut indices, vl, il)
+    let tr_p = paint(trim.r, trim.g, trim.b, MAT_TRIM)
+    add_decal(mut cur, mut verts, mut indices, SURF_TORSO, [-0.056, 1.545, 0.009, -0.042, 1.498, 0.010, -0.026, 1.456, 0.009, -0.008, 1.414, 0.006], [0.016, 0.018, 0.020, 0.017], 7, tr_p, tr_p, true)
+    add_decal(mut cur, mut verts, mut indices, SURF_TORSO, [0.056f32, 1.545, 0.012, 0.042, 1.498, 0.014, 0.014, 1.428, 0.012, -0.040, 1.308, 0.011, -0.086, 1.178, 0.010, -0.106, 1.055, 0.008], [0.016, 0.019, 0.024, 0.025, 0.025, 0.023], 7, tr_p, tr_p, true)
+    add_collar(mut cur, mut verts, mut indices, 0.053, 1.612, inner, false)
+    add_collar(mut cur, mut verts, mut indices, 0.061, 1.598, tr_p, true)
+}
+
+/// Stand-up collar wrapping the neck at radius `rad`, dipping cleanly into the front lapels.
+priv fn add_collar(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], rad: f32, top: f32, core: Paint, brocade: bool) {
+    let v0 = cur.vcount
+    for r in 0..=5u64 {
+        let t = r.to_f32() / 5.0f32
+        let bv = if brocade { (1.0f32 - t) * 0.26f32 } else { 0.50f32 }
+        for c in 0..=36u64 {
+            let frac = c.to_f32() / 36.0f32
+            let s = frac * 2.0f32 - 1.0f32
+            let dip = s * s * s.abs()
+            let a = -HALF_PI + s * 2.34f32
+            let rr = rad + 0.010f32 * (1.0f32 - t) + dip * 0.020f32
+            let y = top - 0.048f32 * (1.0f32 - t) - dip * 0.056f32
+            push_soft_uv(mut cur, mut verts, vec3(std.f32.cos(a) * rr, y, std.f32.sin(a) * rr * 0.94f32 - 0.006f32 + dip * 0.004f32), core, frac * 2.5f32, bv)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 37, false)
+}
+
+/// Silk tassel hanging from `at`: cord, knot and a flared skirt of threads.
+priv fn add_tassel(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], at: Vec3, size: f32, bead: Paint, silk: Paint) {
+    add_tube(mut cur, mut verts, mut indices, [at.x, at.y, at.z, at.x, at.y - 0.30f32 * size, at.z], [0.030f32 * size, 0.030f32 * size], 6, 2, 1.0, silk, silk)
+    add_ball(mut cur, mut verts, mut indices, vec3(at.x, at.y - 0.38f32 * size, at.z), vec3(0.11f32 * size, 0.10f32 * size, 0.11f32 * size), 9, bead)
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(at.x, at.y - 1.35f32 * size, at.z), 1.0, 1.0,
+        [0.0, 0.03f32 * size, 0.14f32 * size, 0.0, 0.13f32 * size, 0.45f32 * size, 0.09f32 * size, 0.80f32 * size, 0.0, 0.92f32 * size],
+        18, 10.0, 0.22, 0.0, scale_paint(silk, 0.72), silk,
+    )
+}

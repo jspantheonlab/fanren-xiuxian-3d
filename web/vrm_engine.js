@@ -1,0 +1,1477 @@
+// Native WebGL2 glTF 2.0 / VRM (0.x & 1.0) Skinned Anime Character Engine
+// Zero external dependencies — integrates directly into XianxiaRenderer's 2048x2048 shadow map,
+// 4x MSAA Linear HDR pipeline, Bloom, SSAO, and golden-dusk Xianxia atmosphere!
+//
+// Features:
+//  - Binary GLB / VRM 0.x / VRM 1.0 parser (supports up to 256 joints via RGBA32F bone texture)
+//  - Dense & sparse morph-target expression blending (blink, angry, sorrow, joy)
+//  - MToon / Genshin-style 2-band anime shading + golden sunset rim + crisp thin ink outlines
+//  - Procedural VRM Humanoid animation (idle, run, sword-seal cast, flight surf, seated lotus meditation, enemies)
+//  - SpringBone secondary hair & cloth wind/flight sway
+//  - Runtime Xianxia palette restyling for built-in CC0 models (untouched for user-dropped custom VRMs!)
+//  - Bone-parented 3D Xianxia accessory attachments (head crown, waist pouch & sword, cape, soul banner, blood flame)
+
+const MAX_JOINTS = 256;
+
+// ---- Fast Column-Major Mat4 & Quaternion Helpers ----
+function mat4Identity(out) {
+  out.fill(0);
+  out[0] = out[5] = out[10] = out[15] = 1;
+  return out;
+}
+
+function mat4Mul(a, b, out) {
+  for (let col = 0; col < 4; col++) {
+    const c = col * 4;
+    const b0 = b[c], b1 = b[c + 1], b2 = b[c + 2], b3 = b[c + 3];
+    out[c]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+    out[c + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+    out[c + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+    out[c + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+  }
+  return out;
+}
+
+function mat4FromTRS(t, q, s, out) {
+  const x = q[0], y = q[1], z = q[2], w = q[3];
+  const x2 = x + x, y2 = y + y, z2 = z + z;
+  const xx = x * x2, xy = x * y2, xz = x * z2;
+  const yy = y * y2, yz = y * z2, zz = z * z2;
+  const wx = w * x2, wy = w * y2, wz = w * z2;
+  const sx = s[0], sy = s[1], sz = s[2];
+  out[0] = (1 - (yy + zz)) * sx;
+  out[1] = (xy + wz) * sx;
+  out[2] = (xz - wy) * sx;
+  out[3] = 0;
+  out[4] = (xy - wz) * sy;
+  out[5] = (1 - (xx + zz)) * sy;
+  out[6] = (yz + wx) * sy;
+  out[7] = 0;
+  out[8] = (xz + wy) * sz;
+  out[9] = (yz - wx) * sz;
+  out[10] = (1 - (xx + yy)) * sz;
+  out[11] = 0;
+  out[12] = t[0];
+  out[13] = t[1];
+  out[14] = t[2];
+  out[15] = 1;
+  return out;
+}
+
+// Euler XYZ -> Quaternion [x, y, z, w]
+function quatFromEuler(rx, ry, rz, out) {
+  const cx = Math.cos(rx * 0.5), sx = Math.sin(rx * 0.5);
+  const cy = Math.cos(ry * 0.5), sy = Math.sin(ry * 0.5);
+  const cz = Math.cos(rz * 0.5), sz = Math.sin(rz * 0.5);
+  out[0] = sx * cy * cz + cx * sy * sz;
+  out[1] = cx * sy * cz - sx * cy * sz;
+  out[2] = cx * cy * sz + sx * sy * cz;
+  out[3] = cx * cy * cz - sx * sy * sz;
+  return out;
+}
+
+function quatMul(a, b, out) {
+  const ax = a[0], ay = a[1], az = a[2], aw = a[3];
+  const bx = b[0], by = b[1], bz = b[2], bw = b[3];
+  out[0] = ax * bw + aw * bx + ay * bz - az * by;
+  out[1] = ay * bw + aw * by + az * bx - ax * bz;
+  out[2] = az * bw + aw * bz + ax * by - ay * bx;
+  out[3] = aw * bw - ax * bx - ay * by - az * bz;
+  return out;
+}
+
+// ---- WebGL2 Skinned Shaders (Shadow + MToon Anime + Crisp Thin Ink Outline) ----
+const SKIN_GLSL = `
+uniform sampler2D uBoneTex;
+mat4 fetchBone(int j) {
+  return mat4(
+    texelFetch(uBoneTex, ivec2(0, j), 0),
+    texelFetch(uBoneTex, ivec2(1, j), 0),
+    texelFetch(uBoneTex, ivec2(2, j), 0),
+    texelFetch(uBoneTex, ivec2(3, j), 0)
+  );
+}
+mat4 computeSkinMat(vec4 joints, vec4 weights) {
+  float wSum = weights.x + weights.y + weights.z + weights.w;
+  if (wSum < 0.0001) return mat4(1.0);
+  vec4 w = weights / wSum;
+  return fetchBone(int(joints.x + 0.5)) * w.x
+       + fetchBone(int(joints.y + 0.5)) * w.y
+       + fetchBone(int(joints.z + 0.5)) * w.z
+       + fetchBone(int(joints.w + 0.5)) * w.w;
+}
+`;
+
+const VRM_SHADOW_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 2) in vec2 aUv;
+layout(location = 3) in vec4 aJoints;
+layout(location = 4) in vec4 aWeights;
+
+uniform mat4 uLightVP;
+uniform mat4 uModel;
+uniform float uSkinned;
+${SKIN_GLSL}
+
+out vec2 vUv;
+void main() {
+  mat4 sm = (uSkinned > 0.5) ? computeSkinMat(aJoints, aWeights) : mat4(1.0);
+  vec4 wp = uModel * (sm * vec4(aPos, 1.0));
+  vUv = aUv;
+  gl_Position = uLightVP * wp;
+}
+`;
+
+const VRM_SHADOW_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uBaseTex;
+uniform float uAlphaCutoff;
+void main() {
+  if (uAlphaCutoff > 0.001) {
+    if (texture(uBaseTex, vUv).a < uAlphaCutoff) discard;
+  }
+}
+`;
+
+const VRM_OUTLINE_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUv;
+layout(location = 3) in vec4 aJoints;
+layout(location = 4) in vec4 aWeights;
+
+uniform mat4 uViewProj;
+uniform mat4 uModel;
+uniform vec3 uCamPos;
+uniform float uSkinned;
+uniform float uOutlineWidth;
+${SKIN_GLSL}
+
+out vec2 vUv;
+out float vCamDist;
+
+void main() {
+  mat4 sm = (uSkinned > 0.5) ? computeSkinMat(aJoints, aWeights) : mat4(1.0);
+  vec4 lp = sm * vec4(aPos, 1.0);
+  vec3 ln = normalize(mat3(sm) * aNormal);
+  vec4 wp = uModel * lp;
+  vec3 wn = normalize(mat3(uModel) * ln);
+  float d = length(uCamPos - wp.xyz);
+  float thick = uOutlineWidth * clamp(d * 0.34, 0.55, 2.2);
+  wp.xyz += wn * thick;
+  vUv = aUv;
+  vCamDist = d;
+  gl_Position = uViewProj * wp;
+}
+`;
+
+const VRM_OUTLINE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+in float vCamDist;
+out vec4 fragColor;
+
+uniform sampler2D uBaseTex;
+uniform vec4 uBaseColor;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uAlphaCutoff;
+uniform float uMatType; // 0=cloth/body, 1=face/skin, 2=hair
+
+void main() {
+  vec4 tex = texture(uBaseTex, vUv);
+  if (uAlphaCutoff > 0.001 && tex.a < uAlphaCutoff) discard;
+  vec3 col = pow(max(tex.rgb * uBaseColor.rgb, vec3(0.0)), vec3(2.0));
+  vec3 ink = (uMatType > 0.5 && uMatType < 1.5)
+    ? mix(vec3(0.16, 0.085, 0.08), col * 0.32, 0.35)
+    : mix(vec3(0.015, 0.018, 0.025), col * 0.26, 0.58);
+  float fogF = clamp(1.0 - exp(-vCamDist * uFogDensity * 0.72), 0.0, 0.90);
+  fragColor = vec4(mix(ink, uFogColor, fogF), 1.0);
+}
+`;
+
+const VRM_MAIN_VS = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec2 aUv;
+layout(location = 3) in vec4 aJoints;
+layout(location = 4) in vec4 aWeights;
+
+uniform mat4 uViewProj;
+uniform mat4 uLightVP;
+uniform mat4 uModel;
+uniform float uSkinned;
+${SKIN_GLSL}
+
+out vec3 vWorldPos;
+out vec3 vNormal;
+out vec2 vUv;
+out vec4 vShadowCoord;
+
+void main() {
+  mat4 sm = (uSkinned > 0.5) ? computeSkinMat(aJoints, aWeights) : mat4(1.0);
+  vec4 lp = sm * vec4(aPos, 1.0);
+  vec3 ln = normalize(mat3(sm) * aNormal);
+  vec4 wp = uModel * lp;
+  mat3 m = mat3(uModel);
+  vec3 wn = normalize(m * (ln / max(vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])), vec3(1e-5))));
+  vWorldPos = wp.xyz;
+  vNormal = wn;
+  vUv = aUv;
+  vShadowCoord = uLightVP * vec4(wp.xyz + wn * 0.12, 1.0);
+  gl_Position = uViewProj * wp;
+}
+`;
+
+const VRM_MAIN_FS = `#version 300 es
+precision highp float;
+precision highp sampler2DShadow;
+
+in vec3 vWorldPos;
+in vec3 vNormal;
+in vec2 vUv;
+in vec4 vShadowCoord;
+out vec4 fragColor;
+
+uniform vec3 uCamPos;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform vec3 uFogColor;
+uniform float uFogDensity;
+uniform float uTime;
+uniform sampler2DShadow uShadowMap;
+uniform sampler2D uBaseTex;
+uniform sampler2D uShadeTex;
+
+uniform vec4 uBaseColor;
+uniform vec3 uShadeColor;
+uniform vec3 uEmissive;
+uniform float uAlphaCutoff;
+uniform float uAlphaMode;   // 0=OPAQUE, 1=MASK, 2=BLEND
+uniform float uMatType;     // 0=cloth/body, 1=face/skin, 2=hair, 3=eye/brow/lash, 4=eyeHighlight
+uniform float uHitFlash;
+
+uniform int uLightCount;
+uniform vec4 uLightPosRad[8];
+uniform vec4 uLightColInt[8];
+
+float sampleShadow(vec4 sc, float ndotl) {
+  vec3 proj = sc.xyz / max(sc.w, 0.0001) * 0.5 + 0.5;
+  if (proj.x <= 0.01 || proj.x >= 0.99 || proj.y <= 0.01 || proj.y >= 0.99 || proj.z > 0.995) return 1.0;
+  float bias = mix(0.0018, 0.0005, clamp(ndotl, 0.0, 1.0));
+  float z = proj.z - bias;
+  float texel = 1.35 / float(textureSize(uShadowMap, 0).x);
+  float s = 0.0;
+  for (int dy = -1; dy <= 1; dy++) {
+    for (int dx = -1; dx <= 1; dx++) {
+      s += texture(uShadowMap, vec3(proj.xy + vec2(float(dx), float(dy)) * texel, z));
+    }
+  }
+  float sh = s / 9.0;
+  float edge = max(abs(proj.x - 0.5), abs(proj.y - 0.5));
+  return mix(sh, 1.0, smoothstep(0.42, 0.49, edge));
+}
+
+void main() {
+  vec4 tex = texture(uBaseTex, vUv);
+  float alpha = tex.a * uBaseColor.a;
+  if (uAlphaMode > 0.5 && uAlphaMode < 1.5 && alpha < uAlphaCutoff) discard;
+  if (uAlphaMode > 1.5 && alpha < 0.02) discard;
+
+  vec3 litTex = pow(max(tex.rgb * uBaseColor.rgb, vec3(0.0)), vec3(2.15));
+  vec3 shTex = pow(max(texture(uShadeTex, vUv).rgb * uShadeColor, vec3(0.0)), vec3(2.15));
+
+  vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 L = normalize(uSunDir);
+  float ndotv = max(dot(N, V), 0.001);
+  float ndotl = dot(N, L);
+  float shadow = sampleShadow(vShadowCoord, max(ndotl, 0.0));
+
+  // Gentle camera-assist key keeps anime faces clean & radiant at any orbit angle!
+  vec3 Lkey = normalize(L * 0.78 + normalize(vec3(V.x, max(V.y, 0.25), V.z)) * 0.22);
+  float kDot = dot(N, Lkey);
+
+  // Calibrated twilight-friendly MToon irradiance (crisp anime contrast under ACES!)
+  vec3 keyLight = mix(vec3(1.0, 0.94, 0.88), uSunColor, 0.45) * 0.88;
+  vec3 ambLight = mix(uSkyHorizon * 0.42, uSkyZenith * 0.54 + vec3(0.18, 0.17, 0.20), 0.50);
+  vec3 envIrrad = ambLight * 0.45 + keyLight * 0.78;
+
+  vec3 col;
+  if (uMatType > 3.5) {
+    // 4. EyeHighlight — crisp sparkling anime catchlights!
+    col = litTex * 1.45;
+  } else if (uMatType > 2.5) {
+    // 3. EyeIris, EyeWhite, Eyeline, Eyelash, Brow — clean radiant anime eye shading (never muddy!)
+    float eLit = smoothstep(-0.65, 0.20, kDot) * (0.82 + 0.18 * shadow);
+    vec3 eCol = mix(shTex * 0.86, litTex, eLit);
+    vec3 H = normalize(Lkey + V);
+    float eyeSp = pow(max(dot(N, H), 0.0), 64.0) * 0.28;
+    col = eCol * envIrrad + keyLight * eyeSp + uEmissive * 0.95;
+  } else if (uMatType > 1.5) {
+    // 2. Hair — 2-band MToon anime cel shading + silky Kajiya-Kay-inspired anisotropic halo + dusk rim!
+    float hCel = smoothstep(-0.22, 0.22, kDot) * (0.62 + 0.38 * shadow);
+    vec3 hBase = mix(shTex * 0.72, litTex, hCel);
+    vec3 H = normalize(Lkey + V);
+    vec3 upT = normalize(vec3(0.0, -1.0, 0.0) - N * (-N.y) + vec3(0.0002, 0.0, 0.0002));
+    float sinTH = sqrt(max(0.0, 1.0 - pow(clamp(dot(upT, H), -1.0, 1.0), 2.0)));
+    float halo = pow(sinTH, 36.0) * 0.22 * (0.45 + 0.55 * shadow);
+    float rim = pow(1.0 - ndotv, 3.4) * (0.35 + 0.65 * shadow);
+    col = hBase * envIrrad + mix(litTex + vec3(0.25), uSunColor, 0.45) * halo + uSunColor * rim * 0.24 + uEmissive;
+  } else if (uMatType > 0.5) {
+    // 1. Face & Skin — clean Genshin/MToon soft anime cel shading (rosy shadow tint, ZERO mannequin blotches!)
+    float fCel = smoothstep(-0.42, 0.26, kDot) * (0.76 + 0.24 * shadow);
+    vec3 warmSh = min(shTex, litTex * vec3(0.84, 0.68, 0.66));
+    vec3 fBase = mix(warmSh, litTex, fCel);
+    float rim = pow(1.0 - ndotv, 3.8) * smoothstep(-0.25, 0.55, ndotl) * (0.4 + 0.6 * shadow);
+    col = fBase * envIrrad + uSunColor * rim * 0.22 + uEmissive;
+  } else {
+    // 0. Cloth / Robes / Armor / Boots — crisp MToon 2-band cel shading + silk sheen + sunset rim!
+    float cCel = smoothstep(-0.24, 0.24, kDot) * (0.52 + 0.48 * shadow);
+    vec3 cBase = mix(shTex * 0.68, litTex, cCel);
+    vec3 H = normalize(Lkey + V);
+    float sheen = pow(1.0 - ndotv, 3.2) * (0.35 + 0.65 * shadow);
+    float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.14 * (0.4 + 0.6 * shadow);
+    col = cBase * envIrrad + uSunColor * spec + mix(litTex, uSunColor, 0.52) * sheen * 0.26 + uEmissive;
+  }
+
+  // Soft dynamic world point-light bounce (lanterns, sword wheel, blood moon)
+  float pGain = (uMatType > 0.5 && uMatType < 3.5) ? 0.16 : 0.36;
+  for (int i = 0; i < 8; i++) {
+    if (i >= uLightCount) break;
+    vec3 toL = uLightPosRad[i].xyz - vWorldPos;
+    float d = length(toL);
+    float r = uLightPosRad[i].w;
+    if (d < r) {
+      float f = clamp(1.0 - d / r, 0.0, 1.0);
+      float att = f * f * uLightColInt[i].w;
+      float ld = max(dot(N, toL / max(d, 0.001)), 0.0) * 0.7 + 0.3;
+      col += litTex * uLightColInt[i].rgb * ld * att * pGain;
+    }
+  }
+
+  if (uHitFlash > 0.5) {
+    col = mix(col, vec3(1.6, 0.95, 0.60), 0.58);
+  }
+
+  float dist = length(uCamPos - vWorldPos);
+  float fogF = clamp(1.0 - exp(-dist * uFogDensity * 0.72), 0.0, 0.90);
+  fragColor = vec4(mix(col, uFogColor, fogF), uAlphaMode > 1.5 ? alpha : 1.0);
+}
+`;
+
+function compileSh(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error(`VRM shader error: ${gl.getShaderInfoLog(sh)}`);
+  }
+  return sh;
+}
+function linkProg(gl, vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileSh(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compileSh(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(`VRM link error: ${gl.getProgramInfoLog(p)}`);
+  }
+  return p;
+}
+
+// ---- GLTF Binary Accessor Decoder (supports dense, interleaved & sparse!) ----
+const COMP_ARRAY = {
+  5120: Int8Array, 5121: Uint8Array, 5122: Int16Array,
+  5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array,
+};
+const COMP_BYTES = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
+const TYPE_COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+
+function decodeAccessor(json, binBuf, accIdx, forceFloat = false) {
+  const acc = json.accessors[accIdx];
+  const nComps = TYPE_COMPS[acc.type];
+  const count = acc.count;
+  const total = count * nComps;
+  const Ctor = forceFloat ? Float32Array : COMP_ARRAY[acc.componentType];
+  const out = new Ctor(total);
+
+  if (acc.bufferView !== undefined) {
+    const bv = json.bufferViews[acc.bufferView];
+    const baseOff = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+    const elemBytes = COMP_BYTES[acc.componentType];
+    const tightStride = elemBytes * nComps;
+    const stride = bv.byteStride || tightStride;
+    const SrcCtor = COMP_ARRAY[acc.componentType];
+    const normDiv = acc.normalized
+      ? (acc.componentType === 5121 ? 255 : acc.componentType === 5123 ? 65535 : acc.componentType === 5120 ? 127 : 32767)
+      : 1;
+
+    if (stride === tightStride && !acc.normalized && (Ctor === SrcCtor)) {
+      out.set(new SrcCtor(binBuf, baseOff, total));
+    } else {
+      const dv = new DataView(binBuf);
+      for (let i = 0; i < count; i++) {
+        const ro = baseOff + i * stride;
+        for (let k = 0; k < nComps; k++) {
+          const o = ro + k * elemBytes;
+          let v = 0;
+          if (acc.componentType === 5126) v = dv.getFloat32(o, true);
+          else if (acc.componentType === 5123) v = dv.getUint16(o, true);
+          else if (acc.componentType === 5121) v = dv.getUint8(o);
+          else if (acc.componentType === 5125) v = dv.getUint32(o, true);
+          else if (acc.componentType === 5122) v = dv.getInt16(o, true);
+          else if (acc.componentType === 5120) v = dv.getInt8(o);
+          out[i * nComps + k] = normDiv > 1 ? v / normDiv : v;
+        }
+      }
+    }
+  }
+
+  // Apply glTF sparse override if present (common for VRM facial morph targets!)
+  if (acc.sparse) {
+    const sp = acc.sparse;
+    const ibv = json.bufferViews[sp.indices.bufferView];
+    const vbv = json.bufferViews[sp.values.bufferView];
+    const iOff = (ibv.byteOffset || 0) + (sp.indices.byteOffset || 0);
+    const vOff = (vbv.byteOffset || 0) + (sp.values.byteOffset || 0);
+    const IdxCtor = COMP_ARRAY[sp.indices.componentType];
+    const ValCtor = COMP_ARRAY[acc.componentType];
+    const idxs = new IdxCtor(binBuf, iOff, sp.count);
+    const vals = new ValCtor(binBuf, vOff, sp.count * nComps);
+    for (let i = 0; i < sp.count; i++) {
+      const dst = idxs[i] * nComps;
+      for (let k = 0; k < nComps; k++) out[dst + k] = vals[i * nComps + k];
+    }
+  }
+  return out;
+}
+
+// ---- Runtime Xianxia Palette Restyling (Built-In CC0 Defaults Only; Custom VRMs Untouched!) ----
+function restyleTextureCanvas(bmp, matName, preset) {
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  const g = c.getContext("2d");
+  g.drawImage(bmp, 0, 0);
+  if (!preset) return c;
+
+  const nm = (matName || "").toLowerCase();
+  const isCloth = nm.includes("tops") || nm.includes("bottom") || nm.includes("cloth") || nm.includes("shoe") || nm.includes("accessory");
+  const isHair = nm.includes("hair");
+  const isIris = nm.includes("eyeiris");
+  const isFace = nm.includes("face_00_skin") || nm.includes("body_00_skin");
+  if (!isCloth && !isHair && !isIris && !isFace) return c;
+
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  const len = d.length;
+
+  if (preset === "han_li") {
+    // Han Li (韓立 · 黃楓谷青衫): Smooth deep Yellow Maple Valley Azure-Jade silk tunic, ink-jade trousers & boots,
+    // lustrous ink-black hair & resolute obsidian-amber cultivator eyes (100% smooth, ZERO threshold blotches!).
+    if (nm.includes("tops")) {
+      for (let i = 0; i < len; i += 4) {
+        const a = d[i + 3];
+        if (a < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+        // Smooth rich azure-jade silk curve preserving every hand-painted crease & fold!
+        const t = Math.pow(Math.max(0.02, lum), 1.05);
+        d[i] = Math.min(255, Math.round((0.04 + t * 0.17) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.14 + t * 0.36) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.15 + t * 0.34) * 255));
+      }
+      g.putImageData(img, 0, 0);
+      return c;
+    } else if (nm.includes("bottom") || nm.includes("shoe")) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.round((0.03 + lum * 0.12) * 255);
+        d[i + 1] = Math.round((0.06 + lum * 0.18) * 255);
+        d[i + 2] = Math.round((0.08 + lum * 0.21) * 255);
+      }
+    } else if (isHair) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        d[i] = Math.round(d[i] * 0.58);
+        d[i + 1] = Math.round(d[i + 1] * 0.64);
+        d[i + 2] = Math.round(Math.min(255, d[i + 2] * 0.74));
+      }
+    } else if (isIris) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+        if (b > r + 0.08) {
+          d[i] = Math.min(255, Math.round((0.18 + lum * 0.72) * 255));
+          d[i + 1] = Math.min(255, Math.round((0.14 + lum * 0.56) * 255));
+          d[i + 2] = Math.min(255, Math.round((0.08 + lum * 0.34) * 255));
+        }
+      }
+    }
+  } else if (preset === "blood_cult") {
+    // Blood-Cult Sorcerer (血禁妖修 · Vita base): Obsidian-Crimson Robes, Blazing Red Eyes, Cinnabar Cheek Runes!
+    if (isCloth) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+        const accent = Math.max(0, Math.min(1, (Math.max(gr, b) - r - 0.06) * 4.5));
+        const dr = (0.08 + lum * 0.34) * (1 - accent) + (0.72 + lum * 0.28) * accent;
+        const dg = (0.03 + lum * 0.08) * (1 - accent) + (0.14 + lum * 0.24) * accent;
+        const db = (0.05 + lum * 0.10) * (1 - accent) + (0.08 + lum * 0.10) * accent;
+        d[i] = Math.min(255, Math.round(dr * 255));
+        d[i + 1] = Math.min(255, Math.round(dg * 255));
+        d[i + 2] = Math.min(255, Math.round(db * 255));
+      }
+    } else if (isIris) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.28 + lum * 0.72) * 255));
+        d[i + 1] = Math.min(255, Math.round(Math.pow(lum, 1.6) * 0.45 * 255));
+        d[i + 2] = Math.min(255, Math.round(Math.pow(lum, 2.2) * 0.18 * 255));
+      }
+    } else if (isFace) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        if (gr > r + 0.08 || b > r + 0.08) {
+          const m = Math.max(gr, b);
+          d[i] = Math.min(255, Math.round((0.58 + m * 0.40) * 255));
+          d[i + 1] = Math.round(m * 0.14 * 255);
+          d[i + 2] = Math.round(m * 0.14 * 255);
+        } else {
+          d[i] = Math.round(d[i] * 0.94);
+          d[i + 1] = Math.round(d[i + 1] * 0.90);
+          d[i + 2] = Math.round(d[i + 2] * 0.92);
+        }
+      }
+    } else if (isHair) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        if (gr > r + 0.10 || b > r + 0.12) {
+          const m = Math.max(gr, b);
+          d[i] = Math.min(255, Math.round((0.62 + m * 0.36) * 255));
+          d[i + 1] = Math.round(m * 0.18 * 255);
+          d[i + 2] = Math.round(m * 0.14 * 255);
+        }
+      }
+    }
+  } else if (preset === "wraith") {
+    // Drowned-Bride Wraith (幽魂水魅 · Shino base): Moonlit Porcelain Skin, Spectral Cyan Eyes, Ethereal Mist-Silk Robe!
+    if (isCloth) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        // Blend pale & dark fabrics into a cohesive abyssal-teal & moonlit-mist spectral silk garment
+        const hi = Math.max(0, Math.min(1, (lum - 0.50) / 0.36));
+        const s = hi * hi * (3 - 2 * hi);
+        const dr = (0.04 + lum * 0.16) * (1 - s) + (0.42 + lum * 0.24) * s;
+        const dg = (0.14 + lum * 0.34) * (1 - s) + (0.64 + lum * 0.24) * s;
+        const db = (0.20 + lum * 0.42) * (1 - s) + (0.72 + lum * 0.22) * s;
+        d[i] = Math.min(255, Math.round(dr * 255));
+        d[i + 1] = Math.min(255, Math.round(dg * 255));
+        d[i + 2] = Math.min(255, Math.round(db * 255));
+      }
+    } else if (isIris) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.10 + lum * 0.40) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.36 + lum * 0.64) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.38 + lum * 0.62) * 255));
+      }
+    } else if (isFace) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        d[i] = Math.round(d[i] * 0.90);
+        d[i + 1] = Math.min(255, Math.round(d[i + 1] * 0.96));
+        d[i + 2] = Math.min(255, Math.round(d[i + 2] * 1.03));
+      }
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+function classifyMaterial(name, alphaMode) {
+  const n = (name || "").toLowerCase();
+  if (n.includes("eyehighlight")) return { matType: 4, sortOrder: 60, outline: false };
+  if (n.includes("faceeyelash")) return { matType: 3, sortOrder: 50, outline: false };
+  if (n.includes("faceeyeline")) return { matType: 3, sortOrder: 45, outline: false };
+  if (n.includes("facebrow")) return { matType: 3, sortOrder: 55, outline: false };
+  if (n.includes("eyeextra")) return { matType: 3, sortOrder: 42, outline: false };
+  if (n.includes("eyeiris") || n.includes("eyewhite") || n.includes("facemouth")) {
+    return { matType: 3, sortOrder: 10, outline: false };
+  }
+  if (n.includes("hairback")) return { matType: 2, sortOrder: 30, outline: false };
+  if (n.includes("hair")) return { matType: 2, sortOrder: 15, outline: true };
+  if (n.includes("face") || n.includes("skin")) return { matType: 1, sortOrder: 5, outline: true };
+  return { matType: 0, sortOrder: alphaMode === 2 ? 35 : 0, outline: alphaMode !== 2 };
+}
+
+// Auto-map common humanoid bone names for non-VRM rigged GLBs as fallback
+function autoMapHumanoidBones(nodes) {
+  const map = {};
+  const rules = [
+    ["hips", /(^|[_:\s])(hips|pelvis|mixamorig:?hips)$/i],
+    ["spine", /(^|[_:\s])(spine|spine0?1|mixamorig:?spine)$/i],
+    ["chest", /(^|[_:\s])(chest|spine1|spine0?2|mixamorig:?spine1)$/i],
+    ["upperChest", /(^|[_:\s])(upperchest|spine2|spine0?3|mixamorig:?spine2)$/i],
+    ["neck", /(^|[_:\s])(neck|mixamorig:?neck)$/i],
+    ["head", /(^|[_:\s])(head|mixamorig:?head)$/i],
+    ["leftShoulder", /(l|left)[_.\s:-]*(shoulder|clavicle)/i],
+    ["rightShoulder", /(r|right)[_.\s:-]*(shoulder|clavicle)/i],
+    ["leftUpperArm", /(l|left)[_.\s:-]*(upperarm|arm|upper_arm)$/i],
+    ["rightUpperArm", /(r|right)[_.\s:-]*(upperarm|arm|upper_arm)$/i],
+    ["leftLowerArm", /(l|left)[_.\s:-]*(lowerarm|forearm|lower_arm)$/i],
+    ["rightLowerArm", /(r|right)[_.\s:-]*(lowerarm|forearm|lower_arm)$/i],
+    ["leftHand", /(l|left)[_.\s:-]*(hand|wrist)$/i],
+    ["rightHand", /(r|right)[_.\s:-]*(hand|wrist)$/i],
+    ["leftUpperLeg", /(l|left)[_.\s:-]*(upperleg|upleg|thigh|upper_leg)$/i],
+    ["rightUpperLeg", /(r|right)[_.\s:-]*(upperleg|upleg|thigh|upper_leg)$/i],
+    ["leftLowerLeg", /(l|left)[_.\s:-]*(lowerleg|leg|shin|calf|lower_leg)$/i],
+    ["rightLowerLeg", /(r|right)[_.\s:-]*(lowerleg|leg|shin|calf|lower_leg)$/i],
+    ["leftFoot", /(l|left)[_.\s:-]*(foot|ankle)$/i],
+    ["rightFoot", /(r|right)[_.\s:-]*(foot|ankle)$/i],
+  ];
+  for (let i = 0; i < nodes.length; i++) {
+    const nm = nodes[i].name || "";
+    for (const [key, rx] of rules) {
+      if (map[key] === undefined && rx.test(nm)) map[key] = i;
+    }
+  }
+  return map;
+}
+
+export class VrmCharacterEngine {
+  constructor(gl) {
+    this.gl = gl;
+    this.shadowProg = linkProg(gl, VRM_SHADOW_VS, VRM_SHADOW_FS);
+    this.outlineProg = linkProg(gl, VRM_OUTLINE_VS, VRM_OUTLINE_FS);
+    this.mainProg = linkProg(gl, VRM_MAIN_VS, VRM_MAIN_FS);
+
+    const loc = (p, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
+    this.shU = loc(this.shadowProg, ["uLightVP", "uModel", "uSkinned", "uBoneTex", "uBaseTex", "uAlphaCutoff"]);
+    this.olU = loc(this.outlineProg, [
+      "uViewProj", "uModel", "uCamPos", "uSkinned", "uBoneTex", "uOutlineWidth",
+      "uBaseTex", "uBaseColor", "uFogColor", "uFogDensity", "uAlphaCutoff", "uMatType",
+    ]);
+    this.mnU = loc(this.mainProg, [
+      "uViewProj", "uLightVP", "uModel", "uSkinned", "uBoneTex",
+      "uCamPos", "uSunDir", "uSunColor", "uSkyZenith", "uSkyHorizon", "uFogColor", "uFogDensity", "uTime",
+      "uShadowMap", "uBaseTex", "uShadeTex", "uBaseColor", "uShadeColor", "uEmissive",
+      "uAlphaCutoff", "uAlphaMode", "uMatType", "uHitFlash", "uLightCount", "uLightPosRad", "uLightColInt",
+    ]);
+
+    // 1x1 white fallback texture
+    this.whiteTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.whiteTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+
+    // Active loaded slots: han_li, blood_cult, wraith
+    this.slots = { han_li: null, blood_cult: null, wraith: null };
+    this.accessoryEnabled = { han_li: true, blood_cult: true, wraith: true };
+    this.customMeta = { han_li: null, blood_cult: null, wraith: null };
+
+    // Scratch math buffers (zero per-frame GC!)
+    this._qTmp1 = new Float32Array(4);
+    this._qTmp2 = new Float32Array(4);
+    this._mTmp1 = new Float32Array(16);
+    this._mTmp2 = new Float32Array(16);
+    this._mWorldRoot = new Float32Array(16);
+    this._mAcc = new Float32Array(16);
+    this._mOff = new Float32Array(16);
+  }
+
+  async loadSlotFromUrl(slot, url, restylePreset = null) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Failed to fetch ${url} (${resp.status})`);
+    const buf = await resp.arrayBuffer();
+    return this.loadSlotFromBuffer(slot, buf, restylePreset, url.split("/").pop(), false);
+  }
+
+  async loadSlotFromBuffer(slot, arrayBuffer, restylePreset = null, label = "Custom.vrm", isCustom = true) {
+    const model = await this._parseVrm(arrayBuffer, restylePreset);
+    // Clean up old GPU resources if replacing
+    if (this.slots[slot]) this._disposeModel(this.slots[slot]);
+    this.slots[slot] = model;
+    this.customMeta[slot] = { label, isCustom, title: model.title || label };
+    return model;
+  }
+
+  _disposeModel(m) {
+    const gl = this.gl;
+    for (const tex of m.textures) if (tex && tex !== this.whiteTex) gl.deleteTexture(tex);
+    for (const sk of m.skins) if (sk.boneTex) gl.deleteTexture(sk.boneTex);
+    for (const pr of m.primitives) {
+      if (pr.vao) gl.deleteVertexArray(pr.vao);
+      for (const b of pr.buffers) gl.deleteBuffer(b);
+    }
+  }
+
+  async _parseVrm(arrayBuffer, restylePreset) {
+    const dv = new DataView(arrayBuffer);
+    if (dv.getUint32(0, true) !== 0x46546c67) throw new Error("Not a valid binary .vrm / .glb file");
+    const jLen = dv.getUint32(12, true);
+    const json = JSON.parse(new TextDecoder("utf-8").decode(new Uint8Array(arrayBuffer, 20, jLen)));
+    const binOff = 20 + jLen + 8;
+    const binLen = dv.getUint32(20 + jLen, true);
+    const binBuf = arrayBuffer.slice(binOff, binOff + binLen);
+
+    const vrm0 = json.extensions?.VRM || null;
+    const vrm1 = json.extensions?.VRMC_vrm || null;
+    const isVrm0 = Boolean(vrm0 && !vrm1);
+    const title = vrm0?.meta?.title || vrm1?.meta?.name || "Anime Avatar";
+
+    // 1. Decode all embedded images to ImageBitmap
+    const rawBitmaps = [];
+    for (const imgDef of json.images || []) {
+      if (imgDef.bufferView === undefined) { rawBitmaps.push(null); continue; }
+      const bv = json.bufferViews[imgDef.bufferView];
+      const slice = new Uint8Array(binBuf, bv.byteOffset || 0, bv.byteLength);
+      const blob = new Blob([slice], { type: imgDef.mimeType || "image/png" });
+      try {
+        rawBitmaps.push(await createImageBitmap(blob));
+      } catch {
+        // Fallback for older mobile WebViews lacking createImageBitmap(Blob)
+        try {
+          const url = URL.createObjectURL(blob);
+          const img = await new Promise((res, rej) => {
+            const el = new Image();
+            el.onload = () => res(el);
+            el.onerror = rej;
+            el.src = url;
+          });
+          URL.revokeObjectURL(url);
+          rawBitmaps.push(img);
+        } catch {
+          rawBitmaps.push(null);
+        }
+      }
+    }
+
+    // 2. Build materials & upload restyled (or untouched custom) WebGL2 textures
+    const gl = this.gl;
+    const textures = [];
+    const uploadTex = (src, matName, isBase) => {
+      if (!src) return this.whiteTex;
+      const canvas = isBase && restylePreset ? restyleTextureCanvas(src, matName, restylePreset) : src;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      const aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4));
+      textures.push(tex);
+      return tex;
+    };
+
+    const mtoonProps = vrm0?.materialProperties || [];
+    const materials = (json.materials || []).map((gm, idx) => {
+      const mp = mtoonProps[idx] || {};
+      const mtoon1 = gm.extensions?.VRMC_materials_mtoon || null;
+      const pbr = gm.pbrMetallicRoughness || {};
+      const texIdx = pbr.baseColorTexture?.index ?? mp.textureProperties?._MainTex ?? -1;
+      const shTexIdx = mp.textureProperties?._ShadeTexture ?? mtoon1?.shadeMultiplyTexture?.index ?? texIdx;
+      const imgIdx = texIdx >= 0 ? json.textures?.[texIdx]?.source : -1;
+      const shImgIdx = shTexIdx >= 0 ? json.textures?.[shTexIdx]?.source : imgIdx;
+      const baseTex = uploadTex(imgIdx >= 0 ? rawBitmaps[imgIdx] : null, gm.name, true);
+      const shadeTex = shImgIdx === imgIdx ? baseTex : uploadTex(shImgIdx >= 0 ? rawBitmaps[shImgIdx] : null, gm.name, true);
+
+      const alphaStr = gm.alphaMode || "OPAQUE";
+      const alphaMode = alphaStr === "BLEND" ? 2 : (alphaStr === "MASK" ? 1 : 0);
+      const cls = classifyMaterial(gm.name, alphaMode);
+
+      // Honor VRM 0.x MToon _Color FIRST (many VRoid hair/cloth materials use a white texture tinted by _Color!)
+      const baseCol = mp.vectorProperties?._Color || pbr.baseColorFactor || [1, 1, 1, 1];
+      const shColRaw = mp.vectorProperties?._ShadeColor || mtoon1?.shadeColorFactor || [0.82, 0.78, 0.84];
+      const shCol = [shColRaw[0], shColRaw[1], shColRaw[2]];
+      if (restylePreset === "han_li" && cls.matType === 0) {
+        shCol[0] = 0.68; shCol[1] = 0.80; shCol[2] = 0.84;
+      } else if (restylePreset === "blood_cult" && cls.matType === 0) {
+        shCol[0] = 0.82; shCol[1] = 0.58; shCol[2] = 0.62;
+      } else if (restylePreset === "wraith" && cls.matType === 0) {
+        shCol[0] = 0.68; shCol[1] = 0.82; shCol[2] = 0.88;
+      }
+      const emissive = gm.emissiveFactor ? [...gm.emissiveFactor] : [0, 0, 0];
+      // Add subtle spectral/demonic glow on restyled enemy eyes
+      if (restylePreset === "blood_cult" && (gm.name || "").toLowerCase().includes("eyeiris")) {
+        emissive[0] = Math.max(emissive[0], 0.55); emissive[1] = Math.max(emissive[1], 0.12);
+      } else if (restylePreset === "wraith" && (gm.name || "").toLowerCase().includes("eyeiris")) {
+        emissive[1] = Math.max(emissive[1], 0.45); emissive[2] = Math.max(emissive[2], 0.48);
+      }
+
+      const cullMode = mp.floatProperties?._CullMode;
+      const doubleSided = gm.doubleSided || cullMode === 0 || cls.matType === 2;
+      const cutoff = gm.alphaCutoff ?? mp.floatProperties?._Cutoff ?? 0.5;
+      const outlineWidth = cls.matType === 1 ? 0.0011 : (cls.matType === 2 ? 0.0017 : 0.0020);
+
+      return {
+        name: gm.name || `mat_${idx}`,
+        baseTex,
+        shadeTex,
+        baseColor: [baseCol[0], baseCol[1], baseCol[2], baseCol[3] ?? 1.0],
+        shadeColor: [shCol[0], shCol[1], shCol[2]],
+        emissive,
+        alphaMode,
+        alphaCutoff: alphaMode === 1 ? cutoff : 0.0,
+        doubleSided,
+        matType: cls.matType,
+        sortOrder: cls.sortOrder,
+        outline: cls.outline,
+        outlineWidth,
+      };
+    });
+    for (const bmp of rawBitmaps) if (bmp && bmp.close) bmp.close();
+
+    // 3. Build Scene Graph Nodes
+    const nodes = (json.nodes || []).map((gn, idx) => ({
+      idx,
+      name: gn.name || `node_${idx}`,
+      children: gn.children ? [...gn.children] : [],
+      parent: -1,
+      bindT: gn.translation ? new Float32Array(gn.translation) : new Float32Array([0, 0, 0]),
+      bindR: gn.rotation ? new Float32Array(gn.rotation) : new Float32Array([0, 0, 0, 1]),
+      bindS: gn.scale ? new Float32Array(gn.scale) : new Float32Array([1, 1, 1]),
+      animT: new Float32Array(3),
+      animR: new Float32Array([0, 0, 0, 1]),
+      localMat: new Float32Array(16),
+      worldMat: new Float32Array(16),
+      mesh: gn.mesh ?? -1,
+      skin: gn.skin ?? -1,
+    }));
+    for (const n of nodes) {
+      for (const ch of n.children) if (nodes[ch]) nodes[ch].parent = n.idx;
+    }
+    const rootNodes = nodes.filter((n) => n.parent === -1).map((n) => n.idx);
+
+    // 4. Parse Skins & Allocate RGBA32F Bone Textures (supports up to 256 joints!)
+    const skins = (json.skins || []).map((gs) => {
+      const joints = gs.joints || [];
+      const ibmFlat = gs.inverseBindMatrices !== undefined
+        ? decodeAccessor(json, binBuf, gs.inverseBindMatrices, true)
+        : null;
+      const ibms = joints.map((_, i) => {
+        const m = new Float32Array(16);
+        if (ibmFlat) m.set(ibmFlat.subarray(i * 16, i * 16 + 16));
+        else mat4Identity(m);
+        return m;
+      });
+      const boneData = new Float32Array(MAX_JOINTS * 16);
+      for (let i = 0; i < MAX_JOINTS; i++) {
+        boneData[i * 16] = boneData[i * 16 + 5] = boneData[i * 16 + 10] = boneData[i * 16 + 15] = 1;
+      }
+      const boneTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, boneTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, MAX_JOINTS, 0, gl.RGBA, gl.FLOAT, boneData);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return { joints, ibms, boneData, boneTex };
+    });
+
+    // 5. Extract Facial Expression Morph Bindings (blink, angry, sorrow, joy)
+    const exprBindings = { blink: [], angry: [], sorrow: [], joy: [] };
+    if (vrm0?.blendShapeMaster?.blendShapeGroups) {
+      for (const g of vrm0.blendShapeMaster.blendShapeGroups) {
+        const nm = (g.presetName || g.name || "").toLowerCase();
+        const key = nm === "blink" ? "blink" : nm === "angry" ? "angry" : nm === "sorrow" ? "sorrow" : nm === "joy" ? "joy" : null;
+        if (key && g.binds) {
+          for (const b of g.binds) exprBindings[key].push({ mesh: b.mesh, targetIdx: b.index, weight: (b.weight ?? 100) / 100 });
+        }
+      }
+    } else if (vrm1?.expressions?.preset) {
+      const map1 = { blink: "blink", angry: "angry", sad: "sorrow", happy: "joy" };
+      for (const [k1, k0] of Object.entries(map1)) {
+        const exp = vrm1.expressions.preset[k1];
+        if (exp?.morphTargetBinds) {
+          for (const b of exp.morphTargetBinds) {
+            const meshIdx = nodes[b.node]?.mesh ?? -1;
+            if (meshIdx >= 0) exprBindings[k0].push({ mesh: meshIdx, targetIdx: b.index, weight: b.weight ?? 1.0 });
+          }
+        }
+      }
+    }
+    const neededTargets = new Set();
+    for (const list of Object.values(exprBindings)) for (const b of list) neededTargets.add(`${b.mesh}:${b.targetIdx}`);
+
+    // 6. Build Primitives (VAOs, Skins, Morph Deltas) & Measure Exact Standing Height
+    const primitives = [];
+    let minY = Infinity, maxY = -Infinity;
+    for (const node of nodes) {
+      if (node.mesh < 0) continue;
+      const gm = json.meshes[node.mesh];
+      for (const pr of gm.primitives || []) {
+        const pos = decodeAccessor(json, binBuf, pr.attributes.POSITION, true);
+        const vCount = pos.length / 3;
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < minY) minY = pos[i];
+          if (pos[i] > maxY) maxY = pos[i];
+        }
+        const norm = pr.attributes.NORMAL !== undefined
+          ? decodeAccessor(json, binBuf, pr.attributes.NORMAL, true)
+          : new Float32Array(vCount * 3);
+        const uv = pr.attributes.TEXCOORD_0 !== undefined
+          ? decodeAccessor(json, binBuf, pr.attributes.TEXCOORD_0, true)
+          : new Float32Array(vCount * 2);
+        const joints = pr.attributes.JOINTS_0 !== undefined
+          ? decodeAccessor(json, binBuf, pr.attributes.JOINTS_0, true)
+          : new Float32Array(vCount * 4);
+        const weights = pr.attributes.WEIGHTS_0 !== undefined
+          ? decodeAccessor(json, binBuf, pr.attributes.WEIGHTS_0, true)
+          : new Float32Array(vCount * 4);
+        const idxRaw = pr.indices !== undefined ? decodeAccessor(json, binBuf, pr.indices, false) : null;
+        const indices = idxRaw instanceof Uint32Array ? idxRaw : new Uint32Array(idxRaw || Array.from({ length: vCount }, (_, i) => i));
+
+        // Pre-extract compact sparse morph deltas ONLY for the 4 active expressions!
+        const morphs = {};
+        if (pr.targets) {
+          for (let ti = 0; ti < pr.targets.length; ti++) {
+            if (!neededTargets.has(`${node.mesh}:${ti}`)) continue;
+            const tAcc = pr.targets[ti].POSITION;
+            if (tAcc === undefined) continue;
+            const delta = decodeAccessor(json, binBuf, tAcc, true);
+            const idxs = [];
+            const vals = [];
+            for (let vi = 0; vi < vCount; vi++) {
+              const dx = delta[vi * 3], dy = delta[vi * 3 + 1], dz = delta[vi * 3 + 2];
+              if (dx * dx + dy * dy + dz * dz > 1e-10) {
+                idxs.push(vi);
+                vals.push(dx, dy, dz);
+              }
+            }
+            if (idxs.length > 0) morphs[ti] = { idxs: new Uint32Array(idxs), vals: new Float32Array(vals) };
+          }
+        }
+        const hasMorphs = Object.keys(morphs).length > 0;
+
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+        const buffers = [];
+        const makeBuf = (locIdx, data, size, usage = gl.STATIC_DRAW) => {
+          const b = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, b);
+          gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+          gl.enableVertexAttribArray(locIdx);
+          gl.vertexAttribPointer(locIdx, size, gl.FLOAT, false, 0, 0);
+          buffers.push(b);
+          return b;
+        };
+        const posBuf = makeBuf(0, pos, 3, hasMorphs ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+        makeBuf(1, norm, 3);
+        makeBuf(2, uv, 2);
+        makeBuf(3, joints, 4);
+        makeBuf(4, weights, 4);
+
+        const ibo = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+        buffers.push(ibo);
+        gl.bindVertexArray(null);
+
+        const mat = materials[pr.material ?? 0] || {
+          name: "default", baseTex: this.whiteTex, shadeTex: this.whiteTex,
+          baseColor: [1, 1, 1, 1], shadeColor: [0.8, 0.78, 0.82], emissive: [0, 0, 0],
+          alphaMode: 0, alphaCutoff: 0, doubleSided: false, matType: 0, sortOrder: 0, outline: true, outlineWidth: 0.002,
+        };
+
+        primitives.push({
+          vao, buffers, posBuf,
+          basePos: hasMorphs ? new Float32Array(pos) : null,
+          workPos: hasMorphs ? new Float32Array(pos) : null,
+          morphs,
+          hasMorphs,
+          meshIdx: node.mesh,
+          nodeIdx: node.idx,
+          skinIdx: node.skin,
+          indexCount: indices.length,
+          mat,
+        });
+      }
+    }
+    // Sort primitives cleanly: OPAQUE/MASK first, then BLEND overlays (HairBack -> Eyeline -> Eyelash -> Brow -> EyeHighlight)!
+    primitives.sort((a, b) => (a.mat.alphaMode === 2 ? 1 : 0) - (b.mat.alphaMode === 2 ? 1 : 0) || a.mat.sortOrder - b.mat.sortOrder);
+
+    // 7. Humanoid Bone Map (VRM 0.x, VRM 1.0, or auto-detected generic GLB)
+    const bones = {};
+    if (vrm0?.humanoid?.humanBones) {
+      for (const hb of vrm0.humanoid.humanBones) bones[hb.bone] = hb.node;
+    } else if (vrm1?.humanoid?.humanBones) {
+      for (const [k, v] of Object.entries(vrm1.humanoid.humanBones)) bones[k] = v.node;
+    } else {
+      Object.assign(bones, autoMapHumanoidBones(nodes));
+    }
+
+    // Detect VRM arm X sign directly from bind pose (-1 for VRM 0.x facing -Z, +1 for VRM 1.0 facing +Z)
+    const lArmNode = bones.leftUpperArm !== undefined ? nodes[bones.leftUpperArm] : null;
+    const armSign = lArmNode && lArmNode.bindT[0] < 0 ? -1 : 1;
+
+    // 8. SpringBone Secondary Chains (hair locks, long hair, skirts, ribbons!)
+    const springChains = [];
+    const collectChain = (rootIdx, stiffness, depth = 0) => {
+      if (rootIdx === undefined || !nodes[rootIdx]) return;
+      springChains.push({ nodeIdx: rootIdx, depth, stiffness, seed: (rootIdx * 1.73) % 6.28 });
+      for (const ch of nodes[rootIdx].children) collectChain(ch, stiffness, depth + 1);
+    };
+    if (vrm0?.secondaryAnimation?.boneGroups) {
+      for (const bg of vrm0.secondaryAnimation.boneGroups) {
+        const st = bg.stiffiness ?? bg.stiffness ?? 1.0;
+        for (const r of bg.bones || []) collectChain(r, st, 0);
+      }
+    } else if (vrm1?.springBone?.springs || json.extensions?.VRMC_springBone?.springs) {
+      const sp = vrm1?.springBone?.springs || json.extensions?.VRMC_springBone?.springs;
+      for (const s of sp) {
+        for (let di = 0; di < (s.joints || []).length; di++) {
+          const j = s.joints[di];
+          springChains.push({ nodeIdx: j.node, depth: di, stiffness: j.stiffness ?? 1.0, seed: (j.node * 1.73) % 6.28 });
+        }
+      }
+    }
+
+    const rawH = Math.max(0.5, maxY - minY);
+    // Normalize height neatly to heroic Xianxia scale (~1.82m) with feet squarely at y = 0!
+    const normScale = rawH > 1.45 && rawH < 2.05 ? (1.82 / rawH) : (1.78 / rawH);
+    const footOffsetY = -minY * normScale;
+
+    return {
+      title, isVrm0, armSign, normScale, footOffsetY,
+      nodes, rootNodes, skins, primitives, textures,
+      bones, exprBindings, springChains,
+      lastExpr: { blink: -1, angry: -1, sorrow: -1, joy: -1 },
+    };
+  }
+
+  // ---- Procedural VRM Humanoid Skeletal Animation + Facial Morphs + SpringBone Sway ----
+  poseModel(model, state) {
+    const {
+      time = 0, moveSpeed = 0, walkPhase = 0, flying = false, meditating = false,
+      casting = 0, arrayActive = false, hitFlash = 0, archetype = "han_li", phaseOffset = 0,
+    } = state;
+
+    const { nodes, rootNodes, skins, bones, springChains, armSign } = model;
+    // Reset every node to bind pose
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      n.animT.set(n.bindT);
+      n.animR.set(n.bindR);
+    }
+
+    // Helper: apply local Euler delta rotation on a humanoid bone
+    // Convention verified for VRM 0.x (armSign = -1, faces -Z) & VRM 1.0 (armSign = +1, faces +Z):
+    //   fwdPitch > 0 swings limb FORWARD (toward facing direction)
+    //   armDown  > 0 lowers arm from T-pose down toward hip
+    //   yawIn    > 0 twists limb inward toward body centerline
+    const sFwd = -armSign; // +1 for VRM 0.x (Rx+ moves -Y toward -Z), -1 for VRM 1.0
+    const rotBone = (name, rx, ry, rz) => {
+      const idx = bones[name];
+      if (idx === undefined) return;
+      const n = nodes[idx];
+      quatFromEuler(rx, ry, rz, this._qTmp1);
+      quatMul(n.animR, this._qTmp1, this._qTmp2);
+      n.animR.set(this._qTmp2);
+    };
+    const moveBoneY = (name, dy, dz = 0) => {
+      const idx = bones[name];
+      if (idx === undefined) return;
+      nodes[idx].animT[1] += dy;
+      nodes[idx].animT[2] += dz * (-sFwd);
+    };
+
+    const t = time + phaseOffset;
+    const breath = Math.sin(t * 2.1);
+    const sp = Math.min(1.0, moveSpeed);
+
+    // Helper: gently curl fingers toward palm (or hold 2-finger Xianxia sword mudra 劍訣!)
+    const curlFingers = (side, amt, mudra = false) => {
+      const sign = side === "left" ? sFwd : -sFwd;
+      const fingers = ["Index", "Middle", "Ring", "Little"];
+      for (let fi = 0; fi < fingers.length; fi++) {
+        const c = mudra && fi < 2 ? 0.04 : (amt * (0.88 + fi * 0.09));
+        rotBone(`${side}${fingers[fi]}Proximal`, 0, 0, sign * c);
+        rotBone(`${side}${fingers[fi]}Intermediate`, 0, 0, sign * c * 0.95);
+        rotBone(`${side}${fingers[fi]}Distal`, 0, 0, sign * c * 0.65);
+      }
+      rotBone(`${side}ThumbProximal`, 0, -sign * amt * 0.35, sign * amt * 0.28);
+    };
+
+    // 1. Choose Pose by Archetype & Live Blood WASM Gameplay State!
+    // Verified right-hand-rule axes (quatFromEuler = Rx * Ry * Rz; VRM 0.x: sFwd = +1, facing -Z):
+    //   Upper-body (+Y):  Rx(-sFwd * tilt) leans FORWARD
+    //   Legs (-Y):        Rx(+sFwd * swing) swings FORWARD; knee Rx(-sFwd * bend) bends BACK
+    //   Upper Arms:       Rz(±sFwd * down) lowers arm to side FIRST, then Rx(+sFwd * fwd) swings lowered arm FORWARD!
+    //   Elbows:           rightLowerArm Ry(+sFwd * elbow), leftLowerArm Ry(-sFwd * elbow) flex forearm FORWARD!
+    if (archetype === "blood_cult") {
+      // Ominous hovering Blood-Cult Sorcerer: right hand grips upright Soul Banner, left palm cradles Blood Flame!
+      const hover = Math.sin(t * 2.4) * 0.04;
+      moveBoneY("hips", hover);
+      rotBone("spine", -sFwd * (0.04 + breath * 0.02), Math.sin(t * 1.1) * 0.05, 0);
+      rotBone("chest", -sFwd * 0.04, 0, 0);
+      rotBone("head", -sFwd * (0.04 - breath * 0.02), Math.sin(t * 0.8) * 0.07, 0);
+      // Right arm lowered gracefully & elbow bent forward gripping the upright Soul Banner
+      rotBone("rightUpperArm", sFwd * 0.24, -sFwd * 0.14, -sFwd * 1.24);
+      rotBone("rightLowerArm", 0, sFwd * 0.74, 0);
+      curlFingers("right", 0.92, false);
+      // Left arm lowered & lifted forward cradling the glowing Blood Flame in front of her chest
+      rotBone("leftUpperArm", sFwd * 0.56, sFwd * 0.24, sFwd * 1.26);
+      rotBone("leftLowerArm", 0, -sFwd * 0.82, 0);
+      rotBone("leftHand", 0, 0, -sFwd * 0.24);
+      curlFingers("left", 0.30, false);
+      // Subtle floating stance in legs
+      rotBone("leftUpperLeg", sFwd * -0.08, 0, sFwd * 0.04);
+      rotBone("rightUpperLeg", sFwd * 0.08, 0, -sFwd * 0.04);
+      rotBone("leftLowerLeg", sFwd * -0.18, 0, 0);
+      rotBone("rightLowerLeg", sFwd * -0.14, 0, 0);
+    } else if (archetype === "wraith") {
+      // Ethereal Floating Drowned-Bride Wraith: graceful haunted glide, softly lifted wrists, pointed toes!
+      const drift = Math.sin(t * 2.0) * 0.05;
+      moveBoneY("hips", drift);
+      rotBone("spine", -sFwd * (0.05 + breath * 0.02), 0, Math.sin(t * 1.3) * 0.03);
+      rotBone("chest", -sFwd * 0.04, 0, 0);
+      rotBone("head", -sFwd * 0.09, Math.sin(t * 0.9) * 0.06, 0.08);
+      // Graceful floating arms brought gently forward with drooping spectral wrists
+      rotBone("leftUpperArm", sFwd * 0.34, sFwd * 0.14, sFwd * 1.26);
+      rotBone("leftLowerArm", 0, -sFwd * 0.54, 0);
+      rotBone("leftHand", 0, 0, sFwd * 0.34);
+      curlFingers("left", 0.26, false);
+      rotBone("rightUpperArm", sFwd * 0.30, -sFwd * 0.14, -sFwd * 1.26);
+      rotBone("rightLowerArm", 0, sFwd * 0.50, 0);
+      rotBone("rightHand", 0, 0, -sFwd * 0.34);
+      curlFingers("right", 0.26, false);
+      rotBone("leftUpperLeg", sFwd * -0.12, 0, sFwd * 0.03);
+      rotBone("rightUpperLeg", sFwd * -0.04, 0, -sFwd * 0.03);
+      rotBone("leftLowerLeg", sFwd * -0.24, 0, 0);
+      rotBone("rightLowerLeg", sFwd * -0.18, 0, 0);
+      rotBone("leftFoot", sFwd * -0.42, 0, 0);
+      rotBone("rightFoot", sFwd * -0.42, 0, 0);
+    } else if (meditating) {
+      // Han Li Seated Lotus Meditation (盤腿打坐): hips lowered, legs splayed outward & shins crossed in lotus, hands on knees!
+      moveBoneY("hips", -0.64);
+      rotBone("spine", -sFwd * 0.03, 0, 0);
+      rotBone("chest", -sFwd * (0.02 + breath * 0.02), 0, 0);
+      rotBone("head", -sFwd * 0.06, 0, 0);
+      // In VRM 0.x (sFwd = +1): left leg is -X -> Rz(-sFwd) splays OUTWARD; right leg is +X -> Rz(+sFwd) splays OUTWARD!
+      rotBone("leftUpperLeg", sFwd * 1.42, -sFwd * 0.24, -sFwd * 0.68);
+      rotBone("rightUpperLeg", sFwd * 1.42, sFwd * 0.24, sFwd * 0.68);
+      rotBone("leftLowerLeg", sFwd * -2.18, 0, sFwd * 0.38);
+      rotBone("rightLowerLeg", sFwd * -2.18, 0, -sFwd * 0.38);
+      rotBone("leftUpperArm", sFwd * 0.28, -sFwd * 0.26, sFwd * 1.18);
+      rotBone("leftLowerArm", 0, -sFwd * 0.62, 0);
+      curlFingers("left", 0.18, false);
+      rotBone("rightUpperArm", sFwd * 0.28, sFwd * 0.26, -sFwd * 1.18);
+      rotBone("rightLowerArm", 0, sFwd * 0.62, 0);
+      curlFingers("right", 0.18, false);
+    } else if (flying) {
+      // Han Li Sword-Riding Flight (御劍飛行): athletic balanced surf stance + Xianxia sword-seal mudra!
+      rotBone("hips", -sFwd * 0.04, 0.26, 0);
+      rotBone("spine", -sFwd * (0.08 + sp * 0.12), -0.16, 0);
+      rotBone("chest", -sFwd * 0.06, -0.08, 0);
+      rotBone("head", sFwd * (0.08 + sp * 0.06), 0, 0);
+      rotBone("leftUpperLeg", sFwd * 0.22, 0, -sFwd * 0.10);
+      rotBone("leftLowerLeg", sFwd * -0.32, 0, 0);
+      rotBone("rightUpperLeg", sFwd * -0.12, 0, sFwd * 0.10);
+      rotBone("rightLowerLeg", sFwd * -0.24, 0, 0);
+      // Right hand poised forward in two-finger Xianxia sword mudra (clean shoulder, zero crease pinch!)
+      rotBone("rightUpperArm", sFwd * 0.68, -sFwd * 0.08, -sFwd * 1.06);
+      rotBone("rightLowerArm", 0, sFwd * 0.88, 0);
+      curlFingers("right", 0.88, true);
+      rotBone("leftUpperArm", sFwd * -0.22, sFwd * 0.08, sFwd * 1.24);
+      rotBone("leftLowerArm", 0, -sFwd * 0.34, 0);
+      curlFingers("left", 0.32, false);
+    } else {
+      // Han Li Standing Idle + Athletic Run Stride + Two-Finger Sword-Seal Casting!
+      const sw = Math.sin(walkPhase);
+      const cw = Math.cos(walkPhase);
+      const bounce = Math.abs(sw) * 0.045 * sp;
+      moveBoneY("hips", bounce + breath * 0.006 * (1 - sp));
+
+      rotBone("hips", 0, sw * 0.12 * sp, 0);
+      rotBone("spine", -sFwd * (0.02 + 0.14 * sp + breath * 0.015), -sw * 0.10 * sp, 0);
+      rotBone("chest", -sFwd * (0.02 + 0.06 * sp + breath * 0.015), -sw * 0.08 * sp, 0);
+      rotBone("head", sFwd * (0.02 + 0.08 * sp - breath * 0.012), Math.sin(t * 0.6) * 0.05 * (1 - sp), 0);
+
+      // Legs: calm grounded martial stance in idle -> full knee-bending anime sprint when moving!
+      const lHip = sw * 0.62 * sp;
+      const rHip = -sw * 0.62 * sp;
+      const lKnee = -Math.max(0, -cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
+      const rKnee = -Math.max(0, cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
+      rotBone("leftUpperLeg", sFwd * lHip, 0, -sFwd * (0.04 * (1 - sp)));
+      rotBone("rightUpperLeg", sFwd * rHip, 0, sFwd * (0.04 * (1 - sp)));
+      rotBone("leftLowerLeg", sFwd * lKnee, 0, 0);
+      rotBone("rightLowerLeg", sFwd * rKnee, 0, 0);
+
+      // Arms: relaxed heroic cultivator posture -> natural run counter-swing -> dramatic Sword-Seal gesture!
+      const castBlend = Math.min(1.0, Math.max(casting > 0.02 ? 1.0 : 0.0, arrayActive ? 0.92 : 0.0));
+      const rArmDown = 1.33 - castBlend * 0.26 - sp * 0.06;
+      const rArmFwd = (0.06 + 0.56 * sw * sp) * (1 - castBlend) + 0.76 * castBlend;
+      const rTwist = -sFwd * (0.08 + castBlend * 0.06);
+      const rElbow = (0.24 + 0.42 * sp) * (1 - castBlend) + 0.92 * castBlend;
+      rotBone("rightUpperArm", sFwd * rArmFwd, rTwist, -sFwd * rArmDown);
+      rotBone("rightLowerArm", 0, sFwd * rElbow, 0);
+      curlFingers("right", castBlend > 0.3 ? 0.88 : 0.28, castBlend > 0.3);
+
+      const lArmDown = 1.34 - sp * 0.06 - (arrayActive ? 0.22 : 0);
+      const lArmFwd = (0.04 - 0.56 * sw * sp) * (1 - (arrayActive ? 0.85 : 0)) + (arrayActive ? 0.52 : 0);
+      const lTwist = sFwd * (0.08 + (arrayActive ? 0.06 : 0));
+      const lElbow = 0.22 + 0.42 * sp + (arrayActive ? 0.74 : 0);
+      rotBone("leftUpperArm", sFwd * lArmFwd, lTwist, sFwd * lArmDown);
+      rotBone("leftLowerArm", 0, -sFwd * lElbow, 0);
+      curlFingers("left", arrayActive ? 0.55 : 0.28, false);
+    }
+
+    // 2. SpringBone Hair & Cloth Secondary Wind / Flight Lag Motion!
+    const windAmp = 0.032 + sp * 0.095 + (flying ? 0.12 : 0.0);
+    for (let i = 0; i < springChains.length; i++) {
+      const sc = springChains[i];
+      const n = nodes[sc.nodeIdx];
+      const depthF = Math.min(2.2, 0.55 + sc.depth * 0.45) / Math.max(0.5, sc.stiffness);
+      const gust = Math.sin(t * 2.9 + sc.seed + sc.depth * 0.7) * windAmp * depthF;
+      const swayZ = Math.cos(t * 2.2 + sc.seed * 1.4) * windAmp * 0.65 * depthF;
+      // Trail gracefully backward when running or riding sword!
+      const lag = -sFwd * (sp * 0.16 + (flying ? 0.24 : 0.0)) * depthF;
+      quatFromEuler(lag + gust * 0.55, 0, swayZ, this._qTmp1);
+      quatMul(n.animR, this._qTmp1, this._qTmp2);
+      n.animR.set(this._qTmp2);
+    }
+
+    // 3. Propagate World Transforms Down Scene Hierarchy
+    const updateSubtree = (nodeIdx, parentMat) => {
+      const n = nodes[nodeIdx];
+      mat4FromTRS(n.animT, n.animR, n.bindS, n.localMat);
+      if (parentMat) mat4Mul(parentMat, n.localMat, n.worldMat);
+      else n.worldMat.set(n.localMat);
+      for (let i = 0; i < n.children.length; i++) updateSubtree(n.children[i], n.worldMat);
+    };
+    for (let i = 0; i < rootNodes.length; i++) updateSubtree(rootNodes[i], null);
+
+    // 4. Upload Skinned Joint Matrices to RGBA32F Bone Textures
+    const gl = this.gl;
+    for (let si = 0; si < skins.length; si++) {
+      const sk = skins[si];
+      const jCount = Math.min(MAX_JOINTS, sk.joints.length);
+      for (let j = 0; j < jCount; j++) {
+        mat4Mul(nodes[sk.joints[j]].worldMat, sk.ibms[j], this._mTmp1);
+        sk.boneData.set(this._mTmp1, j * 16);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, sk.boneTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, jCount, gl.RGBA, gl.FLOAT, sk.boneData.subarray(0, jCount * 16));
+    }
+
+    // 5. Update Live Facial Expressions (Natural Blink, Meditation Closed Eyes, Combat Fierce Look!)
+    const bc = (t * 0.23) % 1.0;
+    const autoBlink = bc > 0.955 && bc < 0.992 ? Math.sin(((bc - 0.955) / 0.037) * Math.PI) : 0.0;
+    const expr = {
+      blink: meditating ? 0.92 : (archetype === "blood_cult" ? 0.0 : autoBlink),
+      angry: (archetype === "blood_cult" ? 0.85 : (casting > 0.02 || arrayActive ? 0.65 : 0.0)),
+      sorrow: (archetype === "wraith" ? 0.72 : (hitFlash > 0.02 ? 0.85 : 0.0)),
+      joy: 0.0,
+    };
+    const changed =
+      Math.abs(expr.blink - model.lastExpr.blink) > 0.015 ||
+      Math.abs(expr.angry - model.lastExpr.angry) > 0.015 ||
+      Math.abs(expr.sorrow - model.lastExpr.sorrow) > 0.015;
+    if (changed) {
+      model.lastExpr = expr;
+      for (const pr of model.primitives) {
+        if (!pr.hasMorphs) continue;
+        pr.workPos.set(pr.basePos);
+        for (const [key, wVal] of Object.entries(expr)) {
+          if (wVal < 0.01) continue;
+          for (const b of model.exprBindings[key] || []) {
+            if (b.mesh !== pr.meshIdx) continue;
+            const mData = pr.morphs[b.targetIdx];
+            if (!mData) continue;
+            const w = wVal * b.weight;
+            const idxs = mData.idxs;
+            const vals = mData.vals;
+            for (let k = 0; k < idxs.length; k++) {
+              const vo = idxs[k] * 3;
+              pr.workPos[vo]     += vals[k * 3] * w;
+              pr.workPos[vo + 1] += vals[k * 3 + 1] * w;
+              pr.workPos[vo + 2] += vals[k * 3 + 2] * w;
+            }
+          }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, pr.posBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, pr.workPos);
+      }
+    }
+  }
+
+  // Compute Root Matrix combining Blood WASM instance transform + VRM 0.x 180° flip + foot ground offset
+  _computeRootMat(model, instanceMat) {
+    const s = model.normScale;
+    const flip = model.isVrm0 ? -1 : 1;
+    this._mTmp1.fill(0);
+    this._mTmp1[0] = flip * s;
+    this._mTmp1[5] = s;
+    this._mTmp1[10] = flip * s;
+    this._mTmp1[13] = model.footOffsetY;
+    this._mTmp1[15] = 1;
+    return mat4Mul(instanceMat, this._mTmp1, this._mWorldRoot);
+  }
+
+  // Compute world matrix of a named VRM humanoid bone with local offset (for attaching Xianxia accessories!)
+  getBoneWorldMat(model, instanceMat, boneName, offT, offEuler, offScale) {
+    const bIdx = model.bones[boneName];
+    if (bIdx === undefined) return null;
+    const rootM = this._computeRootMat(model, instanceMat);
+    mat4Mul(rootM, model.nodes[bIdx].worldMat, this._mTmp2);
+    // Flip local Z/X inside VRM 0.x bone frame so Blood +Z forward accessories align naturally!
+    const flip = model.isVrm0 ? Math.PI : 0;
+    quatFromEuler(offEuler[0], offEuler[1] + flip, offEuler[2], this._qTmp1);
+    mat4FromTRS(offT, this._qTmp1, offScale, this._mOff);
+    return mat4Mul(this._mTmp2, this._mOff, this._mAcc);
+  }
+
+  // ---- Render Shadow Pass for one posed VRM ----
+  drawShadow(model, instanceMat, lightVp) {
+    const gl = this.gl;
+    const rootM = this._computeRootMat(model, instanceMat);
+    gl.useProgram(this.shadowProg);
+    gl.uniformMatrix4fv(this.shU.uLightVP, false, lightVp);
+    gl.uniform1i(this.shU.uBoneTex, 7);
+    gl.uniform1i(this.shU.uBaseTex, 8);
+
+    for (const pr of model.primitives) {
+      if (pr.mat.alphaMode === 2) continue;
+      const sk = pr.skinIdx >= 0 ? model.skins[pr.skinIdx] : null;
+      const drawM = sk ? rootM : mat4Mul(rootM, model.nodes[pr.nodeIdx].worldMat, this._mTmp2);
+      gl.uniformMatrix4fv(this.shU.uModel, false, drawM);
+      gl.uniform1f(this.shU.uSkinned, sk ? 1.0 : 0.0);
+      if (sk) {
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, sk.boneTex);
+      }
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D, pr.mat.baseTex);
+      gl.uniform1f(this.shU.uAlphaCutoff, pr.mat.alphaCutoff);
+      gl.bindVertexArray(pr.vao);
+      gl.drawElements(gl.TRIANGLES, pr.indexCount, gl.UNSIGNED_INT, 0);
+    }
+  }
+
+  // ---- Render Main MToon / Genshin Pass + Crisp Thin Ink Outline Pass for one posed VRM ----
+  drawMain(model, instanceMat, hitFlash, env) {
+    const gl = this.gl;
+    const rootM = this._computeRootMat(model, instanceMat);
+
+    // 1. Main MToon Pass (Opaque & Mask first, then sorted Blend eyelash/brow/highlight overlays!)
+    gl.useProgram(this.mainProg);
+    gl.uniformMatrix4fv(this.mnU.uViewProj, false, env.vp);
+    gl.uniformMatrix4fv(this.mnU.uLightVP, false, env.lightVp);
+    gl.uniformMatrix4fv(this.mnU.uModel, false, rootM);
+    gl.uniform3fv(this.mnU.uCamPos, env.camPos);
+    gl.uniform3fv(this.mnU.uSunDir, env.sunDir);
+    gl.uniform3fv(this.mnU.uSunColor, env.sunColor);
+    gl.uniform3fv(this.mnU.uSkyZenith, env.skyZenith);
+    gl.uniform3fv(this.mnU.uSkyHorizon, env.skyHorizon);
+    gl.uniform3fv(this.mnU.uFogColor, env.fogColor);
+    gl.uniform1f(this.mnU.uFogDensity, env.fogDensity);
+    gl.uniform1f(this.mnU.uTime, env.time);
+    gl.uniform1f(this.mnU.uHitFlash, hitFlash ? 1.0 : 0.0);
+    gl.uniform1i(this.mnU.uLightCount, env.lightCount);
+    gl.uniform4fv(this.mnU.uLightPosRad, env.lightPosRad);
+    gl.uniform4fv(this.mnU.uLightColInt, env.lightColInt);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, env.shadowTex);
+    gl.uniform1i(this.mnU.uShadowMap, 0);
+    gl.uniform1i(this.mnU.uBoneTex, 7);
+    gl.uniform1i(this.mnU.uBaseTex, 8);
+    gl.uniform1i(this.mnU.uShadeTex, 9);
+
+    let inBlend = false;
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+
+    for (const pr of model.primitives) {
+      const isBlend = pr.mat.alphaMode === 2;
+      if (isBlend && !inBlend) {
+        inBlend = true;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+      }
+      if (pr.mat.doubleSided) gl.disable(gl.CULL_FACE);
+      else { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
+
+      const sk = pr.skinIdx >= 0 ? model.skins[pr.skinIdx] : null;
+      const drawM = sk ? rootM : mat4Mul(rootM, model.nodes[pr.nodeIdx].worldMat, this._mTmp2);
+      gl.uniformMatrix4fv(this.mnU.uModel, false, drawM);
+      gl.uniform1f(this.mnU.uSkinned, sk ? 1.0 : 0.0);
+      if (sk) {
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, sk.boneTex);
+      }
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D, pr.mat.baseTex);
+      gl.activeTexture(gl.TEXTURE9);
+      gl.bindTexture(gl.TEXTURE_2D, pr.mat.shadeTex);
+      gl.uniform4fv(this.mnU.uBaseColor, pr.mat.baseColor);
+      gl.uniform3fv(this.mnU.uShadeColor, pr.mat.shadeColor);
+      gl.uniform3fv(this.mnU.uEmissive, pr.mat.emissive);
+      gl.uniform1f(this.mnU.uAlphaCutoff, pr.mat.alphaCutoff);
+      gl.uniform1f(this.mnU.uAlphaMode, pr.mat.alphaMode);
+      gl.uniform1f(this.mnU.uMatType, pr.mat.matType);
+
+      gl.bindVertexArray(pr.vao);
+      gl.drawElements(gl.TRIANGLES, pr.indexCount, gl.UNSIGNED_INT, 0);
+    }
+
+    // 2. Crisp Thin Inverted-Hull Anime Ink Outline Pass (skipped on transparent eyelash/eye layers!)
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.FRONT);
+    gl.useProgram(this.outlineProg);
+    gl.uniformMatrix4fv(this.olU.uViewProj, false, env.vp);
+    gl.uniformMatrix4fv(this.olU.uModel, false, rootM);
+    gl.uniform3fv(this.olU.uCamPos, env.camPos);
+    gl.uniform3fv(this.olU.uFogColor, env.fogColor);
+    gl.uniform1f(this.olU.uFogDensity, env.fogDensity);
+    gl.uniform1i(this.olU.uBoneTex, 7);
+    gl.uniform1i(this.olU.uBaseTex, 8);
+
+    for (const pr of model.primitives) {
+      if (!pr.mat.outline || pr.mat.alphaMode === 2) continue;
+      const sk = pr.skinIdx >= 0 ? model.skins[pr.skinIdx] : null;
+      const drawM = sk ? rootM : mat4Mul(rootM, model.nodes[pr.nodeIdx].worldMat, this._mTmp2);
+      gl.uniformMatrix4fv(this.olU.uModel, false, drawM);
+      gl.uniform1f(this.olU.uSkinned, sk ? 1.0 : 0.0);
+      if (sk) {
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, sk.boneTex);
+      }
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D, pr.mat.baseTex);
+      gl.uniform4fv(this.olU.uBaseColor, pr.mat.baseColor);
+      gl.uniform1f(this.olU.uAlphaCutoff, pr.mat.alphaCutoff);
+      gl.uniform1f(this.olU.uMatType, pr.mat.matType);
+      gl.uniform1f(this.olU.uOutlineWidth, pr.mat.outlineWidth);
+      gl.bindVertexArray(pr.vao);
+      gl.drawElements(gl.TRIANGLES, pr.indexCount, gl.UNSIGNED_INT, 0);
+    }
+
+    gl.cullFace(gl.BACK);
+    gl.disable(gl.CULL_FACE);
+  }
+}

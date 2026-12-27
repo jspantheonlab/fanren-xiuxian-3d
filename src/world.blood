@@ -1,0 +1,623 @@
+namespace fanren
+
+// Game states
+pub const STATE_TITLE: u32 = 0
+pub const STATE_PLAYING: u32 = 1
+pub const STATE_VICTORY: u32 = 2
+pub const STATE_DEFEATED: u32 = 3
+
+// Entity capacities (compact flat @repr(C) layout: zero heap allocs per frame!)
+pub const MAX_SWORDS: u64 = 24
+pub const MAX_ENEMIES: u64 = 20
+pub const MAX_PROJS: u64 = 40
+pub const MAX_HERBS: u64 = 20
+pub const MAX_PARTICLES: u64 = 220
+pub const MAX_BOLTS: u64 = 10
+pub const MAX_TREES: u64 = 20
+pub const MAX_CLOUDS: u64 = 10
+
+// Flying sword states
+pub const SWORD_ORBIT: u32 = 0
+pub const SWORD_STRIKE: u32 = 1
+pub const SWORD_RETURN: u32 = 2
+pub const SWORD_ARRAY: u32 = 3
+pub const SWORD_RIDE: u32 = 4
+
+// Enemy kinds
+pub const ENEMY_NONE: u32 = 0
+pub const ENEMY_MANTIS: u32 = 1      // 金背妖螳 (Gold-Back Demon Mantis)
+pub const ENEMY_BLOOD_CULT: u32 = 2  // 血影魔修 (Blood-Shadow Demonic Cultivator)
+pub const ENEMY_WRAITH: u32 = 3      // 陰冥鬼魅 (Nether Wraith)
+pub const ENEMY_DRAGON_BOSS: u32 = 4 // 血禁魔尊 · 墨蛟王 (Ancient Ink-Blood Dragon Boss)
+
+// Input bitflags passed from browser or test harness
+pub const IN_FORWARD: u32 = 1
+pub const IN_BACK: u32 = 2
+pub const IN_LEFT: u32 = 4
+pub const IN_RIGHT: u32 = 8
+pub const IN_JUMP: u32 = 16
+pub const IN_DESCEND: u32 = 32
+pub const IN_DASH: u32 = 64
+pub const IN_ATTACK: u32 = 128
+pub const IN_SKILL_ARRAY: u32 = 256
+pub const IN_SKILL_THUNDER: u32 = 512
+pub const IN_SKILL_BOTTLE: u32 = 1024
+pub const IN_SKILL_SHIELD: u32 = 2048
+pub const IN_TOGGLE_FLIGHT: u32 = 4096
+pub const IN_TOGGLE_MEDITATE: u32 = 8192
+pub const IN_BREAKTHROUGH: u32 = 16384
+pub const IN_START_GAME: u32 = 32768
+pub const IN_RESTART: u32 = 65536
+
+// Audio event bitmask (Blood triggers -> WebAudio plays Blood-synthesized PCM)
+pub const SFX_SWORD: u32 = 1
+pub const SFX_ARRAY: u32 = 2
+pub const SFX_THUNDER: u32 = 4
+pub const SFX_BOTTLE: u32 = 8
+pub const SFX_SHIELD: u32 = 16
+pub const SFX_HERB: u32 = 32
+pub const SFX_HIT: u32 = 64
+pub const SFX_BREAKTHROUGH: u32 = 128
+pub const SFX_TRIBULATION: u32 = 256
+pub const SFX_HURT: u32 = 512
+pub const SFX_BOSS_ROAR: u32 = 1024
+pub const SFX_FLIGHT: u32 = 2048
+
+// Banner / notice event codes
+pub const NOTICE_NONE: u32 = 0
+pub const NOTICE_REALM_UP: u32 = 1
+pub const NOTICE_TRIBULATION_START: u32 = 2
+pub const NOTICE_HERB_HARVEST: u32 = 3
+pub const NOTICE_BOTTLE_MATURE: u32 = 4
+pub const NOTICE_BOSS_AWAKEN: u32 = 5
+pub const NOTICE_BOSS_SLAIN: u32 = 6
+pub const NOTICE_ASCENSION: u32 = 7
+pub const NOTICE_LOW_QI: u32 = 8
+pub const NOTICE_FLIGHT_LOCKED: u32 = 9
+pub const NOTICE_ARRAY_CAST: u32 = 10
+pub const NOTICE_THUNDER_CAST: u32 = 11
+
+@repr(C)
+pub struct Player {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub yaw: f32
+    pub hp: f32
+    pub max_hp: f32
+    pub qi: f32
+    pub max_qi: f32
+    pub xp: f32
+    pub xp_need: f32
+    pub realm: u32
+    pub spirit_stones: u32
+    pub bottle_charge: f32
+    pub flying: u32
+    pub meditating: u32
+    pub grounded: u32
+    pub shield_timer: f32
+    pub dash_timer: f32
+    pub dash_cd: f32
+    pub attack_cd: f32
+    pub array_cd: f32
+    pub thunder_cd: f32
+    pub bottle_cd: f32
+    pub shield_cd: f32
+    pub invuln_timer: f32
+    pub walk_phase: f32
+    pub hit_flash: f32
+    pub combo: u32
+    pub combo_timer: f32
+    pub score: u32
+    pub herbs_collected: u32
+    pub enemies_slain: u32
+    pub bosses_slain: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct FlyingSword {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub state: u32
+    pub target_idx: i32
+    pub timer: f32
+    pub phase: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Enemy {
+    pub kind: u8
+    pub alive: u8
+    pub tier: u16
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vz: f32
+    pub home_x: f32
+    pub home_z: f32
+    pub yaw: f32
+    pub hp: f32
+    pub max_hp: f32
+    pub atk_cd: f32
+    pub hit_flash: f32
+    pub respawn_timer: f32
+    pub phase: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Projectile {
+    pub active: u32
+    pub friendly: u32
+    pub kind: u32
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub damage: f32
+    pub radius: f32
+    pub life: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct SpiritHerb {
+    pub active: u32
+    pub kind: u32 // 0=玉髓芝 (jade), 1=紫猴花 (violet), 2=天靈果 (gold)
+    pub matured: u32
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub respawn_timer: f32
+    pub phase: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Particle {
+    pub active: u32
+    pub kind: u32 // 0=spark, 1=streak, 2=mist, 3=ring
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub a: f32
+    pub size: f32
+    pub life: f32
+    pub max_life: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct LightningBolt {
+    pub active: u32
+    pub kind: u32 // 0=evil-warding gold thunder, 1=heavenly tribulation violet thunder
+    pub x: f32
+    pub y0: f32
+    pub z: f32
+    pub height: f32
+    pub life: f32
+    pub max_life: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct SwordArray {
+    pub active: u32
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub radius: f32
+    pub timer: f32
+    pub tick_timer: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Tribulation {
+    pub active: u32
+    pub target_realm: u32
+    pub strikes_total: u32
+    pub strikes_done: u32
+    pub next_timer: f32
+    pub warn_active: u32
+    pub warn_x: f32
+    pub warn_z: f32
+    pub warn_timer: f32
+    pub flash: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct TreeProp {
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub scale: f32
+    pub yaw: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct CloudProp {
+    pub angle: f32
+    pub radius: f32
+    pub height: f32
+    pub scale: f32
+    pub speed: f32
+}
+
+@repr(C) @derive(Copy)
+pub struct Camera {
+    pub yaw: f32
+    pub pitch: f32
+    pub dist: f32
+    pub cur_x: f32
+    pub cur_y: f32
+    pub cur_z: f32
+    pub look_x: f32
+    pub look_y: f32
+    pub look_z: f32
+    pub shake: f32
+}
+
+@repr(C)
+pub struct World {
+    pub state: u32
+    pub tick: u32
+    pub time: f32
+    pub rng: u32
+    pub prev_buttons: u32
+    pub sfx_mask: u32
+    pub notice_code: u32
+    pub notice_timer: f32
+    pub notice_value: u32
+    pub quest_stage: u32
+    pub boss_announced: u32
+    pub particle_cursor: u32
+    pub player: Player
+    pub cam: Camera
+    pub array: SwordArray
+    pub trib: Tribulation
+    pub swords: [FlyingSword; 24]
+    pub enemies: [Enemy; 20]
+    pub projs: [Projectile; 40]
+    pub herbs: [SpiritHerb; 20]
+    pub bolts: [LightningBolt; 10]
+    pub trees: [TreeProp; 20]
+    pub clouds: [CloudProp; 10]
+    pub particles: [Particle; 220]
+}
+
+pub fn set_notice(mut w: World, code: u32, value: u32) {
+    w.notice_code = code
+    w.notice_value = value
+    w.notice_timer = 3.4f32
+}
+
+pub fn spawn_particle(
+    mut w: World,
+    kind: u32,
+    x: f32,
+    y: f32,
+    z: f32,
+    vx: f32,
+    vy: f32,
+    vz: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    size: f32,
+    life: f32,
+) {
+    let idx = (w.particle_cursor.to_u64()) % MAX_PARTICLES
+    w.particle_cursor = ((idx + 1) % MAX_PARTICLES).to_u32()
+    w.particles[idx] = Particle {
+        active: 1,
+        kind,
+        x,
+        y,
+        z,
+        vx,
+        vy,
+        vz,
+        r,
+        g,
+        b,
+        a: 1.0,
+        size,
+        life,
+        max_life: if life < 0.05f32 { 0.05f32 } else { life },
+    }
+}
+
+pub fn spawn_burst(
+    mut w: World,
+    count: u64,
+    kind: u32,
+    x: f32,
+    y: f32,
+    z: f32,
+    speed: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    size: f32,
+    life: f32,
+) {
+    for _ in 0..count {
+        let ang = rng_range(mut w.rng, 0.0, TAU)
+        let elev = rng_range(mut w.rng, -0.35, 1.05)
+        let spd = speed * rng_range(mut w.rng, 0.45, 1.25)
+        let vx = std.f32.cos(ang) * spd
+        let vy = elev * spd
+        let vz = std.f32.sin(ang) * spd
+        spawn_particle(mut w, kind, x, y, z, vx, vy, vz, r, g, b, size * rng_range(mut w.rng, 0.75, 1.35), life * rng_range(mut w.rng, 0.7, 1.2))
+    }
+}
+
+pub fn spawn_bolt(mut w: World, kind: u32, x: f32, y0: f32, z: f32, height: f32, life: f32) {
+    for i in 0..MAX_BOLTS {
+        if w.bolts[i].active == 0 || i == MAX_BOLTS - 1 {
+            w.bolts[i] = LightningBolt { active: 1, kind, x, y0, z, height, life, max_life: life }
+            return
+        }
+    }
+}
+
+priv fn populate_herbs(mut w: World) {
+    // 14 valley herbs + 5 Floating Peak rare golden celestial herbs + 1 Blood Ridge rare herb
+    let hx: [f32; 20] = [
+        10.0, 16.0, 4.0, -7.0, 14.0, 22.0, 29.0, 12.0, -14.0, -18.0,
+        -8.0, 11.0, 3.0, -24.0, -24.0, 32.0, 42.0, -38.0, 18.0, -40.0,
+    ]
+    let hz: [f32; 20] = [
+        24.0, 30.0, 38.0, 28.0, 18.0, 26.0, 6.0, -14.0, -18.0, 12.0,
+        -26.0, -28.0, 15.0, 22.0, -38.0, -28.0, 22.0, 26.0, -52.0, -12.0,
+    ]
+    for i in 0..MAX_HERBS {
+        let x = hx[i]
+        let z = hz[i]
+        let is_peak = i >= 14 && i <= 18
+        let y = if is_peak {
+            let pk = floating_peak(i - 14)
+            pk.y
+        } else {
+            let th = terrain_height(x, z)
+            if th < WATER_Y + 0.1f32 { WATER_Y + 0.15f32 } else { th }
+        }
+        let kind: u32 = if is_peak || i == 19 {
+            2 // 天靈果 (Golden Celestial Fruit)
+        } else if i % 3 == 0 {
+            1 // 紫猴花 (Purple Monkey Flower)
+        } else {
+            0 // 玉髓芝 (Jade Marrow Mushroom)
+        }
+        w.herbs[i] = SpiritHerb {
+            active: 1,
+            kind,
+            matured: 0,
+            x,
+            y,
+            z,
+            respawn_timer: 0.0,
+            phase: i.to_f32() * 0.85f32,
+        }
+    }
+}
+
+priv fn populate_enemies(mut w: World) {
+    // Boss spawns further west on the Blood Forbidden Ridge so player spawns in peaceful vista
+    let ex: [f32; 16] = [
+        -22.0, -28.0, -18.0, -32.0, 22.0, 34.0, -24.0, 26.0,
+        -42.0, -30.0, 16.0, -14.0, 38.0, -34.0, 14.0, -40.0,
+    ]
+    let ez: [f32; 16] = [
+        12.0, -18.0, -24.0, 16.0, -20.0, -8.0, 26.0, 28.0,
+        6.0, -28.0, 34.0, 36.0, 14.0, 22.0, -34.0, -8.0,
+    ]
+    for i in 0..MAX_ENEMIES {
+        if i >= 16 {
+            w.enemies[i] = Enemy {
+                kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
+                home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0,
+                hit_flash: 0.0, respawn_timer: 0.0, phase: 0.0,
+            }
+            continue
+        }
+        let x = ex[i]
+        let z = ez[i]
+        let is_boss = i == 15
+        let kind: u8 = if is_boss {
+            ENEMY_DRAGON_BOSS.to_u8()
+        } else if i % 3 == 0 {
+            ENEMY_MANTIS.to_u8()
+        } else if i % 3 == 1 {
+            ENEMY_BLOOD_CULT.to_u8()
+        } else {
+            ENEMY_WRAITH.to_u8()
+        }
+        let max_hp = if is_boss {
+            920.0f32
+        } else if kind.to_u32() == ENEMY_BLOOD_CULT {
+            115.0f32
+        } else if kind.to_u32() == ENEMY_MANTIS {
+            95.0f32
+        } else {
+            80.0f32
+        }
+        let y = if is_boss {
+            BLOOD_RIDGE_Y + 5.2f32
+        } else {
+            let th = terrain_height(x, z)
+            if kind.to_u32() == ENEMY_WRAITH { th + 2.0f32 } else { th }
+        }
+        w.enemies[i] = Enemy {
+            kind,
+            alive: 1,
+            tier: if is_boss { 1 } else { 0 },
+            x,
+            y,
+            z,
+            vx: 0.0,
+            vz: 0.0,
+            home_x: x,
+            home_z: z,
+            yaw: i.to_f32() * 1.1f32,
+            hp: max_hp,
+            max_hp,
+            atk_cd: 1.2f32 + (i % 4).to_f32() * 0.4f32,
+            hit_flash: 0.0,
+            respawn_timer: 0.0,
+            phase: i.to_f32() * 0.9f32,
+        }
+    }
+}
+
+priv fn populate_scenery(mut w: World) {
+    // 15 scenic valley gnarled pines + 5 pines atop the Floating Immortal Peaks
+    let tx: [f32; 20] = [
+        -11.0, 12.0, -14.0, 15.0, 8.0, -9.0, 34.0, 38.0, 18.0, -22.0,
+        24.0, -16.0, 28.0, -8.0, 12.0, -21.0, 35.0, 44.0, -35.0, 21.0,
+    ]
+    let tz: [f32; 20] = [
+        -11.0, -12.0, 11.0, 25.0, 42.0, 34.0, 24.0, -4.0, -26.0, -32.0,
+        -34.0, -42.0, 34.0, -44.0, -44.0, -36.0, -26.0, 24.0, 28.0, -49.0,
+    ]
+    for i in 0..MAX_TREES {
+        let x = tx[i]
+        let z = tz[i]
+        let y = if i >= 15 {
+            floating_peak(i - 15).y - 0.1f32
+        } else {
+            terrain_height(x, z) - 0.15f32
+        }
+        let sc = if i >= 15 { 1.15f32 } else { 0.95f32 + (i % 4).to_f32() * 0.22f32 }
+        w.trees[i] = TreeProp { x, y, z, scale: sc, yaw: i.to_f32() * 1.37f32 }
+    }
+    for i in 0..MAX_CLOUDS {
+        w.clouds[i] = CloudProp {
+            angle: (i.to_f32() / MAX_CLOUDS.to_f32()) * TAU,
+            radius: 34.0f32 + (i % 4).to_f32() * 13.0f32,
+            height: 24.0f32 + (i % 3).to_f32() * 7.5f32,
+            scale: 2.2f32 + (i % 3).to_f32() * 0.85f32,
+            speed: 0.018f32 + (i % 3).to_f32() * 0.009f32,
+        }
+    }
+}
+
+/// Initializes (or resets) the entire 3D game world in place without large stack copies.
+pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
+    w.state = if start_playing { STATE_PLAYING } else { STATE_TITLE }
+    w.tick = 0
+    w.time = 0.0
+    w.rng = if seed == 0 { 0xFA42E117u32 } else { seed }
+    w.prev_buttons = 0
+    w.sfx_mask = 0
+    w.notice_code = NOTICE_NONE
+    w.notice_timer = 0.0
+    w.notice_value = 0
+    w.quest_stage = 0
+    w.boss_announced = 0
+    w.particle_cursor = 0
+
+    let start_y = terrain_height(0.0, 4.5)
+    w.player = Player {
+        x: 0.0,
+        y: start_y,
+        z: 4.5,
+        vx: 0.0,
+        vy: 0.0,
+        vz: 0.0,
+        yaw: PI, // facing north toward the Taiji Altar & Ancient Pagoda
+        hp: 140.0,
+        max_hp: 140.0,
+        qi: 100.0,
+        max_qi: 100.0,
+        xp: 0.0,
+        xp_need: 100.0,
+        realm: 0,
+        spirit_stones: 0,
+        bottle_charge: 65.0, // Starts partially charged so player can test Palm Heaven Bottle soon!
+        flying: 0,
+        meditating: 0,
+        grounded: 1,
+        shield_timer: 0.0,
+        dash_timer: 0.0,
+        dash_cd: 0.0,
+        attack_cd: 0.0,
+        array_cd: 0.0,
+        thunder_cd: 0.0,
+        bottle_cd: 0.0,
+        shield_cd: 0.0,
+        invuln_timer: 0.0,
+        walk_phase: 0.0,
+        hit_flash: 0.0,
+        combo: 0,
+        combo_timer: 0.0,
+        score: 0,
+        herbs_collected: 0,
+        enemies_slain: 0,
+        bosses_slain: 0,
+    }
+
+    w.cam = Camera {
+        yaw: 0.0,
+        pitch: 0.14,
+        dist: 10.8,
+        cur_x: 0.0,
+        cur_y: start_y + 3.8f32,
+        cur_z: 14.8,
+        look_x: 0.0,
+        look_y: start_y + 2.4f32,
+        look_z: 0.0,
+        shake: 0.0,
+    }
+
+    w.array = SwordArray { active: 0, x: 0.0, y: 0.0, z: 0.0, radius: 7.5, timer: 0.0, tick_timer: 0.0 }
+    w.trib = Tribulation {
+        active: 0, target_realm: 0, strikes_total: 0, strikes_done: 0,
+        next_timer: 0.0, warn_active: 0, warn_x: 0.0, warn_z: 0.0, warn_timer: 0.0, flash: 0.0,
+    }
+
+    for i in 0..MAX_SWORDS {
+        w.swords[i] = FlyingSword {
+            x: w.player.x,
+            y: w.player.y + 1.8f32,
+            z: w.player.z,
+            vx: 0.0,
+            vy: 0.0,
+            vz: 0.0,
+            state: SWORD_ORBIT,
+            target_idx: -1,
+            timer: 0.0,
+            phase: (i.to_f32() / MAX_SWORDS.to_f32()) * TAU,
+        }
+    }
+    for i in 0..MAX_PROJS {
+        w.projs[i] = Projectile {
+            active: 0, friendly: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0,
+            vx: 0.0, vy: 0.0, vz: 0.0, damage: 0.0, radius: 0.4, life: 0.0,
+        }
+    }
+    for i in 0..MAX_BOLTS {
+        w.bolts[i] = LightningBolt { active: 0, kind: 0, x: 0.0, y0: 0.0, z: 0.0, height: 18.0, life: 0.0, max_life: 0.4 }
+    }
+    for i in 0..MAX_PARTICLES {
+        w.particles[i] = Particle {
+            active: 0, kind: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0,
+            r: 1.0, g: 1.0, b: 1.0, a: 0.0, size: 0.2, life: 0.0, max_life: 1.0,
+        }
+    }
+
+    populate_herbs(mut w)
+    populate_enemies(mut w)
+    populate_scenery(mut w)
+}

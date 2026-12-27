@@ -1,0 +1,79 @@
+# 凡人修仙傳 · 黃楓血禁 (A Record of a Mortal's Journey to Immortality 3D)
+
+> **Play Live (Desktop & Mobile):** https://jspantheonlab.github.io/fanren-xiuxian-3d/
+
+A 3D Xianxia fantasy action-cultivation game inspired by **《凡人修仙傳》**, starring **Han Li (`韓立`)** rendered as a full **rigged 3D anime `.vrm` character** with MToon cel-shading, thin ink outlines, live skeletal animation, facial blinking/expressions, SpringBone hair physics, and bone-attached Daoist Xianxia accessories — powered by an **~212 KB WebAssembly 3D engine written in [Blood](https://github.com/anomalyco/blood)** (`blood-lang` v0.0.24) paired with a custom Linear HDR WebGL2 renderer (4× MSAA + FXAA, 2048×2048 dappled PCF shadows, surface-gradient bump mapping, SSAO, Bloom, volumetric sun shafts) and a Blood-synthesized **Dizi Flute + Guzheng + Cinematic Taiko Drum** theme.
+
+## Screenshots
+
+| Han Li Portrait | Dragon Boss & Sword Array |
+| :---: | :---: |
+| ![Han Li Portrait](screenshots/han-li-portrait.png) | ![Ink-Blood Dragon Boss](screenshots/dragon.png) |
+
+| 3D Anime VRM Roster | Mobile Portrait & Landscape |
+| :---: | :---: |
+| ![3D Anime VRM Roster](screenshots/characters-studio.png) | ![Mobile Landscape](screenshots/mobile-landscape.png) |
+
+## Highlights
+
+- **Pure Blood 3D Engine Core (`src/*.blood`)** — Zero external dependencies, zero `unsafe`, zero per-frame heap allocations (`19.1 KB` flat `@repr(C)` world state):
+  - `src/math3d.blood` — Right-handed 3D vectors, column-major projection/lookAt/TRS matrices, deterministic PRNG & 4-octave fBm noise.
+  - `src/terrain.blood` — High-resolution (`176×176`) ridged-multifractal Xianxia valley featuring the **Central Taiji Spirit Altar (太極靈台)**, **Jade Spirit Pond (碧靈潭)**, **Yellow Maple Pavilion Peak (黃楓古閣峰)**, **Blood Forbidden Ground (血色禁地)**, **Spirit Herb Glen (靈藥幽谷)**, and **5 landable Floating Immortal Peaks (懸空仙山)**.
+  - `src/mesh.blood` — Modelling toolkit (lathe, spline tube, ribbon/petal, displaced lump, flying-eave roof, mirror/repeat, smooth normals) plus terrain, water, rune ring and lightning.
+  - `src/mesh_human.blood` — Shared human modelling kit: profile-lofted head with sculpted features and layered eyes (`add_head`), combed strand hair (`add_cap`, `add_hair_fall`), five-finger hands, folded robes with embroidered hems (`add_robe`), wide sleeves, stand-up collars, hood and tassels.
+  - `src/mesh_creatures.blood` — High-craft characters: **Han Li (`韓立`)** standing and seated in Yellow Maple Valley azure-jade robes with embroidered gold hems, Daoist storage pouch (`儲物袋`), jade-gold scholar crown & sheathed blade; plus the hooded blood-cult sorcerer, drowned-bride wraith, plated demon mantis, and articulated **Ink-Blood Dragon Sovereign (`墨蛟王`)** boss with volcanic fireballs.
+  - `src/mesh_props.blood` — **Azure Bamboo Cloud-Swarm Flying Swords (`青竹蜂雲劍`)**, open-center 36-sword **Grand Geng Sword Array Mandala Wheel (`大庚劍陣`, `MESH_SWORD_WHEEL`)**, emerald-celadon **Palm Heaven Bottle (`掌天瓶`, `MESH_BOTTLE`)**, hovering **Celestial Sky-Ark Warships (`玄舟戰艦`, `MESH_SKY_ARK`)**, **Spatial Sword-Vortex Portals (`MESH_SPIRIT_VORTEX`)**, glazed-tile **Yellow Maple Pavilion (`黃楓古閣`)**, **Mountain Gate (`黃楓谷山門牌坊`)**, Curved Wooden Arch Footbridge (`曲橋古渡`), branching autumn maples & pines, bamboo groves, mossy stone lanterns, cast-iron fire braziers, boulders, reeds, war banners, floating peaks, three classic spirit herbs (**玉髓芝 / 紫猴花 / 天靈果**), boundary steles, valley mist clouds, plus **5 bone-attached 3D Xianxia accessories** (Han Li's jade-gold hair crown + hairpin, waist storage pouch + jade pendant + sheathed sword, flowing azure-jade mantle cape; Blood-Cult's crimson Soul Banner & Blood Flame). **43 meshes** in total.
+  - `web/vrm_engine.js` & `web/assets/models/` — Zero-dependency **native WebGL2 glTF 2.0 / VRM (0.x & 1.0) skinned anime character engine** (up to 256 joints via `RGBA32F` bone textures, sparse morph-target blinking & combat/meditation expressions, MToon / Genshin 2-band cel shader + thin inverted-hull ink outlines, procedural humanoid animation driven by live Blood WASM state, and SpringBone hair/cloth physics). Ships 3 vendored **CC0 VRoid anime models** (`han_li.vrm`, `blood_cult.vrm`, `wraith.vrm`) restyled at load time for 《凡人修仙傳》, plus an in-game **`👤 角色` VRM/GLB swapper & global drag-and-drop** (custom dropped models preserve their original textures untouched, with per-slot accessory toggles and one-click reset).
+  - `src/world.blood`, `src/combat.blood`, `src/cultivation.blood` — Full 3D locomotion, solid building & pillar collision, **御劍飛行 (Sword-Riding Flight)**, orbiting & homing **青竹蜂雲劍**, **大庚劍陣 (Grand Geng Sword Array)**, **辟邪神雷 (Evil-Warding Divine Thunder)**, **掌天瓶 (Palm Heaven Bottle)** elixir & herb maturation, **梵聖金光護體 (Golden Vajra Shield)**, 10 Cultivation Realms (**煉氣 → 築基 → 結丹 → 元嬰 → 化神飛升**), **九霄天劫 (Heavenly Tribulation)** lightning storms, and the flying **血禁魔尊 · 墨蛟王 (Ink-Blood Dragon Sovereign)** boss.
+  - `src/render_pack.blood` — Packs camera matrices, dynamic realm/forbidden-ground/tribulation atmosphere uniforms, 3D draw instances, 8 dynamic point lights, velocity-stretched 3D particles (drifting autumn leaves, embers & sword-light comets), and HUD/minimap telemetry directly into WASM linear memory.
+  - `src/audio_synth.blood` — Procedural Blood DSP synthesizer generating 11 Xianxia SFX (sword chimes, thunder, temple bells, dragon roar, breakthrough gong) plus a seamless 16-second **Dizi/Xiao Bamboo Flute + Sparkling Guzheng + Taiko War-Drum** ambient loop.
+  - `src/wasm_api.blood` & `src/main.blood` — WebAssembly `@export("fanren_*")` ABI and native Blood CLI soak/verifier binary.
+- **Custom HDR WebGL2 PBR Renderer & Calligraphic HUD (`web/`)** — Linear `RGBA16F` HDR pipeline with **4× hardware MSAA + FXAA**, **2048×2048 9-tap PCF directional shadows** with serrated botanical leaf-cutout dappled shadows, screen-space **surface-gradient bump/normal mapping** (chiseled ashlar flagstones, craggy rock strata, woodgrain, woven silk sheen & pre-integrated human skin subsurface scattering), environment IBL reflections, **Beer-Lambert depth-absorbed lake water**, **depth-based SSAO**, **separable HDR Bloom**, **volumetric sun shafts**, ACES filmic grading, and live Spirit Compass Minimap.
+
+## Quick Start
+
+### Play in Browser
+
+```bash
+./play.sh
+# Open http://127.0.0.1:8765/web/
+```
+
+### Build, Test & Verify (Blood v0.0.24)
+
+```bash
+./build.sh
+```
+
+`./build.sh` runs all 5 gates:
+1. `blood check` — full static type & ownership verification
+2. `blood test` — Blood unit & simulation test suite (`src/game_tests.blood`)
+3. `blood lint` — soundness & style lint (0 findings)
+4. `blood build fanren --emit cdylib --target wasm32-unknown-unknown --opt 2 -o dist/fanren.wasm`
+5. `blood build fanren.main --opt 2 -o dist/fanren-cli && ./dist/fanren-cli` — native 600-frame headless soak test
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| `W A S D` / Arrows | Move / Steer during Sword Flight |
+| Mouse Drag / `Q` `E` / Scroll | Orbit 3D camera & zoom |
+| `Space` | Jump / Double-jump to fly / Ascend while flying |
+| `X` or `Ctrl` | Descend while flying |
+| `Shift` | **神行步** Wind-Shadow Dash (brief invulnerability) |
+| Left Click / `J` | **青竹蜂雲劍** Launch homing Azure Bamboo Flying Swords |
+| `1` / Right Click / `K` | **大庚劍陣** Grand Geng Sword Array (AoE) |
+| `2` / `L` | **辟邪神雷** Evil-Warding Divine Thunder |
+| `3` / `U` | **掌天瓶** Heal HP/Qi & mature nearby Spirit Herbs (2× XP) |
+| `4` / `I` | **梵聖金光護體** Golden Vajra Shield (70% damage reduction) |
+| `F` | Toggle **御劍飛行** (Sword-Riding Flight) |
+| `C` | Toggle **打坐吐納** (Meditate — 2.5× speed on Central Taiji Altar) |
+| `B` | Trigger **破境渡劫** (Breakthrough / Heavenly Tribulation when XP is full) |
+| `R` / `H` | Restart / Toggle Controls Guide |
+
+### Mobile Touch Controls
+- **Left Virtual Joystick**: 8-directional movement & flight steering (simultaneous multi-touch)
+- **Single-Finger Drag / Tap**: Orbit 3D camera / Tap open canvas to launch Flying Swords
+- **Two-Finger Pinch**: Zoom camera in/out
+- **Right Action Pad & Skill Dock**: Jump / Ascend (`跳躍 / 上升`), Wind-Shadow Dash (`神行`), Flight Descend (`降`), and all 7 Xianxia artifacts & toggles
+- **👤 角色 Button**: Swap Han Li / Blood-Cult / Wraith with any custom `.vrm` or `.glb` file (original textures preserved)

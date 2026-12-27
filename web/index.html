@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#081118" />
+  <title>凡人修仙傳 · 黃楓血禁 — 3D Donghua Xianxia in Blood</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23164d47' stroke='%23e8c678' stroke-width='4'/%3E%3Ctext x='32' y='46' font-size='38' text-anchor='middle' fill='%23fff6dd' font-family='serif'%3E%E5%87%A1%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+
+  <!-- Title Overlay (floats over live 3D orbiting Xianxia world) -->
+  <div id="title-overlay" class="overlay visible">
+    <div class="title-card">
+      <div class="seal-tag">BLOOD WASM · WEBGL2 · 凡人修仙 3D 寫實引擎</div>
+      <h1 class="main-title">凡人修仙傳</h1>
+      <div class="sub-title">黃楓血禁 · 青竹蜂雲劍陣</div>
+      <p class="lore-blurb">
+        化身黃楓谷修士<strong>韓立</strong>，御<strong>青竹蜂雲劍</strong>與<strong>大庚劍陣</strong>，踏遍<strong>玄舟</strong>與<strong>血禁</strong>，<br />
+        催動<strong>掌天瓶</strong>與<strong>辟邪神雷</strong>，直破<strong>墨蛟王</strong>，渡九霄天劫、飛升靈界！
+      </p>
+      <button id="btn-start" class="jade-btn primary-btn">踏入仙途 · Enter Cultivation</button>
+      <div class="title-hints desktop-only">
+        <span><b>WASD</b> 移動</span>
+        <span><b>滑鼠拖曳 / Q E</b> 轉動視角</span>
+        <span><b>左鍵 / J</b> 青竹飛劍</span>
+        <span><b>F / 雙擊空白</b> 御劍飛行</span>
+        <span><b>C</b> 打坐吐納</span>
+        <span><b>1 2 3 4</b> 仙術法寶</span>
+      </div>
+      <div class="title-hints touch-only">
+        <span><b>左搖桿</b> 移動</span>
+        <span><b>滑動畫面</b> 轉動視角</span>
+        <span><b>雙指縮放</b> 調整鏡頭</span>
+        <span><b>點擊畫面 / 技能鍵</b> 御劍斬妖</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="end-overlay" class="overlay">
+    <div class="title-card end-card">
+      <div id="end-seal" class="seal-tag">飛升靈界</div>
+      <h2 id="end-title" class="main-title">化神大圓滿</h2>
+      <p id="end-desc" class="lore-blurb"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <div class="end-actions">
+        <button id="btn-continue" class="jade-btn primary-btn">繼續遨遊仙界 · Free Roam</button>
+        <button id="btn-restart" class="jade-btn">重修仙途 · New Journey</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live In-Game Calligraphic HUD -->
+  <div id="hud" class="hud hidden">
+    <!-- Top Left: Realm Seal & Vital Bars -->
+    <div class="hud-panel panel-tl">
+      <div class="realm-row">
+        <div class="realm-seal" id="realm-seal">煉氣</div>
+        <div class="realm-info">
+          <div class="realm-name" id="realm-name">煉氣一層</div>
+          <div class="realm-en" id="realm-en">Qi Condensation I</div>
+        </div>
+        <div class="sword-badge" title="青竹蜂雲劍數量">
+          <span class="badge-icon">⚔</span>
+          <span id="sword-count">4</span>
+        </div>
+      </div>
+
+      <div class="bar-group">
+        <div class="bar-label"><span>氣血 HP</span><span id="hp-text">140 / 140</span></div>
+        <div class="bar-track"><div id="hp-fill" class="bar-fill fill-hp"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label"><span>靈力 Qi</span><span id="qi-text">100 / 100</span></div>
+        <div class="bar-track"><div id="qi-fill" class="bar-fill fill-qi"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label"><span>修為 XP</span><span id="xp-text">0 / 100</span></div>
+        <div class="bar-track"><div id="xp-fill" class="bar-fill fill-xp"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label"><span>掌天瓶靈液 Bottle</span><span id="bottle-text">65%</span></div>
+        <div class="bar-track"><div id="bottle-fill" class="bar-fill fill-bottle"></div></div>
+      </div>
+
+      <div class="mini-stats">
+        <span>靈石 <b id="stones-val">0</b></span>
+        <span>靈草 <b id="herbs-val">0</b></span>
+        <span>斬妖 <b id="slain-val">0</b></span>
+        <span>道果 <b id="score-val">0</b></span>
+      </div>
+
+      <button id="btn-breakthrough" class="breakthrough-btn hidden">
+        ⚡ 破境渡劫 · BREAKTHROUGH [B]
+      </button>
+      <div id="altar-pill" class="status-pill hidden">太極聚靈陣 · 打坐修煉 2.5×</div>
+    </div>
+
+    <!-- Top Center: Boss Bar, Tribulation Bar & Calligraphic Notice -->
+    <div class="panel-tc">
+      <div id="boss-panel" class="boss-panel hidden">
+        <div class="boss-title">血禁魔尊 · 墨蛟王 <span>Ink-Blood Dragon Sovereign</span></div>
+        <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+        <div id="boss-hp-text" class="boss-hp-text">920 / 920</div>
+      </div>
+
+      <div id="trib-panel" class="trib-panel hidden">
+        <div class="trib-title">⚡ 九霄天劫降臨 · HEAVENLY TRIBULATION</div>
+        <div id="trib-sub" class="trib-sub">閃避雷環或開啟金光護體 [4] · 剩餘天雷 3 道</div>
+      </div>
+
+      <div id="notice-banner" class="notice-banner hidden"></div>
+      <div id="combo-badge" class="combo-badge hidden"></div>
+    </div>
+
+    <!-- Top Right: Spirit Compass Minimap, Quest Scroll & Controls -->
+    <div class="panel-tr">
+      <div class="hud-panel minimap-card">
+        <canvas id="minimap" width="144" height="144"></canvas>
+        <div class="minimap-legend">
+          <span class="dot-altar">靈台</span>
+          <span class="dot-herb">靈草</span>
+          <span class="dot-enemy">妖魔</span>
+          <span class="dot-boss">蛟王</span>
+        </div>
+      </div>
+      <div class="hud-panel quest-card">
+        <div class="quest-head">仙途玉簡 · DAOIST SCROLL</div>
+        <div id="quest-zh" class="quest-zh">採集靈藥並御劍斬妖，積蓄修為</div>
+        <div id="quest-en" class="quest-en">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</div>
+      </div>
+      <div class="tool-row">
+        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (笛子與古箏)">🔊 仙音</button>
+        <button id="btn-vrm" class="tool-btn" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">👤 角色</button>
+        <button id="btn-help" class="tool-btn" title="操作說明">? 秘笈</button>
+        <button id="btn-reset-top" class="tool-btn" title="重新開始">↻ 重修</button>
+      </div>
+    </div>
+
+    <!-- Compact VRM / GLB Anime Character Swapper Popover -->
+    <div id="vrm-modal" class="hud-panel vrm-modal hidden">
+      <button class="modal-close" data-close-modal="vrm-modal" aria-label="關閉">✕</button>
+      <div class="help-title">3D 動漫角色管理 · Anime VRM / GLB</div>
+      <p class="vrm-hint">點擊載入自訂 <b>.vrm / .glb</b>，或直接將檔案拖曳到遊戲畫面替換韓立（保留原貼圖）。</p>
+      <div class="vrm-list">
+        <div class="vrm-row" data-slot="han_li">
+          <div class="vrm-meta"><b>韓立 · Han Li</b><span id="vrm-name-han_li">CC0 VRoid 韓立</span></div>
+          <div class="vrm-ctrl">
+            <label class="vrm-chk"><input type="checkbox" id="vrm-acc-han_li" checked /> 仙俠飾品</label>
+            <button class="vrm-btn" data-vrm-pick="han_li">載入</button>
+            <button class="vrm-btn vrm-btn-dim" data-vrm-reset="han_li">還原</button>
+          </div>
+        </div>
+        <div class="vrm-row" data-slot="blood_cult">
+          <div class="vrm-meta"><b>血禁妖修 · Blood-Cult</b><span id="vrm-name-blood_cult">CC0 VRoid 妖修</span></div>
+          <div class="vrm-ctrl">
+            <label class="vrm-chk"><input type="checkbox" id="vrm-acc-blood_cult" checked /> 魂幡魔焰</label>
+            <button class="vrm-btn" data-vrm-pick="blood_cult">載入</button>
+            <button class="vrm-btn vrm-btn-dim" data-vrm-reset="blood_cult">還原</button>
+          </div>
+        </div>
+        <div class="vrm-row" data-slot="wraith">
+          <div class="vrm-meta"><b>幽魂水魅 · Wraith</b><span id="vrm-name-wraith">CC0 VRoid 水魅</span></div>
+          <div class="vrm-ctrl">
+            <label class="vrm-chk"><input type="checkbox" id="vrm-acc-wraith" checked /> 幽霧披帛</label>
+            <button class="vrm-btn" data-vrm-pick="wraith">載入</button>
+            <button class="vrm-btn vrm-btn-dim" data-vrm-reset="wraith">還原</button>
+          </div>
+        </div>
+      </div>
+      <div id="vrm-status" class="vrm-status"></div>
+      <input type="file" id="vrm-file-input" accept=".vrm,.glb" class="hidden" />
+    </div>
+    <div id="drop-zone" class="drop-zone hidden">釋放 <b>.vrm / .glb</b> 動漫模型以替換韓立</div>
+
+    <!-- Help Popover -->
+    <div id="help-modal" class="hud-panel help-modal hidden">
+      <button class="modal-close" data-close-modal="help-modal" aria-label="關閉">✕</button>
+      <div class="help-title">凡人修仙操作秘笈 · Controls</div>
+      <div class="help-grid">
+        <div><b>W A S D / 左搖桿</b></div><div>移動 / 御劍飛行方向</div>
+        <div><b>拖曳畫面 · Q / E</b></div><div>旋轉 3D 視角 (滾輪 / 雙指縮放)</div>
+        <div><b>Space / 跳升鍵</b></div><div>跳躍 / 空中雙擊御劍 / 飛行上升</div>
+        <div><b>X / Ctrl / 降落鍵</b></div><div>御劍飛行下降</div>
+        <div><b>Shift / 神行鍵</b></div><div>神行步瞬移閃避 (短暫無敵)</div>
+        <div><b>點擊 / J</b></div><div>青竹蜂雲劍 · 飛劍追敵斬</div>
+        <div><b>1 / 右鍵 / K</b></div><div>大庚劍陣 (青金範圍劍雨)</div>
+        <div><b>2 / L</b></div><div>辟邪神雷 (金雷連鎖斬魔)</div>
+        <div><b>3 / U</b></div><div>掌天瓶靈液 (回血回靈並催熟靈草 2×修為)</div>
+        <div><b>4 / I</b></div><div>梵聖金光護體 (減傷 70%，渡劫利器)</div>
+        <div><b>F</b></div><div>切換「御劍飛行」遨遊懸空仙山</div>
+        <div><b>C</b></div><div>打坐吐納修煉 (太極靈台享 2.5× 加速)</div>
+        <div><b>B</b></div><div>修為圓滿時觸發「破境渡劫」</div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls (auto-shown on touch devices & compact viewports) -->
+    <div id="mobile-controls" class="mobile-controls">
+      <div id="touch-joy" class="touch-joy" aria-label="移動搖桿">
+        <div class="touch-joy-ring"></div>
+        <div id="touch-joy-knob" class="touch-joy-knob"></div>
+      </div>
+      <div id="mobile-act-pad" class="mobile-act-pad">
+        <button id="btn-m-descend" class="m-act-btn m-act-sm hidden" aria-label="下降"><span>⬇</span><small>降</small></button>
+        <button id="btn-m-dash" class="m-act-btn m-act-sm" aria-label="神行步"><span>💨</span><small>神行</small></button>
+        <button id="btn-m-jump" class="m-act-btn m-act-lg" aria-label="跳躍與上升"><span>⬆</span><small id="lbl-m-jump">跳躍</small></button>
+      </div>
+    </div>
+
+    <!-- Bottom Center: 7-Slot Xianxia Artifact & Skill Bar -->
+    <div class="skill-dock">
+      <button class="skill-slot" data-action="attack" title="青竹蜂雲劍斬 (左鍵 / J)">
+        <span class="sk-key">J / LMB</span>
+        <span class="sk-icon">⚔</span>
+        <span class="sk-name">飛劍斬</span>
+        <div class="sk-cd" id="cd-attack"></div>
+      </button>
+      <button class="skill-slot" data-action="array" title="大庚劍陣 (1 / 右鍵)">
+        <span class="sk-key">1 / RMB</span>
+        <span class="sk-icon">❂</span>
+        <span class="sk-name">大庚劍陣</span>
+        <div class="sk-cd" id="cd-array"></div>
+      </button>
+      <button class="skill-slot" data-action="thunder" title="辟邪神雷 (2 / L)">
+        <span class="sk-key">2 / L</span>
+        <span class="sk-icon">⚡</span>
+        <span class="sk-name">辟邪神雷</span>
+        <div class="sk-cd" id="cd-thunder"></div>
+      </button>
+      <button class="skill-slot" data-action="bottle" title="掌天瓶催熟靈草 (3 / U)">
+        <span class="sk-key">3 / U</span>
+        <span class="sk-icon">🏺</span>
+        <span class="sk-name">掌天瓶</span>
+        <div class="sk-cd" id="cd-bottle"></div>
+      </button>
+      <button class="skill-slot" data-action="shield" title="梵聖金光護體 (4 / I)">
+        <span class="sk-key">4 / I</span>
+        <span class="sk-icon">❖</span>
+        <span class="sk-name">金光護體</span>
+        <div class="sk-cd" id="cd-shield"></div>
+      </button>
+      <button class="skill-slot" data-action="flight" id="slot-flight" title="御劍飛行 (F)">
+        <span class="sk-key">F</span>
+        <span class="sk-icon">☁</span>
+        <span class="sk-name">御劍飛行</span>
+        <div class="sk-cd"></div>
+      </button>
+      <button class="skill-slot" data-action="meditate" id="slot-meditate" title="打坐吐納修煉 (C)">
+        <span class="sk-key">C</span>
+        <span class="sk-icon">☯</span>
+        <span class="sk-name">打坐修煉</span>
+        <div class="sk-cd"></div>
+      </button>
+    </div>
+
+    <div class="engine-watermark">Powered by Blood v0.0.24 WASM + WebGL2</div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

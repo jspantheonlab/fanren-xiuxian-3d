@@ -1,0 +1,928 @@
+namespace fanren
+
+// Procedural 3D mesh IDs shared between Blood WASM and WebGL2 renderer
+pub const MESH_TERRAIN: u32 = 0
+pub const MESH_WATER: u32 = 1
+pub const MESH_CULTIVATOR: u32 = 2
+pub const MESH_FLYING_SWORD: u32 = 3
+pub const MESH_PAGODA: u32 = 4
+pub const MESH_FLOATING_PEAK: u32 = 5
+pub const MESH_PINE_TREE: u32 = 6
+pub const MESH_SPIRIT_HERB: u32 = 7
+pub const MESH_MONOLITH: u32 = 8
+pub const MESH_DEMON_BEAST: u32 = 9
+pub const MESH_DRAGON_HEAD: u32 = 10
+pub const MESH_DRAGON_SEG: u32 = 11
+pub const MESH_ORB: u32 = 12
+pub const MESH_RUNE_RING: u32 = 13
+pub const MESH_BOTTLE: u32 = 14
+pub const MESH_CLOUD: u32 = 15
+pub const MESH_LIGHTNING: u32 = 16
+pub const MESH_ALTAR_ARCH: u32 = 17
+pub const MESH_BLOOD_CULT: u32 = 18
+pub const MESH_WRAITH: u32 = 19
+pub const MESH_DRAGON_CLAWS: u32 = 20
+pub const MESH_DRAGON_TAIL: u32 = 21
+pub const MESH_VIOLET_FLOWER: u32 = 22
+pub const MESH_GOLDEN_FRUIT: u32 = 23
+pub const MESH_CULTIVATOR_SEATED: u32 = 24
+pub const MESH_FIREBALL: u32 = 25
+pub const MESH_MAPLE_TREE: u32 = 26
+pub const MESH_BAMBOO_GROVE: u32 = 27
+pub const MESH_STONE_LANTERN: u32 = 28
+pub const MESH_REED_CLUMP: u32 = 29
+pub const MESH_BRIDGE: u32 = 30
+pub const MESH_WAR_BANNER: u32 = 31
+pub const MESH_BOULDER: u32 = 32
+pub const MESH_GRASS_PATCH: u32 = 33
+pub const MESH_TORCH_BRAZIER: u32 = 34
+pub const MESH_SWORD_WHEEL: u32 = 35
+pub const MESH_SKY_ARK: u32 = 36
+pub const MESH_SPIRIT_VORTEX: u32 = 37
+pub const MESH_ACC_CROWN: u32 = 38
+pub const MESH_ACC_WAIST_KIT: u32 = 39
+pub const MESH_ACC_CAPE: u32 = 40
+pub const MESH_ACC_SOUL_BANNER: u32 = 41
+pub const MESH_ACC_BLOOD_FLAME: u32 = 42
+pub const MESH_COUNT: u32 = 43
+
+pub const VERT_FLOATS: u64 = 12
+
+// Build-buffer capacity for high-res terrain & pagoda (60k verts x 12 floats); web/main.js matches.
+pub const MESH_MAX_FLOATS: u64 = 720000
+pub const MESH_MAX_INDICES: u64 = 400000
+
+@repr(C) @derive(Copy)
+pub struct MeshCursor {
+    pub vcount: u64
+    pub icount: u64
+    pub vmax: u64
+    pub imax: u64
+}
+
+priv fn push_vert(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    p: Vec3,
+    n: Vec3,
+    r: f32,
+    g: f32,
+    b: f32,
+    mat: f32,
+) -> u32 {
+    let idx = cur.vcount
+    if idx < cur.vmax {
+        let base = idx * VERT_FLOATS
+        verts[base] = p.x
+        verts[base + 1] = p.y
+        verts[base + 2] = p.z
+        verts[base + 3] = n.x
+        verts[base + 4] = n.y
+        verts[base + 5] = n.z
+        verts[base + 6] = r
+        verts[base + 7] = g
+        verts[base + 8] = b
+        verts[base + 9] = mat
+        verts[base + 10] = 0.0
+        verts[base + 11] = 0.0
+        cur.vcount = idx + 1
+    }
+    idx.to_u32()
+}
+
+priv fn push_tri_idx(mut cur: MeshCursor, mut indices: [u32], a: u32, b: u32, c: u32) {
+    if cur.icount + 3 <= cur.imax {
+        indices[cur.icount] = a
+        indices[cur.icount + 1] = b
+        indices[cur.icount + 2] = c
+        cur.icount += 3
+    }
+}
+
+/// Pushes a flat-shaded triangle with auto-computed outward normal.
+priv fn add_flat_tri(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    r: f32,
+    g: f32,
+    bl: f32,
+    mat: f32,
+) {
+    let n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(c, a)))
+    let i0 = push_vert(mut cur, mut verts, a, n, r, g, bl, mat)
+    let i1 = push_vert(mut cur, mut verts, b, n, r, g, bl, mat)
+    let i2 = push_vert(mut cur, mut verts, c, n, r, g, bl, mat)
+    push_tri_idx(mut cur, mut indices, i0, i1, i2)
+}
+
+/// Pushes a flat-shaded quad `(a, b, c, d)` split into two CCW triangles.
+priv fn add_flat_quad(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    d: Vec3,
+    r: f32,
+    g: f32,
+    bl: f32,
+    mat: f32,
+) {
+    let n = v3_norm(v3_cross(v3_sub(b, a), v3_sub(c, a)))
+    let i0 = push_vert(mut cur, mut verts, a, n, r, g, bl, mat)
+    let i1 = push_vert(mut cur, mut verts, b, n, r, g, bl, mat)
+    let i2 = push_vert(mut cur, mut verts, c, n, r, g, bl, mat)
+    let i3 = push_vert(mut cur, mut verts, d, n, r, g, bl, mat)
+    push_tri_idx(mut cur, mut indices, i0, i1, i2)
+    push_tri_idx(mut cur, mut indices, i0, i2, i3)
+}
+
+/// Adds an axis-aligned box centered at `(cx, cy, cz)` with half-extents `(hx, hy, hz)`.
+priv fn add_box(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    hx: f32,
+    hy: f32,
+    hz: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    mat: f32,
+) {
+    let x0 = cx - hx
+    let x1 = cx + hx
+    let y0 = cy - hy
+    let y1 = cy + hy
+    let z0 = cz - hz
+    let z1 = cz + hz
+    // +Z front
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x0, y0, z1), vec3(x1, y0, z1), vec3(x1, y1, z1), vec3(x0, y1, z1), r, g, b, mat)
+    // -Z back
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x1, y0, z0), vec3(x0, y0, z0), vec3(x0, y1, z0), vec3(x1, y1, z0), r, g, b, mat)
+    // +X right
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x1, y0, z1), vec3(x1, y0, z0), vec3(x1, y1, z0), vec3(x1, y1, z1), r * 0.94f32, g * 0.94f32, b * 0.94f32, mat)
+    // -X left
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x0, y0, z0), vec3(x0, y0, z1), vec3(x0, y1, z1), vec3(x0, y1, z0), r * 0.94f32, g * 0.94f32, b * 0.94f32, mat)
+    // +Y top
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x0, y1, z1), vec3(x1, y1, z1), vec3(x1, y1, z0), vec3(x0, y1, z0), r * 1.05f32, g * 1.05f32, b * 1.05f32, mat)
+    // -Y bottom
+    add_flat_quad(mut cur, mut verts, mut indices, vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, z1), vec3(x0, y0, z1), r * 0.8f32, g * 0.8f32, b * 0.8f32, mat)
+}
+
+/// Adds a tapered cylinder / frustum along Y from `y0` (radius `r0`) to `y1` (radius `r1`).
+priv fn add_frustum(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    cx: f32,
+    cz: f32,
+    y0: f32,
+    y1: f32,
+    r0: f32,
+    r1: f32,
+    segs: u64,
+    cap_top: bool,
+    cap_bot: bool,
+    r: f32,
+    g: f32,
+    b: f32,
+    mat: f32,
+) {
+    let seg_f = segs.to_f32()
+    for i in 0..segs {
+        let a0 = (i.to_f32() / seg_f) * TAU
+        let a1 = ((i + 1).to_f32() / seg_f) * TAU
+        let c0 = std.f32.cos(a0)
+        let s0 = std.f32.sin(a0)
+        let c1 = std.f32.cos(a1)
+        let s1 = std.f32.sin(a1)
+        let p00 = vec3(cx + c0 * r0, y0, cz + s0 * r0)
+        let p10 = vec3(cx + c1 * r0, y0, cz + s1 * r0)
+        let p11 = vec3(cx + c1 * r1, y1, cz + s1 * r1)
+        let p01 = vec3(cx + c0 * r1, y1, cz + s0 * r1)
+        if r0 > 0.001f32 && r1 > 0.001f32 {
+            add_flat_quad(mut cur, mut verts, mut indices, p00, p01, p11, p10, r, g, b, mat)
+        } else if r1 <= 0.001f32 {
+            add_flat_tri(mut cur, mut verts, mut indices, p00, vec3(cx, y1, cz), p10, r, g, b, mat)
+        } else {
+            add_flat_tri(mut cur, mut verts, mut indices, vec3(cx, y0, cz), p01, p11, r, g, b, mat)
+        }
+        if cap_top && r1 > 0.001f32 {
+            add_flat_tri(mut cur, mut verts, mut indices, vec3(cx, y1, cz), p11, p01, r * 1.06f32, g * 1.06f32, b * 1.06f32, mat)
+        }
+        if cap_bot && r0 > 0.001f32 {
+            add_flat_tri(mut cur, mut verts, mut indices, vec3(cx, y0, cz), p00, p10, r * 0.82f32, g * 0.82f32, b * 0.82f32, mat)
+        }
+    }
+}
+
+/// Adds a smooth UV sphere centered at `(cx, cy, cz)` with radii `(rx, ry, rz)`.
+priv fn add_ellipsoid(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    cx: f32,
+    cy: f32,
+    cz: f32,
+    rx: f32,
+    ry: f32,
+    rz: f32,
+    stacks: u64,
+    slices: u64,
+    r: f32,
+    g: f32,
+    b: f32,
+    mat: f32,
+) {
+    let base = cur.vcount.to_u32()
+    let stride = (slices + 1).to_u32()
+    for st in 0..=stacks {
+        let v = st.to_f32() / stacks.to_f32()
+        let phi = v * PI
+        let sp = std.f32.sin(phi)
+        let cp = std.f32.cos(phi)
+        for sl in 0..=slices {
+            let u = sl.to_f32() / slices.to_f32()
+            let theta = u * TAU
+            let ct = std.f32.cos(theta)
+            let st_t = std.f32.sin(theta)
+            let nx = sp * ct
+            let ny = cp
+            let nz = sp * st_t
+            let p = vec3(cx + nx * rx, cy + ny * ry, cz + nz * rz)
+            let n = v3_norm(vec3(nx / rx, ny / ry, nz / rz))
+            let shade = 0.88f32 + 0.14f32 * (ny * 0.5f32 + 0.5f32)
+            let _ = push_vert(mut cur, mut verts, p, n, r * shade, g * shade, b * shade, mat)
+        }
+    }
+    for st in 0..stacks {
+        for sl in 0..slices {
+            let a = base + st.to_u32() * stride + sl.to_u32()
+            let b_idx = a + 1
+            let c = a + stride
+            let d = c + 1
+            push_tri_idx(mut cur, mut indices, a, b_idx, c)
+            push_tri_idx(mut cur, mut indices, b_idx, d, c)
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Smooth modelling toolkit: every tool pushes a vertex grid, then `stitch` triangulates it and
+// derives area-weighted smooth normals. Rows x columns must turn counter-clockwise seen from outside.
+// -----------------------------------------------------------------------------
+
+@repr(C) @derive(Copy)
+pub struct Paint {
+    pub r: f32
+    pub g: f32
+    pub b: f32
+    pub mat: f32
+}
+
+priv fn paint(r: f32, g: f32, b: f32, mat: f32) -> Paint {
+    Paint { r, g, b, mat }
+}
+
+priv fn mix_paint(a: Paint, b: Paint, t: f32) -> Paint {
+    paint(lerpf(a.r, b.r, t), lerpf(a.g, b.g, t), lerpf(a.b, b.b, t), lerpf(a.mat, b.mat, t))
+}
+
+priv fn push_soft(mut cur: MeshCursor, mut verts: [f32], p: Vec3, c: Paint) {
+    let _ = push_vert(mut cur, mut verts, p, v3_zero(), c.r, c.g, c.b, c.mat)
+}
+
+priv fn push_soft_uv(mut cur: MeshCursor, mut verts: [f32], p: Vec3, c: Paint, u: f32, v: f32) {
+    let idx = cur.vcount
+    if idx < cur.vmax {
+        let base = idx * VERT_FLOATS
+        verts[base] = p.x
+        verts[base + 1] = p.y
+        verts[base + 2] = p.z
+        verts[base + 3] = 0.0
+        verts[base + 4] = 0.0
+        verts[base + 5] = 0.0
+        verts[base + 6] = c.r
+        verts[base + 7] = c.g
+        verts[base + 8] = c.b
+        verts[base + 9] = c.mat
+        verts[base + 10] = u
+        verts[base + 11] = v
+        cur.vcount = idx + 1
+    }
+}
+
+/// Triangulates `rows * cols` vertices pushed since `v0` and computes their smooth normals.
+priv fn stitch(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], v0: u64, cols: u64, wrap: bool) {
+    let rows = (cur.vcount - v0) / cols
+    let i0 = cur.icount
+    let spans = if wrap { cols } else { cols - 1 }
+    for r in 0..rows - 1 {
+        for c in 0..spans {
+            let a = (v0 + r * cols + c).to_u32()
+            let b = (v0 + r * cols + (c + 1) % cols).to_u32()
+            let up = cols.to_u32()
+            push_tri_idx(mut cur, mut indices, a, a + up, b)
+            push_tri_idx(mut cur, mut indices, b, a + up, b + up)
+        }
+    }
+    let k = i0
+    while k < cur.icount {
+        let a = indices[k].to_u64() * VERT_FLOATS
+        let b = indices[k + 1].to_u64() * VERT_FLOATS
+        let c = indices[k + 2].to_u64() * VERT_FLOATS
+        let pa = vec3(verts[a], verts[a + 1], verts[a + 2])
+        let n = v3_cross(
+            v3_sub(vec3(verts[b], verts[b + 1], verts[b + 2]), pa),
+            v3_sub(vec3(verts[c], verts[c + 1], verts[c + 2]), pa),
+        )
+        for v in [a, b, c] {
+            verts[v + 3] += n.x
+            verts[v + 4] += n.y
+            verts[v + 5] += n.z
+        }
+        k += 3
+    }
+    for v in v0..cur.vcount {
+        let o = v * VERT_FLOATS
+        let n = vec3(verts[o + 3], verts[o + 4], verts[o + 5])
+        let len = v3_len(n)
+        // Collapsed pole vertices have no area of their own; any unit normal is fine there.
+        let u = if len > 0.0000001f32 { v3_scale(n, 1.0f32 / len) } else { vec3(0.0, 1.0, 0.0) }
+        verts[o + 3] = u.x
+        verts[o + 4] = u.y
+        verts[o + 5] = u.z
+    }
+}
+
+/// Transforms every vertex pushed since `v0` (uniform scale only, so normals stay valid).
+priv fn transform_from(cur: MeshCursor, mut verts: [f32], v0: u64, m: Mat4) {
+    for v in v0..cur.vcount {
+        let o = v * VERT_FLOATS
+        let p = vec3(verts[o], verts[o + 1], verts[o + 2])
+        let n = vec3(verts[o + 3], verts[o + 4], verts[o + 5])
+        let q = v3_norm(vec3(
+            m.m[0] * n.x + m.m[4] * n.y + m.m[8] * n.z,
+            m.m[1] * n.x + m.m[5] * n.y + m.m[9] * n.z,
+            m.m[2] * n.x + m.m[6] * n.y + m.m[10] * n.z,
+        ))
+        verts[o] = m.m[0] * p.x + m.m[4] * p.y + m.m[8] * p.z + m.m[12]
+        verts[o + 1] = m.m[1] * p.x + m.m[5] * p.y + m.m[9] * p.z + m.m[13]
+        verts[o + 2] = m.m[2] * p.x + m.m[6] * p.y + m.m[10] * p.z + m.m[14]
+        verts[o + 3] = q.x
+        verts[o + 4] = q.y
+        verts[o + 5] = q.z
+    }
+}
+
+/// Appends a transformed copy of the vertex range `v0..v1` and index range `i0..i1`.
+/// `flip` reverses the winding, which a mirroring matrix needs.
+priv fn add_copy(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    v0: u64,
+    v1: u64,
+    i0: u64,
+    i1: u64,
+    m: Mat4,
+    flip: bool,
+) {
+    let start = cur.vcount
+    if start + (v1 - v0) > cur.vmax { return }
+    for k in v0 * VERT_FLOATS..v1 * VERT_FLOATS {
+        verts[k + (start - v0) * VERT_FLOATS] = verts[k]
+    }
+    cur.vcount = start + (v1 - v0)
+    transform_from(cur, mut verts, start, m)
+    let shift = (start - v0).to_u32()
+    let k = i0
+    while k < i1 {
+        let a = indices[k] + shift
+        let b = indices[k + 1] + shift
+        let c = indices[k + 2] + shift
+        if flip {
+            push_tri_idx(mut cur, mut indices, a, c, b)
+        } else {
+            push_tri_idx(mut cur, mut indices, a, b, c)
+        }
+        k += 3
+    }
+}
+
+/// Mirrors everything pushed since `(v0, i0)` across the X = 0 plane.
+priv fn mirror_x(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], v0: u64, i0: u64) {
+    let v1 = cur.vcount
+    let i1 = cur.icount
+    add_copy(mut cur, mut verts, mut indices, v0, v1, i0, i1, mat4_trs(v3_zero(), 0.0, 0.0, 0.0, -1.0, 1.0, 1.0), true)
+}
+
+/// Repeats everything pushed since `(v0, i0)` so `n` copies ring the Y axis.
+priv fn repeat_yaw(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], v0: u64, i0: u64, n: u64) {
+    let v1 = cur.vcount
+    let i1 = cur.icount
+    for k in 1..n {
+        let yaw = (k.to_f32() / n.to_f32()) * TAU
+        add_copy(mut cur, mut verts, mut indices, v0, v1, i0, i1, mat4_trs(v3_zero(), yaw, 0.0, 0.0, 1.0, 1.0, 1.0), false)
+    }
+}
+
+/// Revolves `prof` (radius, y pairs, bottom to top) around Y at `at`. `pleats` cosine folds of relative
+/// depth `depth` fade out towards the top; `gap` radians stay open at the front (+Z).
+priv fn add_lathe(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    at: Vec3,
+    sx: f32,
+    sz: f32,
+    prof: [f32],
+    segs: u64,
+    pleats: f32,
+    depth: f32,
+    gap: f32,
+    lo: Paint,
+    hi: Paint,
+) {
+    let v0 = cur.vcount
+    let rows = prof.len() / 2
+    let open = gap > 0.0f32
+    let cols = if open { segs + 1 } else { segs }
+    for r in 0..rows {
+        let t = r.to_f32() / (rows - 1).to_f32()
+        let c_row = mix_paint(lo, hi, t)
+        for c in 0..cols {
+            let a = HALF_PI + gap * 0.5f32 + (c.to_f32() / segs.to_f32()) * (TAU - gap)
+            let rad = prof[r * 2] * (1.0f32 + depth * (1.0f32 - t) * std.f32.cos(a * pleats))
+            push_soft(mut cur, mut verts, vec3(at.x + std.f32.cos(a) * rad * sx, at.y + prof[r * 2 + 1], at.z + std.f32.sin(a) * rad * sz), c_row)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, cols, !open)
+}
+
+priv fn point_at(pts: [f32], i: u64) -> Vec3 {
+    vec3(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2])
+}
+
+/// Catmull-Rom point on the polyline `pts` (xyz triples) at sample `step` of `sub` steps per span.
+priv fn spline_at(pts: [f32], step: u64, sub: u64) -> Vec3 {
+    let last = pts.len() / 3 - 1
+    let i = if step / sub >= last { last - 1 } else { step / sub }
+    let t = (step - i * sub).to_f32() / sub.to_f32()
+    let p0 = point_at(pts, if i == 0 { 0u64 } else { i - 1 })
+    let p1 = point_at(pts, i)
+    let p2 = point_at(pts, i + 1)
+    let p3 = point_at(pts, if i + 2 > last { last } else { i + 2 })
+    let t2 = t * t
+    let t3 = t2 * t
+    let a = v3_add(v3_scale(p0, -t3 + 2.0f32 * t2 - t), v3_scale(p1, 3.0f32 * t3 - 5.0f32 * t2 + 2.0f32))
+    let b = v3_add(v3_scale(p2, -3.0f32 * t3 + 4.0f32 * t2 + t), v3_scale(p3, t3 - t2))
+    v3_scale(v3_add(a, b), 0.5)
+}
+
+priv fn spline_dir(pts: [f32], step: u64, sub: u64) -> Vec3 {
+    let steps = (pts.len() / 3 - 1) * sub
+    let a = spline_at(pts, if step == 0 { 0u64 } else { step - 1 }, sub)
+    let b = spline_at(pts, if step >= steps { steps } else { step + 1 }, sub)
+    v3_norm(v3_sub(b, a))
+}
+
+/// Linear per-control-point value (radius or width) at a spline sample.
+priv fn value_at(vals: [f32], step: u64, sub: u64) -> f32 {
+    let last = vals.len() - 1
+    let i = if step / sub >= last { last - 1 } else { step / sub }
+    lerpf(vals[i], vals[i + 1], (step - i * sub).to_f32() / sub.to_f32())
+}
+
+/// Sweeps an ellipse (`radii`, depth scaled by `squash`) along a smooth spline. End radii of 0 close it.
+priv fn add_tube(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    pts: [f32],
+    radii: [f32],
+    sides: u64,
+    sub: u64,
+    squash: f32,
+    lo: Paint,
+    hi: Paint,
+) {
+    let v0 = cur.vcount
+    let steps = (radii.len() - 1) * sub
+    let first = spline_dir(pts, 0, sub)
+    let up = if first.y.abs() > 0.9f32 { vec3(0.0, 0.0, 1.0) } else { vec3(0.0, 1.0, 0.0) }
+    let right = v3_norm(v3_cross(up, first))
+    for s in 0..=steps {
+        let dir = spline_dir(pts, s, sub)
+        // Parallel transport keeps the section from twisting along the curve.
+        right = v3_norm(v3_sub(right, v3_scale(dir, v3_dot(right, dir))))
+        let over = v3_cross(right, dir)
+        let p = spline_at(pts, s, sub)
+        let rad = value_at(radii, s, sub)
+        let c_row = mix_paint(lo, hi, s.to_f32() / steps.to_f32())
+        for c in 0..sides {
+            let a = (c.to_f32() / sides.to_f32()) * TAU
+            let off = v3_add(v3_scale(right, std.f32.cos(a) * rad), v3_scale(over, std.f32.sin(a) * rad * squash))
+            push_soft(mut cur, mut verts, v3_add(p, off), c_row)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, sides, true)
+}
+
+/// Lays a thin ribbon (petal, leaf, cloth strip, fin) along a spline. `side` is its width axis;
+/// `cup` curls the edges along the ribbon normal. The shader lights both faces.
+priv fn add_ribbon(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    pts: [f32],
+    widths: [f32],
+    side: Vec3,
+    cup: f32,
+    sub: u64,
+    lo: Paint,
+    hi: Paint,
+) {
+    let v0 = cur.vcount
+    let steps = (widths.len() - 1) * sub
+    for s in 0..=steps {
+        let p = spline_at(pts, s, sub)
+        let n = v3_norm(v3_cross(spline_dir(pts, s, sub), side))
+        let w = value_at(widths, s, sub)
+        let c_row = mix_paint(lo, hi, s.to_f32() / steps.to_f32())
+        for c in 0..5u64 {
+            let u = c.to_f32() * 0.5f32 - 1.0f32
+            push_soft(mut cur, mut verts, v3_add(p, v3_add(v3_scale(side, u * w), v3_scale(n, cup * u * u * w))), c_row)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, 5, false)
+}
+
+/// Noise-displaced ellipsoid for boulders, foliage pads and clouds; paint runs from underside to top.
+priv fn add_lump(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    at: Vec3,
+    size: Vec3,
+    stacks: u64,
+    slices: u64,
+    rough: f32,
+    freq: f32,
+    lo: Paint,
+    hi: Paint,
+) {
+    let v0 = cur.vcount
+    let seed = at.x * 3.1f32 + at.y * 5.7f32 + at.z * 7.3f32
+    for st in 0..=stacks {
+        let phi = PI * (1.0f32 - st.to_f32() / stacks.to_f32())
+        let ring = std.f32.sin(phi)
+        let ny = std.f32.cos(phi)
+        for sl in 0..slices {
+            let a = (sl.to_f32() / slices.to_f32()) * TAU
+            let nx = ring * std.f32.cos(a)
+            let nz = ring * std.f32.sin(a)
+            let n = fbm2(nx * freq + ny * freq * 0.7f32 + seed, nz * freq - ny * freq * 0.9f32 + seed)
+            let k = 1.0f32 + (n - 0.5f32) * 2.0f32 * rough
+            let p = vec3(at.x + nx * size.x * k, at.y + ny * size.y * k, at.z + nz * size.z * k)
+            push_soft(mut cur, mut verts, p, mix_paint(lo, hi, clampf(ny * 0.5f32 + n, 0.0, 1.0)))
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, slices, true)
+}
+
+/// Smooth ellipsoid in a single paint.
+priv fn add_ball(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], at: Vec3, size: Vec3, detail: u64, c: Paint) {
+    add_ellipsoid(mut cur, mut verts, mut indices, at.x, at.y, at.z, size.x, size.y, size.z, detail, detail + detail / 2, c.r, c.g, c.b, c.mat)
+}
+
+priv fn add_block(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], at: Vec3, half: Vec3, c: Paint) {
+    add_box(mut cur, mut verts, mut indices, at.x, at.y, at.z, half.x, half.y, half.z, c.r, c.g, c.b, c.mat)
+}
+
+/// Faceted hexagonal crystal: prism shaft with a pointed tip, growing from `at` along `dir`.
+priv fn add_crystal(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], at: Vec3, dir: Vec3, rad: f32, len: f32, c: Paint) {
+    let v0 = cur.vcount
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.0, len * 0.7f32, rad * 0.8f32, rad, 6, false, true, c.r * 0.8f32, c.g * 0.8f32, c.b * 0.8f32, c.mat)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, len * 0.7f32, len, rad, 0.0, 6, false, false, c.r, c.g, c.b, c.mat)
+    // aim_z maps +Z onto `dir`; the prism was built along +Y, so tip it forward first.
+    transform_from(cur, mut verts, v0, mat4_trs(v3_zero(), 0.0, HALF_PI, 0.0, 1.0, 1.0, 1.0))
+    transform_from(cur, mut verts, v0, mat4_aim_z(at, dir, 1.0, 1.0, 1.0))
+}
+
+@repr(C) @derive(Copy)
+pub struct RoofShape {
+    pub y_eave: f32
+    pub y_top: f32
+    pub eave_x: f32
+    pub eave_z: f32
+    pub top_x: f32
+    pub top_z: f32
+    pub lift: f32
+}
+
+/// Point on a flying-eave roof between corner angles `a0` and `a1`: `u` runs along the eave,
+/// `k` climbs from eave to top. Slopes sag concavely and corners sweep up and out (飞檐).
+priv fn roof_point(s: RoofShape, a0: f32, a1: f32, u: f32, k: f32) -> Vec3 {
+    let edge = std.f32.pow((2.0f32 * u - 1.0f32).abs(), 3.0)
+    let flare = 1.0f32 + 0.08f32 * edge * (1.0f32 - k)
+    let ex = lerpf(s.eave_x, s.top_x, k) * flare
+    let ez = lerpf(s.eave_z, s.top_z, k) * flare
+    vec3(
+        lerpf(std.f32.cos(a0), std.f32.cos(a1), u) * ex,
+        lerpf(s.y_eave, s.y_top, std.f32.pow(k, 1.45)) + s.lift * edge * (1.0f32 - k) * (1.0f32 - k),
+        lerpf(std.f32.sin(a0), std.f32.sin(a1), u) * ez,
+    )
+}
+
+/// Tiled roof with `sides` faces, ribbed tiles, a painted underside and gilded hip ridges.
+priv fn add_roof(
+    mut cur: MeshCursor,
+    mut verts: [f32],
+    mut indices: [u32],
+    s: RoofShape,
+    sides: u64,
+    rot: f32,
+    ribs: u64,
+    tile: Paint,
+    under: Paint,
+    gild: Paint,
+) {
+    let rows: u64 = 6
+    let cols = ribs * 2 + 1
+    let shade = paint(tile.r * 0.62f32, tile.g * 0.62f32, tile.b * 0.62f32, tile.mat)
+    for f in 0..sides {
+        let a0 = rot + (f.to_f32() / sides.to_f32()) * TAU
+        let a1 = rot + ((f + 1).to_f32() / sides.to_f32()) * TAU
+        // Tiles: the first row drops below the eave to form its fascia.
+        let v0 = cur.vcount
+        for r in 0..=rows {
+            let k = if r == 0 { 0.0f32 } else { (r - 1).to_f32() / (rows - 1).to_f32() }
+            for c in 0..cols {
+                let p = roof_point(s, a0, a1, c.to_f32() / (cols - 1).to_f32(), k)
+                let rib = if c % 2 == 1 { 0.07f32 } else { 0.0f32 }
+                let drop = if r == 0 { 0.16f32 } else { 0.0f32 }
+                push_soft(mut cur, mut verts, vec3(p.x, p.y + rib - drop, p.z), if r == 0 { gild } else if c % 2 == 1 { tile } else { shade })
+            }
+        }
+        stitch(mut cur, mut verts, mut indices, v0, cols, false)
+        // Underside, wound the other way so it faces down.
+        let v1 = cur.vcount
+        for r in 0..3u64 {
+            for c in 0..9u64 {
+                let p = roof_point(s, a0, a1, 1.0f32 - c.to_f32() / 8.0f32, r.to_f32() * 0.3f32)
+                push_soft(mut cur, mut verts, vec3(p.x * 0.99f32, p.y - 0.17f32, p.z * 0.99f32), under)
+            }
+        }
+        stitch(mut cur, mut verts, mut indices, v1, 9, false)
+        // Hip ridge ending in a curled finial.
+        let p0 = roof_point(s, a0, a1, 0.0, 1.0)
+        let p1 = roof_point(s, a0, a1, 0.0, 0.55)
+        let p2 = roof_point(s, a0, a1, 0.0, 0.2)
+        let p3 = roof_point(s, a0, a1, 0.0, 0.0)
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [p0.x, p0.y + 0.06f32, p0.z, p1.x, p1.y + 0.06f32, p1.z, p2.x, p2.y + 0.06f32, p2.z, p3.x, p3.y + 0.06f32, p3.z, p3.x * 1.05f32, p3.y + 0.42f32, p3.z * 1.05f32],
+            [0.11, 0.11, 0.12, 0.13, 0.0], 6, 3, 1.0, shade, gild,
+        )
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Individual procedural Xianxia 3D meshes
+// -----------------------------------------------------------------------------
+
+priv fn build_terrain_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let grid: u64 = 176
+    let step = (WORLD_HALF_SIZE * 2.0f32) / grid.to_f32()
+    let stride = (grid + 1).to_u32()
+    for gz in 0..=grid {
+        let z = -WORLD_HALF_SIZE + gz.to_f32() * step
+        for gx in 0..=grid {
+            let x = -WORLD_HALF_SIZE + gx.to_f32() * step
+            let h = terrain_height(x, z)
+            let n = terrain_normal(x, z)
+            let (r, g, b, mat) = terrain_color(x, z, h, n.y)
+            let _ = push_vert(mut cur, mut verts, vec3(x, h, z), n, r, g, b, mat)
+        }
+    }
+    for gz in 0..grid {
+        for gx in 0..grid {
+            let a = gz.to_u32() * stride + gx.to_u32()
+            let b = a + 1
+            let c = a + stride
+            let d = c + 1
+            push_tri_idx(mut cur, mut indices, a, c, b)
+            push_tri_idx(mut cur, mut indices, b, c, d)
+        }
+    }
+}
+
+priv fn build_water_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let rings: u64 = 18
+    let segs: u64 = 48
+    // Deep reflective Song ink-jade lake water (暗碧潭水); stores true normalized water depth in `mat` for Beer-Lambert shoreline absorption!
+    let c_depth = clampf((WATER_Y - terrain_height(POND_X, POND_Z)) / 2.2f32, 0.0, 1.0)
+    let center = push_vert(mut cur, mut verts, vec3(POND_X, WATER_Y, POND_Z), vec3(0.0, 1.0, 0.0), 0.04, 0.11, 0.12, c_depth)
+    for ri in 1..=rings {
+        let frac = ri.to_f32() / rings.to_f32()
+        let rad = frac * (POND_RADIUS + 2.4f32)
+        for si in 0..segs {
+            let ang = (si.to_f32() / segs.to_f32()) * TAU
+            let px = POND_X + std.f32.cos(ang) * rad
+            let pz = POND_Z + std.f32.sin(ang) * rad
+            let depth = clampf((WATER_Y - terrain_height(px, pz)) / 2.2f32, 0.0, 1.0)
+            let cr = lerpf(0.18f32, 0.04f32, depth)
+            let cg = lerpf(0.20f32, 0.11f32, depth)
+            let cb = lerpf(0.16f32, 0.12f32, depth)
+            let _ = push_vert(mut cur, mut verts, vec3(px, WATER_Y, pz), vec3(0.0, 1.0, 0.0), cr, cg, cb, depth)
+        }
+    }
+    let s32 = segs.to_u32()
+    for si in 0..segs {
+        let i0 = 1u32 + si.to_u32()
+        let i1 = 1u32 + ((si + 1) % segs).to_u32()
+        push_tri_idx(mut cur, mut indices, center, i1, i0)
+    }
+    for ri in 1..rings {
+        let r_prev = 1u32 + (ri - 1).to_u32() * s32
+        let r_curr = 1u32 + ri.to_u32() * s32
+        for si in 0..segs {
+            let next = ((si + 1) % segs).to_u32()
+            let a = r_prev + si.to_u32()
+            let b = r_prev + next
+            let c = r_curr + si.to_u32()
+            let d = r_curr + next
+            push_tri_idx(mut cur, mut indices, a, b, c)
+            push_tri_idx(mut cur, mut indices, b, d, c)
+        }
+    }
+}
+
+/// Smooth glowing sphere (used for Qi orbs, fireballs, Vajra shield, spirit stones).
+priv fn build_orb_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    add_ellipsoid(mut cur, mut verts, mut indices, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 14, 20, 1.0, 1.0, 1.0, 0.95)
+}
+
+/// Flat annulus arc at height `y`, from angle `a0` to `a1`.
+priv fn add_arc(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], cx: f32, cz: f32, y: f32, r_in: f32, r_out: f32, a0: f32, a1: f32, segs: u64, c: Paint) {
+    for i in 0..segs {
+        let t0 = lerpf(a0, a1, i.to_f32() / segs.to_f32())
+        let t1 = lerpf(a0, a1, (i + 1).to_f32() / segs.to_f32())
+        let p0 = vec3(cx + std.f32.cos(t0) * r_in, y, cz + std.f32.sin(t0) * r_in)
+        let p1 = vec3(cx + std.f32.cos(t0) * r_out, y, cz + std.f32.sin(t0) * r_out)
+        let p2 = vec3(cx + std.f32.cos(t1) * r_out, y, cz + std.f32.sin(t1) * r_out)
+        let p3 = vec3(cx + std.f32.cos(t1) * r_in, y, cz + std.f32.sin(t1) * r_in)
+        add_flat_quad(mut cur, mut verts, mut indices, p0, p3, p2, p1, c.r, c.g, c.b, c.mat)
+    }
+}
+
+/// Sacred formation ring: twin rims, tick marks, the eight bagua trigrams (八卦) and a taiji (太極) heart.
+priv fn build_rune_ring_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let white = paint(1.0, 1.0, 1.0, 1.0)
+    let warm = paint(1.0, 0.94, 0.72, 1.0)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.955, 1.0, 0.0, TAU, 64, white)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.905, 0.92, 0.0, TAU, 64, white)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.50, 0.52, 0.0, TAU, 48, white)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.33, 0.35, 0.0, TAU, 40, warm)
+    for i in 0..48u64 {
+        let a = (i.to_f32() / 48.0f32) * TAU
+        let inner = if i % 6 == 0 { 0.84f32 } else { 0.875f32 }
+        add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, inner, 0.905, a - 0.008f32, a + 0.008f32, 1, white)
+    }
+    // Trigram lines, inner to outer; a 0 bit is the broken yin line. Fuxi order 乾兌離震坤艮坎巽.
+    let trigrams: [u32; 8] = [7, 3, 5, 1, 0, 4, 2, 6]
+    for i in 0..8u64 {
+        let a = (i.to_f32() / 8.0f32) * TAU
+        for line in 0..3u64 {
+            let r0 = 0.585f32 + line.to_f32() * 0.075f32
+            let half = 0.15f32 / r0
+            if (trigrams[i] >> line.to_u32()) & 1 == 1 {
+                add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.05, r0, r0 + 0.045f32, a - half, a + half, 4, warm)
+            } else {
+                add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.05, r0, r0 + 0.045f32, a - half, a - half * 0.2f32, 2, warm)
+                add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.05, r0, r0 + 0.045f32, a + half * 0.2f32, a + half, 2, warm)
+            }
+        }
+        // Outward spike between trigrams
+        let am = a + PI / 8.0f32
+        let s0 = vec3(std.f32.cos(am - 0.05f32), 0.05, std.f32.sin(am - 0.05f32))
+        let s1 = vec3(std.f32.cos(am + 0.05f32), 0.05, std.f32.sin(am + 0.05f32))
+        let tip = vec3(std.f32.cos(am) * 1.17f32, 0.05, std.f32.sin(am) * 1.17f32)
+        add_flat_tri(mut cur, mut verts, mut indices, s0, tip, s1, 1.0, 0.96, 0.78, 1.0)
+    }
+    // Taiji: S-curve of two half circles plus the two eyes
+    add_arc(mut cur, mut verts, mut indices, 0.165, 0.0, 0.05, 0.155, 0.175, 0.0, PI, 16, warm)
+    add_arc(mut cur, mut verts, mut indices, -0.165, 0.0, 0.05, 0.155, 0.175, PI, TAU, 16, warm)
+    add_arc(mut cur, mut verts, mut indices, 0.165, 0.0, 0.05, 0.0, 0.045, 0.0, TAU, 12, warm)
+    add_arc(mut cur, mut verts, mut indices, -0.165, 0.0, 0.05, 0.03, 0.05, 0.0, TAU, 12, warm)
+}
+
+/// Jagged Heavenly Lightning Pillar (辟邪神雷 / 九霄天劫), height y in [0, 1].
+priv fn build_lightning_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let segs: u64 = 10
+    let ox_prev = 0.0f32
+    let oz_prev = 0.0f32
+    for i in 0..segs {
+        let t0 = i.to_f32() / segs.to_f32()
+        let t1 = (i + 1).to_f32() / segs.to_f32()
+        let ox_next = if i + 1 == segs { 0.0f32 } else { std.f32.sin((i + 1).to_f32() * 2.7f32) * 0.18f32 }
+        let oz_next = if i + 1 == segs { 0.0f32 } else { std.f32.cos((i + 1).to_f32() * 3.1f32) * 0.18f32 }
+        let w = 0.055f32 * (1.0f32 - t0 * 0.3f32)
+        // Crossed glowing ribbon quads
+        add_flat_quad(
+            mut cur, mut verts, mut indices,
+            vec3(ox_prev - w, t0, oz_prev), vec3(ox_prev + w, t0, oz_prev),
+            vec3(ox_next + w, t1, oz_next), vec3(ox_next - w, t1, oz_next),
+            1.0, 0.96, 0.62, 1.0,
+        )
+        add_flat_quad(
+            mut cur, mut verts, mut indices,
+            vec3(ox_prev, t0, oz_prev - w), vec3(ox_prev, t0, oz_prev + w),
+            vec3(ox_next, t1, oz_next + w), vec3(ox_next, t1, oz_next - w),
+            0.94, 0.80, 1.0, 1.0,
+        )
+        // Side forks peel off every other joint
+        if i % 2 == 1 {
+            let dir = if i % 4 == 1 { 1.0f32 } else { -1.0f32 }
+            add_ribbon(
+                mut cur, mut verts, mut indices,
+                [ox_next, t1, oz_next, ox_next + dir * 0.22f32, t1 - 0.05f32, oz_next + 0.12f32, ox_next + dir * 0.30f32, t1 - 0.13f32, oz_next - 0.06f32, ox_next + dir * 0.48f32, t1 - 0.19f32, oz_next + 0.05f32],
+                [w * 0.7f32, w * 0.5f32, w * 0.35f32, 0.0], vec3(0.0, 0.3, 0.95), 0.0, 1,
+                paint(1.0, 0.94, 0.72, 1.0), paint(0.94, 0.80, 1.0, 1.0),
+            )
+        }
+        ox_prev = ox_next
+        oz_prev = oz_next
+    }
+}
+
+/// Master procedural mesh builder: writes interleaved 10-float vertices and u32 indices.
+pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_counts: [u32]) -> u32 {
+    let cur = MeshCursor {
+        vcount: 0,
+        icount: 0,
+        vmax: verts.len() / VERT_FLOATS,
+        imax: indices.len(),
+    }
+    match mesh_id {
+        0 => build_terrain_mesh(mut cur, mut verts, mut indices),
+        1 => build_water_mesh(mut cur, mut verts, mut indices),
+        2 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
+        3 => build_flying_sword_mesh(mut cur, mut verts, mut indices),
+        4 => build_pagoda_mesh(mut cur, mut verts, mut indices),
+        5 => build_floating_peak_mesh(mut cur, mut verts, mut indices),
+        6 => build_pine_tree_mesh(mut cur, mut verts, mut indices),
+        7 => build_spirit_herb_mesh(mut cur, mut verts, mut indices),
+        8 => build_monolith_mesh(mut cur, mut verts, mut indices),
+        9 => build_demon_beast_mesh(mut cur, mut verts, mut indices),
+        10 => build_dragon_head_mesh(mut cur, mut verts, mut indices),
+        11 => build_dragon_seg_mesh(mut cur, mut verts, mut indices),
+        12 => build_orb_mesh(mut cur, mut verts, mut indices),
+        13 => build_rune_ring_mesh(mut cur, mut verts, mut indices),
+        14 => build_bottle_mesh(mut cur, mut verts, mut indices),
+        15 => build_cloud_mesh(mut cur, mut verts, mut indices),
+        16 => build_lightning_mesh(mut cur, mut verts, mut indices),
+        17 => build_altar_arch_mesh(mut cur, mut verts, mut indices),
+        18 => build_blood_cult_mesh(mut cur, mut verts, mut indices),
+        19 => build_wraith_mesh(mut cur, mut verts, mut indices),
+        20 => build_dragon_claws_mesh(mut cur, mut verts, mut indices),
+        21 => build_dragon_tail_mesh(mut cur, mut verts, mut indices),
+        22 => build_violet_flower_mesh(mut cur, mut verts, mut indices),
+        23 => build_golden_fruit_mesh(mut cur, mut verts, mut indices),
+        24 => build_cultivator_mesh(mut cur, mut verts, mut indices, true),
+        25 => build_fireball_mesh(mut cur, mut verts, mut indices),
+        26 => build_maple_tree_mesh(mut cur, mut verts, mut indices),
+        27 => build_bamboo_grove_mesh(mut cur, mut verts, mut indices),
+        28 => build_stone_lantern_mesh(mut cur, mut verts, mut indices),
+        29 => build_reed_clump_mesh(mut cur, mut verts, mut indices),
+        30 => build_bridge_mesh(mut cur, mut verts, mut indices),
+        31 => build_war_banner_mesh(mut cur, mut verts, mut indices),
+        32 => build_boulder_mesh(mut cur, mut verts, mut indices),
+        33 => build_grass_patch_mesh(mut cur, mut verts, mut indices),
+        34 => build_torch_brazier_mesh(mut cur, mut verts, mut indices),
+        35 => build_sword_wheel_mesh(mut cur, mut verts, mut indices),
+        36 => build_sky_ark_mesh(mut cur, mut verts, mut indices),
+        37 => build_spirit_vortex_mesh(mut cur, mut verts, mut indices),
+        38 => build_acc_crown_mesh(mut cur, mut verts, mut indices),
+        39 => build_acc_waist_kit_mesh(mut cur, mut verts, mut indices),
+        40 => build_acc_cape_mesh(mut cur, mut verts, mut indices),
+        41 => build_acc_soul_banner_mesh(mut cur, mut verts, mut indices),
+        42 => build_acc_blood_flame_mesh(mut cur, mut verts, mut indices),
+        _ => return 0u32,
+    }
+    if out_counts.len() >= 2 {
+        out_counts[0] = cur.vcount.to_u32()
+        out_counts[1] = cur.icount.to_u32()
+    }
+    if cur.icount > 0 { 1u32 } else { 0u32 }
+}

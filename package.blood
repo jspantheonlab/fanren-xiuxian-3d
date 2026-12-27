@@ -1,0 +1,9 @@
+/// 《凡人修仙傳 · 血色禁地》 — 3D Xianxia Action-Cultivation Game Engine in Blood.
+/// Compiles to WebAssembly (`--emit cdylib --target wasm32-unknown-unknown`) for WebGL2 play
+/// and to a native CLI binary (`blood run`) for headless simulation verification and benchmarking.
+Package {
+    name: "fanren"
+    src: "src"
+    entry: "fanren.main"
+    ffi: Ffi { symbols: ["fanren_*"] }
+}

@@ -1,0 +1,1166 @@
+namespace fanren
+
+// 《凡人修仙傳》 Yellow Maple Valley architecture, autumn flora & artifact models,
+// built with the smooth modelling toolkit in mesh.blood.
+
+/// Azure Bamboo Cloud-Swarm Flying Sword (青竹蜂雲劍): luminous emerald-jade bamboo-segmented blade (+Z tip),
+/// glowing cyan-emerald fuller, gold cloud-scroll guard & illuminated bamboo-ring hilt!
+priv fn build_flying_sword_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let bronze = paint(0.78, 0.60, 0.25, 0.68)
+    let jade_dark = paint(0.04, 0.30, 0.20, 0.56)
+    let jade_glow = paint(0.24, 1.00, 0.74, 0.94)
+    let tassel = paint(0.74, 0.14, 0.14, 0.24)
+
+    // Razor-sharp luminous emerald-jade diamond-section bamboo sword blade
+    let blade: [f32; 21] = [
+        -0.18, 0.060, 0.030, 0.04, 0.078, 0.030, 0.48, 0.070, 0.026, 0.94, 0.066, 0.024,
+        1.22, 0.058, 0.020, 1.44, 0.032, 0.013, 1.64, 0.0, 0.0,
+    ]
+    for i in 0..6u64 {
+        let z0 = blade[i * 3]
+        let w0 = blade[i * 3 + 1]
+        let h0 = blade[i * 3 + 2]
+        let z1 = blade[i * 3 + 3]
+        let w1 = blade[i * 3 + 4]
+        let h1 = blade[i * 3 + 5]
+        let t = i.to_f32() / 6.0f32
+        let r = lerpf(0.05f32, 0.16f32, t)
+        let g = lerpf(0.56f32, 0.92f32, t)
+        let b = lerpf(0.38f32, 0.68f32, t)
+        let m = lerpf(0.72f32, 0.86f32, t)
+        let l0 = vec3(-w0, 0.0, z0)
+        let l1 = vec3(-w1, 0.0, z1)
+        let r0 = vec3(w0, 0.0, z0)
+        let r1 = vec3(w1, 0.0, z1)
+        let u0 = vec3(0.0, h0, z0)
+        let u1 = vec3(0.0, h1, z1)
+        let d0 = vec3(0.0, -h0, z0)
+        let d1 = vec3(0.0, -h1, z1)
+        add_flat_quad(mut cur, mut verts, mut indices, l0, l1, u1, u0, r, g, b, m)
+        add_flat_quad(mut cur, mut verts, mut indices, u0, u1, r1, r0, r * 1.15f32, g * 1.08f32, b * 1.08f32, m)
+        add_flat_quad(mut cur, mut verts, mut indices, r0, r1, d1, d0, r * 0.88f32, g * 0.88f32, b * 0.88f32, m)
+        add_flat_quad(mut cur, mut verts, mut indices, d0, d1, l1, l0, r * 0.88f32, g * 0.88f32, b * 0.88f32, m)
+    }
+    // Glowing electric-emerald spirit fuller & antique-gold bamboo-joint rings along blade
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 0.0, 0.48), vec3(0.010, 0.035, 0.62), jade_glow)
+    for i in 0..3u64 {
+        let z = 0.14f32 + i.to_f32() * 0.36f32
+        add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.0, z), vec3(0.082, 0.036, 0.014), 6, bronze)
+    }
+
+    // Antique-gold cloud-scroll guard & glowing jade collar
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    add_tube(mut cur, mut verts, mut indices, [0.0, 0.0, -0.20, 0.11, 0.0, -0.22, 0.21, 0.0, -0.14, 0.24, 0.0, -0.02, 0.17, 0.0, 0.05], [0.046, 0.044, 0.036, 0.022, 0.0], 8, 3, 0.8, bronze, jade_glow)
+    mirror_x(mut cur, mut verts, mut indices, v0, i0)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.0, -0.19), vec3(0.064, 0.064, 0.036), 8, jade_glow)
+
+    // Segmented dark-jade bamboo hilt with illuminated cyan-jade rings & crimson tassel
+    add_tube(mut cur, mut verts, mut indices, [0.0, 0.0, -0.23, 0.0, 0.0, -0.35, 0.0, 0.0, -0.38, 0.0, 0.0, -0.50, 0.0, 0.0, -0.56], [0.038, 0.034, 0.044, 0.034, 0.044], 10, 1, 1.0, jade_dark, jade_dark)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.0, -0.37), vec3(0.050, 0.050, 0.015), 8, jade_glow)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.0, -0.58), vec3(0.054, 0.054, 0.026), 8, jade_glow)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.0, -0.63), vec3(0.032, 0.032, 0.032), 6, bronze)
+    for i in 0..4u64 {
+        let a = (i.to_f32() / 4.0f32) * TAU
+        let ox = std.f32.cos(a) * 0.038f32
+        let oy = std.f32.sin(a) * 0.038f32
+        add_tube(mut cur, mut verts, mut indices, [0.0, 0.0, -0.65, ox * 0.6f32, oy * 0.6f32, -0.78, ox, oy, -0.98], [0.008, 0.012, 0.0], 5, 2, 1.0, bronze, tassel)
+    }
+}
+
+/// One face of a Song-dynasty temple storey: dark cedar lattice doors with warm candlelight behind.
+priv fn add_lattice_wall(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], d: f32, half_w: f32, y0: f32, y1: f32) {
+    let wood = paint(0.24, 0.12, 0.09, 0.22)
+    let h = y1 - y0
+    let mid = (y0 + y1) * 0.5f32
+    // Warm amber paper-window candlelight (暖黃燈火紙窗)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, mid, d - 0.10f32), vec3(half_w, h * 0.5f32, 0.06), paint(0.96, 0.64, 0.26, 0.84))
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, y0 + h * 0.13f32, d), vec3(half_w, h * 0.13f32, 0.07), wood)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, y1 - h * 0.07f32, d), vec3(half_w, h * 0.07f32, 0.08), paint(0.16, 0.18, 0.20, 0.28))
+    for i in 0..3u64 {
+        let x = (i.to_f32() - 1.0f32) * (half_w - 0.06f32)
+        add_block(mut cur, mut verts, mut indices, vec3(x, mid, d), vec3(0.06, h * 0.5f32, 0.08), wood)
+    }
+    for i in 0..3u64 {
+        let y = y0 + h * (0.40f32 + i.to_f32() * 0.17f32)
+        add_block(mut cur, mut verts, mut indices, vec3(0.0, y, d - 0.02f32), vec3(half_w, 0.022, 0.03), wood)
+    }
+    for i in 0..4u64 {
+        let x = (i.to_f32() - 1.5f32) * half_w * 0.5f32
+        add_block(mut cur, mut verts, mut indices, vec3(x, y0 + h * 0.56f32, d - 0.02f32), vec3(0.022, h * 0.30f32, 0.03), wood)
+    }
+}
+
+priv fn add_lantern(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32], x: f32, y: f32, z: f32, s: f32) {
+    let bronze = paint(0.72, 0.54, 0.24, 0.62)
+    let v0 = cur.vcount
+    add_tube(mut cur, mut verts, mut indices, [0.0, 1.9, 0.0, 0.0, 1.0, 0.0], [0.10, 0.10], 4, 1, 1.0, bronze, bronze)
+    add_lathe(mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0, [0.0, -0.85, 0.55, -0.80, 0.95, -0.35, 1.0, 0.0, 0.95, 0.35, 0.55, 0.80, 0.0, 0.85], 12, 0.0, 0.0, 0.0, paint(0.95, 0.42, 0.14, 0.94), paint(1.0, 0.68, 0.24, 0.96))
+    add_lathe(mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0, [0.50, 0.76, 0.52, 0.80, 0.50, 0.98, 0.0, 1.0], 8, 0.0, 0.0, 0.0, bronze, bronze)
+    add_tube(mut cur, mut verts, mut indices, [0.0, -0.8, 0.0, 0.0, -1.3, 0.0, 0.0, -2.1, 0.0], [0.10, 0.20, 0.12], 6, 1, 1.0, bronze, paint(0.60, 0.14, 0.11, 0.28))
+    transform_from(cur, mut verts, v0, mat4_trs(vec3(x, y, z), 0.0, 0.0, 0.0, s, s, s))
+}
+
+/// Yellow Maple Valley Immortal Pavilion Pagoda (黃楓古閣): glazed azure-jade roof tiles (琉璃青瓦),
+/// carved pale-jade stone terraces, warm sandalwood-cinnabar pillars & golden lantern eaves!
+priv fn build_pagoda_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let stone = paint(0.62, 0.64, 0.61, 0.14)       // 漢白青石 (carved pale sect stone)
+    let bronze = paint(0.78, 0.62, 0.28, 0.68)      // 古金鎏銅
+    let lacquer = paint(0.44, 0.16, 0.12, 0.30)     // 溫潤檀朱木柱
+    let tile = paint(0.11, 0.22, 0.25, 0.42)        // 仙門琉璃青瓦 (glazed deep azure-jade clay tiles!)
+    let timber = paint(0.22, 0.16, 0.13, 0.24)      // 斗拱深木
+
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, -0.6, 0.25, 5.5, 5.4, 8, true, false, 0.38, 0.37, 0.34, 0.12)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.25, 0.80, 5.0, 4.95, 8, true, false, 0.48, 0.47, 0.43, 0.14)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.80, 0.95, 5.15, 5.15, 8, true, true, 0.62, 0.60, 0.54, 0.18)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.95, 1.45, 4.15, 4.10, 8, true, false, stone.r, stone.g, stone.b, stone.mat)
+
+    let tier_y: [f32; 3] = [1.45, 5.1, 8.2]
+    let tier_h: [f32; 3] = [3.1, 2.6, 2.2]
+    let tier_rad: [f32; 3] = [3.5, 2.65, 1.9]
+    let roof_rad: [f32; 3] = [5.4, 4.2, 3.1]
+    for t in 0..3u64 {
+        let y0 = tier_y[t]
+        let y1 = y0 + tier_h[t]
+        let rad = tier_rad[t]
+        let core = rad * 0.86f32
+
+        let v0 = cur.vcount
+        let i0 = cur.icount
+        add_lattice_wall(mut cur, mut verts, mut indices, core * 0.924f32, core * 0.383f32, y0, y1)
+        let cx = rad * 0.383f32
+        let cz = rad * 0.924f32
+        add_lathe(mut cur, mut verts, mut indices, vec3(cx, 0.0, cz), 1.0, 1.0, [0.27, y0, 0.29, y0 + 0.12f32, 0.18, y0 + 0.26f32, 0.17, y1 - 0.45f32], 10, 0.0, 0.0, 0.0, lacquer, lacquer)
+        for b in 0..3u64 {
+            let bf = b.to_f32()
+            let reach = 1.0f32 + bf * 0.07f32
+            add_block(mut cur, mut verts, mut indices, vec3(cx * reach, y1 - 0.42f32 + bf * 0.13f32, cz * reach), vec3(0.16f32 + bf * 0.10f32, 0.05, 0.16f32 + bf * 0.10f32), if b == 1 { bronze } else { timber })
+        }
+        let rail = rad * (if t == 0 { 1.12f32 } else { 1.10f32 })
+        let rz = rail * 0.924f32
+        let hw = rail * 0.383f32
+        let rail_c = if t == 0 { stone } else { lacquer }
+        add_block(mut cur, mut verts, mut indices, vec3(hw, y0 + 0.30f32, rz), vec3(0.07, 0.34, 0.07), rail_c)
+        add_ball(mut cur, mut verts, mut indices, vec3(hw, y0 + 0.70f32, rz), vec3(0.09, 0.09, 0.09), 5, bronze)
+        add_block(mut cur, mut verts, mut indices, vec3(0.0, y0 + 0.52f32, rz), vec3(hw, 0.04, 0.045), rail_c)
+        add_block(mut cur, mut verts, mut indices, vec3(0.0, y0 + 0.16f32, rz), vec3(hw, 0.04, 0.035), rail_c)
+        for b in 0..5u64 {
+            add_block(mut cur, mut verts, mut indices, vec3((b.to_f32() - 2.0f32) * hw * 0.36f32, y0 + 0.34f32, rz), vec3(0.028, 0.16, 0.028), rail_c)
+        }
+        let lx = roof_rad[t] * 0.383f32 * 0.97f32
+        let lz = roof_rad[t] * 0.924f32 * 0.97f32
+        add_lantern(mut cur, mut verts, mut indices, lx, y1 - 0.30f32, lz, 0.22f32 - t.to_f32() * 0.03f32)
+        repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 8)
+
+        if t > 0 {
+            let vf = cur.vcount
+            add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, y0 - 0.12f32, y0 + 0.02f32, rad * 1.12f32, rad * 1.14f32, 8, true, true, 0.28, 0.14, 0.10, 0.22)
+            transform_from(cur, mut verts, vf, mat4_trs(v3_zero(), PI / 8.0f32, 0.0, 0.0, 1.0, 1.0, 1.0))
+        }
+        let top_r = if t == 2 { 0.42f32 } else { tier_rad[t + 1] * 1.02f32 }
+        let top_y = if t == 2 { y1 + 2.0f32 } else { y1 + 0.62f32 }
+        let shape = RoofShape { y_eave: y1 - 0.20f32, y_top: top_y, eave_x: roof_rad[t], eave_z: roof_rad[t], top_x: top_r, top_z: top_r, lift: 0.72 }
+        add_roof(mut cur, mut verts, mut indices, shape, 8, PI / 8.0f32, 7, tile, timber, bronze)
+    }
+
+    // Antique bronze temple spire (相輪) with warm golden jewel finial
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(0.0, 12.3, 0.0), 1.0, 1.0,
+        [0.55, 0.0, 0.62, 0.12, 0.40, 0.30, 0.16, 0.42, 0.34, 0.55, 0.34, 0.62, 0.13, 0.74, 0.29, 0.86, 0.29, 0.92, 0.11, 1.04, 0.23, 1.15, 0.23, 1.20, 0.08, 1.32, 0.05, 1.75],
+        16, 0.0, 0.0, 0.0, bronze, bronze,
+    )
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 14.25, 0.0), vec3(0.26, 0.30, 0.26), 10, paint(0.96, 0.78, 0.36, 0.90))
+
+    for i in 0..6u64 {
+        let f = i.to_f32()
+        add_block(mut cur, mut verts, mut indices, vec3(0.0, 1.22f32 - f * 0.24f32, 4.15f32 + f * 0.34f32), vec3(1.05, 0.12, 0.34), stone)
+    }
+    for i in 0..2u64 {
+        let x = if i == 0 { -1.22f32 } else { 1.22f32 }
+        add_tube(mut cur, mut verts, mut indices, [x, 1.62, 3.95, x, 0.95, 5.1, x, 0.28, 6.1, x, 0.35, 6.4], [0.13, 0.13, 0.15, 0.0], 8, 2, 1.2, stone, stone)
+    }
+}
+
+/// Floating Ink-Wash Mountain Peak (水墨懸峰): dark stratified slate rock, autumn-olive meadow summit.
+priv fn build_floating_peak_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let segs: u64 = 40
+    let prof: [f32; 24] = [
+        0.0, -1.85, 0.10, -1.66, 0.19, -1.44, 0.31, -1.22, 0.38, -1.04, 0.52, -0.86,
+        0.58, -0.70, 0.68, -0.52, 0.76, -0.38, 0.90, -0.24, 0.95, -0.14, 1.0, -0.05,
+    ]
+    let v0 = cur.vcount
+    for r in 0..12u64 {
+        let t = r.to_f32() / 11.0f32
+        for s in 0..segs {
+            let a = (s.to_f32() / segs.to_f32()) * TAU
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            let flute = fbm2(ca * 4.2f32 + 9.0f32, sa * 4.2f32 - 3.0f32) - 0.5f32
+            let chip = fbm2(ca * 3.0f32 + prof[r * 2 + 1] * 6.0f32, sa * 3.0f32 + 17.0f32) - 0.5f32
+            let k = 1.0f32 + (flute * 0.9f32 + chip * 0.6f32) * (1.0f32 - t * 0.75f32)
+            let c = mix_paint(paint(0.14, 0.15, 0.17, 0.10), paint(0.42, 0.39, 0.35, 0.08), clampf(t * 0.75f32 + chip * 1.1f32, 0.0, 1.0))
+            push_soft(mut cur, mut verts, vec3(ca * prof[r * 2] * k, prof[r * 2 + 1] + chip * 0.16f32 * (1.0f32 - t), sa * prof[r * 2] * k), c)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v0, segs, true)
+
+    let v1 = cur.vcount
+    let cap_r: [f32; 6] = [0.97, 1.05, 1.02, 0.90, 0.55, 0.0]
+    let cap_y: [f32; 6] = [-0.10, -0.06, -0.01, 0.0, 0.0, 0.0]
+    for r in 0..6u64 {
+        for s in 0..segs {
+            let a = (s.to_f32() / segs.to_f32()) * TAU
+            let n = fbm2(std.f32.cos(a) * 5.0f32 + r.to_f32(), std.f32.sin(a) * 5.0f32 + 4.0f32) - 0.5f32
+            let rag = if r < 3 { n * 0.14f32 } else { 0.0f32 }
+            let drip = if r == 0 { n * 0.22f32 } else { 0.0f32 }
+            // Autumn Qinghe olive-amber summit turf
+            let c = mix_paint(paint(0.24, 0.28, 0.14, 0.05), paint(0.46, 0.40, 0.20, 0.05), clampf(0.5f32 + n * 1.6f32, 0.0, 1.0))
+            push_soft(mut cur, mut verts, vec3(std.f32.cos(a) * (cap_r[r] + rag), cap_y[r] + drip, std.f32.sin(a) * (cap_r[r] + rag)), c)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, v1, segs, true)
+
+    for i in 0..7u64 {
+        let f = i.to_f32()
+        let a = f * 0.9f32 + 0.3f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let sr = 0.50f32 + (i % 3).to_f32() * 0.10f32
+        let len = 0.24f32 + (i % 4).to_f32() * 0.07f32
+        add_lump(mut cur, mut verts, mut indices, vec3(ca * sr, -0.56f32 - len * 0.45f32, sa * sr), vec3(0.17, len, 0.17), 8, 11, 0.45, 2.4, paint(0.14, 0.15, 0.18, 0.10), paint(0.36, 0.34, 0.31, 0.08))
+        let cb = a + 0.45f32
+        let root = vec3(std.f32.cos(cb) * 0.62f32, -0.58, std.f32.sin(cb) * 0.62f32)
+        for c in 0..2u64 {
+            let sp = (c.to_f32() - 0.5f32) * 0.45f32
+            add_crystal(mut cur, mut verts, mut indices, root, vec3(std.f32.cos(cb + sp) * 0.7f32, -1.0f32 + sp.abs() * 0.6f32, std.f32.sin(cb + sp) * 0.7f32), 0.032, 0.22, paint(0.34, 0.66, 0.58, 0.68))
+        }
+        add_lump(mut cur, mut verts, mut indices, vec3(ca * 0.90f32, 0.02, sa * 0.90f32), vec3(0.07f32 + (i % 2).to_f32() * 0.04f32, 0.07, 0.07), 5, 7, 0.5, 2.0, paint(0.24, 0.24, 0.23, 0.08), paint(0.46, 0.44, 0.39, 0.08))
+    }
+    for i in 0..10u64 {
+        let a = i.to_f32() * 0.6283f32 + (i % 3).to_f32() * 0.09f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let len = 0.20f32 + (i % 5).to_f32() * 0.07f32
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [ca * 0.98f32, -0.02, sa * 0.98f32, ca * 1.05f32, -0.10, sa * 1.05f32, ca * 1.03f32, -0.12f32 - len * 0.5f32, sa * 1.03f32, ca * 1.0f32, -0.12f32 - len, sa * 1.0f32],
+            [0.028, 0.032, 0.022, 0.0], vec3(-sa, 0.0, ca), 0.3, 2, paint(0.28, 0.30, 0.16, 0.06), paint(0.18, 0.22, 0.12, 0.06),
+        )
+    }
+}
+
+/// Weathered Cliff Pine (峭壁蒼松): gnarled forked bark & layered fanning pine-needle boughs (zero round blobs!).
+priv fn build_pine_tree_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    // Bark uses mat=0.14 so foliage leaf-cutout strictly skips solid wooden trunks and twigs!
+    let bark_lo = paint(0.15, 0.11, 0.09, 0.14)
+    let bark_hi = paint(0.28, 0.21, 0.16, 0.14)
+    add_tube(mut cur, mut verts, mut indices, [0.0, -0.35, 0.0, 0.06, 0.65, 0.02, 0.32, 1.65, 0.08, 0.10, 2.7, 0.05, -0.12, 3.6, 0.04, 0.20, 4.75, 0.06], [0.42, 0.27, 0.22, 0.18, 0.12, 0.05], 9, 3, 1.0, bark_lo, bark_hi)
+    for i in 0..5u64 {
+        let a = i.to_f32() * 1.2566f32 + 0.3f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        add_tube(mut cur, mut verts, mut indices, [ca * 0.12f32, 0.42, sa * 0.12f32, ca * 0.42f32, 0.14, sa * 0.42f32, ca * 0.88f32, -0.18, sa * 0.88f32], [0.12, 0.09, 0.025], 6, 2, 1.0, bark_hi, bark_lo)
+    }
+    let limb_y: [f32; 6] = [1.8, 2.4, 3.0, 3.5, 4.0, 4.6]
+    let pad: [f32; 24] = [
+        -1.65, 2.45, 0.50, 1.08, 1.80, 2.90, -0.38, 1.15, -0.60, 3.30, -1.35, 1.00,
+        0.82, 3.80, 1.15, 1.00, -1.10, 4.30, 0.28, 1.04, 0.28, 4.95, 0.04, 1.22,
+    ]
+    // Layered dark ink-pine needle sprays (mat=0.06 triggers needle-cluster silhouette cutout + sunlit translucency)
+    let dark = paint(0.05, 0.11, 0.07, 0.06)
+    let mid = paint(0.11, 0.20, 0.12, 0.06)
+    let light = paint(0.20, 0.29, 0.15, 0.07)
+    for i in 0..6u64 {
+        let px = pad[i * 4]
+        let py = pad[i * 4 + 1]
+        let pz = pad[i * 4 + 2]
+        let pr = pad[i * 4 + 3]
+        let ly = limb_y[i]
+        add_tube(mut cur, mut verts, mut indices, [0.08, ly, 0.04, px * 0.46f32, ly + 0.10f32, pz * 0.46f32, px * 0.78f32, py - 0.18f32, pz * 0.78f32, px, py - 0.04f32, pz], [0.10, 0.075, 0.050, 0.020], 6, 2, 1.0, bark_lo, bark_hi)
+        // 3 sub-twigs radiating from each limb, each carrying dense fanning pine-needle boughs
+        for s in 0..3u64 {
+            let sa_ang = (s.to_f32() * 2.0944f32) + i.to_f32() * 0.9f32
+            let tx = px + std.f32.cos(sa_ang) * pr * 0.45f32
+            let ty = py + (s.to_f32() - 1.0f32) * 0.14f32
+            let tz = pz + std.f32.sin(sa_ang) * pr * 0.45f32
+            add_tube(mut cur, mut verts, mut indices, [px * 0.82f32, py - 0.14f32, pz * 0.82f32, tx, ty - 0.05f32, tz], [0.040, 0.016], 5, 1, 1.0, bark_lo, bark_hi)
+            for k in 0..7u64 {
+                let a = k.to_f32() * 0.8976f32 + sa_ang
+                let ca = std.f32.cos(a)
+                let sa = std.f32.sin(a)
+                let len = pr * (0.62f32 + (k % 3).to_f32() * 0.14f32)
+                let rise = 0.06f32 + (k % 2).to_f32() * 0.12f32
+                let c_hi = if k % 2 == 0 { light } else { mid }
+                add_ribbon(
+                    mut cur, mut verts, mut indices,
+                    [tx, ty - 0.04f32, tz, tx + ca * len * 0.55f32, ty + rise, tz + sa * len * 0.55f32, tx + ca * len, ty + rise * 0.35f32, tz + sa * len],
+                    [0.14, 0.34, 0.12], vec3(-sa, 0.18, ca), 0.16, 2, dark, c_hi,
+                )
+            }
+        }
+    }
+}
+
+/// Qinghe Autumn Crimson Maple Tree (清河紅楓古樹): gnarled branching limbs draped in hundreds of crisp layered maple leaf fans!
+priv fn build_maple_tree_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    // Bark mat=0.14 stays solid; leaf-fan sprays use mat=0.06 for serrated autumn maple leaf cutout + dappled shadows!
+    let bark_lo = paint(0.13, 0.09, 0.08, 0.14)
+    let bark_hi = paint(0.24, 0.17, 0.14, 0.14)
+    // Sinuous leaning dark trunk with exposed mossy surface roots
+    add_tube(mut cur, mut verts, mut indices, [0.0, -0.35, 0.0, -0.06, 0.72, 0.04, 0.22, 1.75, 0.12, 0.40, 2.75, 0.04, 0.18, 3.82, -0.08, -0.04, 4.85, -0.10], [0.40, 0.27, 0.22, 0.17, 0.12, 0.045], 9, 3, 1.0, bark_lo, bark_hi)
+    for i in 0..5u64 {
+        let a = i.to_f32() * 1.2566f32 + 0.35f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        add_tube(mut cur, mut verts, mut indices, [ca * 0.10f32, 0.38, sa * 0.10f32, ca * 0.44f32, 0.12, sa * 0.44f32, ca * 0.86f32, -0.18, sa * 0.86f32], [0.12, 0.085, 0.022], 6, 2, 1.0, bark_hi, bark_lo)
+    }
+    let limb_y: [f32; 7] = [1.85, 2.35, 2.95, 3.45, 3.95, 4.45, 4.75]
+    let canopy: [f32; 28] = [
+        -1.75, 2.70, 0.62, 1.15,  1.88, 3.12, -0.42, 1.22, -0.68, 3.58, -1.52, 1.10,
+        1.05, 4.02, 1.25, 1.08,  -1.22, 4.52, 0.32, 1.12,   0.18, 5.22, -0.12, 1.28,
+        0.92, 4.75, -0.92, 1.02,
+    ]
+    // Yellow Maple Valley golden-amber & sunset-orange autumn maple canopy (黃楓古樹)
+    let burgundy = paint(0.36, 0.12, 0.04, 0.06)
+    let crimson = paint(0.74, 0.34, 0.06, 0.06)
+    let vermilion = paint(0.92, 0.58, 0.10, 0.07)
+    let amber = paint(0.98, 0.76, 0.20, 0.07)
+    for i in 0..7u64 {
+        let px = canopy[i * 4]
+        let py = canopy[i * 4 + 1]
+        let pz = canopy[i * 4 + 2]
+        let pr = canopy[i * 4 + 3]
+        let ly = limb_y[i]
+        // Primary spreading limb with visible elbow bend
+        add_tube(mut cur, mut verts, mut indices, [0.16, ly, 0.04, px * 0.48f32, ly + 0.24f32, pz * 0.48f32, px * 0.80f32, py - 0.24f32, pz * 0.80f32, px, py - 0.06f32, pz], [0.095, 0.068, 0.046, 0.020], 6, 2, 1.0, bark_lo, bark_hi)
+        // 3 fine spreading secondary twigs per limb, each exploding into crisp angled maple leaf fans
+        for s in 0..3u64 {
+            let sa_ang = (s.to_f32() * 2.0944f32) + i.to_f32() * 1.1f32
+            let tx = px + std.f32.cos(sa_ang) * pr * 0.46f32
+            let ty = py + ((s.to_f32() - 1.0f32) * 0.20f32)
+            let tz = pz + std.f32.sin(sa_ang) * pr * 0.46f32
+            add_tube(mut cur, mut verts, mut indices, [px * 0.82f32, py - 0.18f32, pz * 0.82f32, tx, ty - 0.08f32, tz], [0.036, 0.014], 5, 1, 1.0, bark_lo, bark_hi)
+            for k in 0..8u64 {
+                let a = k.to_f32() * 0.7854f32 + sa_ang * 0.7f32
+                let ca = std.f32.cos(a)
+                let sa = std.f32.sin(a)
+                let len = pr * (0.58f32 + (k % 3).to_f32() * 0.18f32)
+                let droop = if k % 3 == 0 { -0.24f32 } else if k % 3 == 1 { 0.18f32 } else { 0.02f32 }
+                let tilt_y = 0.22f32 + (k % 2).to_f32() * 0.34f32
+                let c_lo = if k % 3 == 0 { burgundy } else { crimson }
+                let c_hi = if (i + k) % 3 == 0 { amber } else if (i + k) % 2 == 0 { vermilion } else { crimson }
+                add_ribbon(
+                    mut cur, mut verts, mut indices,
+                    [tx, ty - 0.02f32, tz, tx + ca * len * 0.55f32, ty + 0.16f32 + droop * 0.35f32, tz + sa * len * 0.55f32, tx + ca * len, ty + droop, tz + sa * len],
+                    [0.16, 0.42, 0.18], vec3(-sa, tilt_y, ca), 0.20, 2, c_lo, c_hi,
+                )
+            }
+        }
+    }
+}
+
+/// Wuxia Slender Bamboo Grove Cluster (清河墨竹林): 7 segmented arching bamboo culms with dense cascading leaf sprays.
+priv fn build_bamboo_grove_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let culm_lo = paint(0.14, 0.23, 0.12, 0.28)
+    let culm_hi = paint(0.28, 0.42, 0.20, 0.32)
+    let node_c = paint(0.40, 0.44, 0.26, 0.24)
+    let leaf_lo = paint(0.09, 0.19, 0.10, 0.06)
+    let leaf_hi = paint(0.24, 0.37, 0.17, 0.07)
+
+    let stalks: [f32; 28] = [
+        0.0, 0.0, 7.8, 0.38, -0.75, 0.35, 7.0, -0.42, 0.80, -0.30, 7.4, 0.48,
+        -0.45, -0.70, 6.2, -0.32, 0.55, 0.72, 6.6, 0.40, -1.05, -0.15, 5.5, -0.46,
+        0.25, -0.95, 6.0, 0.30,
+    ]
+    for i in 0..7u64 {
+        let bx = stalks[i * 4]
+        let bz = stalks[i * 4 + 1]
+        let h = stalks[i * 4 + 2]
+        let bend = stalks[i * 4 + 3]
+        let r0 = 0.072f32 + (i % 2).to_f32() * 0.015f32
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [bx, -0.2, bz, bx + bend * 0.12f32, h * 0.34f32, bz + bend * 0.08f32, bx + bend * 0.45f32, h * 0.68f32, bz + bend * 0.25f32, bx + bend * 1.15f32, h, bz + bend * 0.58f32],
+            [r0, r0 * 0.86f32, r0 * 0.65f32, r0 * 0.30f32], 7, 3, 1.0, culm_lo, culm_hi,
+        )
+        // Raised bamboo segment rings (竹節)
+        for n in 1..6u64 {
+            let t = n.to_f32() / 6.0f32
+            let nx = bx + bend * t * t * 1.05f32
+            let ny = h * t
+            let nz = bz + bend * t * t * 0.52f32
+            add_ball(mut cur, mut verts, mut indices, vec3(nx, ny, nz), vec3(r0 * 1.12f32, 0.025, r0 * 1.12f32), 5, node_c)
+        }
+        // Rich cascading bamboo leaf clusters across upper half
+        for lf in 0..8u64 {
+            let lt = 0.46f32 + lf.to_f32() * 0.075f32
+            let lx = bx + bend * lt * lt * 1.1f32
+            let ly = h * lt
+            let lz = bz + bend * lt * lt * 0.55f32
+            let a = (i * 7 + lf).to_f32() * 1.24f32
+            let ca = std.f32.cos(a)
+            let sa = std.f32.sin(a)
+            add_ribbon(
+                mut cur, mut verts, mut indices,
+                [lx, ly, lz, lx + ca * 0.46f32, ly + 0.14f32, lz + sa * 0.46f32, lx + ca * 0.98f32, ly - 0.02f32, lz + sa * 0.98f32, lx + ca * 1.44f32, ly - 0.32f32, lz + sa * 1.44f32],
+                [0.03, 0.14, 0.12, 0.0], vec3(-sa, 0.15, ca), 0.18, 2, leaf_lo, leaf_hi,
+            )
+        }
+    }
+}
+
+/// Weathered Song Stone Lantern (古剎石燈籠): mossy stone pedestal, carved hexagonal candle box & curved roof.
+priv fn build_stone_lantern_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let stone_lo = paint(0.32, 0.31, 0.28, 0.12)
+    let stone_hi = paint(0.54, 0.52, 0.46, 0.14)
+    let flame = paint(1.0, 0.72, 0.28, 0.96)
+    // Stepped hexagonal plinth & shaft
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, -0.2, 0.22, 0.62, 0.54, 6, true, false, stone_lo.r, stone_lo.g, stone_lo.b, stone_lo.mat)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.22, 1.38, 0.24, 0.19, 6, true, false, stone_hi.r, stone_hi.g, stone_hi.b, stone_hi.mat)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 1.38, 1.62, 0.22, 0.50, 6, true, true, stone_lo.r, stone_lo.g, stone_lo.b, stone_lo.mat)
+    // Warm glowing candle chamber + 6 corner stone mullions
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 1.62, 2.22, 0.30, 0.30, 6, true, false, flame.r, flame.g, flame.b, flame.mat)
+    for i in 0..6u64 {
+        let a = (i.to_f32() / 6.0f32) * TAU
+        let px = std.f32.cos(a) * 0.36f32
+        let pz = std.f32.sin(a) * 0.36f32
+        add_frustum(mut cur, mut verts, mut indices, px, pz, 1.62, 2.24, 0.055, 0.055, 5, false, false, stone_lo.r, stone_lo.g, stone_lo.b, stone_lo.mat)
+    }
+    // Carved hexagonal Song stone pagoda cap & lotus finial
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(0.0, 2.18, 0.0), 1.0, 1.0,
+        [0.34, 0.0, 0.72, 0.06, 0.74, 0.14, 0.56, 0.24, 0.36, 0.38, 0.16, 0.52, 0.0, 0.58],
+        6, 0.0, 0.0, 0.0, stone_lo, stone_hi,
+    )
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 2.84, 0.0), vec3(0.11, 0.14, 0.11), 6, stone_hi)
+}
+
+/// Swaying Autumn Wild Reeds & Golden Grass Clump (風起蘆葦秋草).
+priv fn build_reed_clump_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let base_c = paint(0.32, 0.29, 0.14, 0.06)
+    let gold_c = paint(0.68, 0.56, 0.26, 0.08)
+    let plume = paint(0.86, 0.80, 0.64, 0.12)
+
+    for i in 0..14u64 {
+        let a = i.to_f32() * 0.4488f32 + (i % 3).to_f32() * 0.12f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let rad = 0.08f32 + (i % 4).to_f32() * 0.16f32
+        let h = 1.05f32 + (i % 5).to_f32() * 0.22f32
+        let lean = 0.42f32 + (i % 3).to_f32() * 0.18f32
+        let bx = ca * rad
+        let bz = sa * rad
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [bx, -0.08, bz, bx + ca * lean * 0.35f32, h * 0.42f32, bz + sa * lean * 0.35f32, bx + ca * lean * 0.85f32, h * 0.80f32, bz + sa * lean * 0.85f32, bx + ca * lean * 1.25f32, h * 0.96f32, bz + sa * lean * 1.25f32],
+            [0.055, 0.050, 0.032, 0.0], vec3(-sa, 0.0, ca), 0.15, 2, base_c, gold_c,
+        )
+        // Feathery reed flower plume on taller stalks (蘆花)
+        if i % 3 == 0 {
+            add_tube(
+                mut cur, mut verts, mut indices,
+                [bx + ca * lean * 0.82f32, h * 0.78f32, bz + sa * lean * 0.82f32, bx + ca * lean * 1.15f32, h * 0.98f32, bz + sa * lean * 1.15f32, bx + ca * lean * 1.48f32, h * 1.04f32, bz + sa * lean * 1.48f32],
+                [0.020, 0.072, 0.0], 6, 2, 1.0, gold_c, plume,
+            )
+        }
+    }
+}
+
+/// Curved Song Wooden Arch Footbridge (曲橋古渡): spans X in [-5.8, +5.8] with weathered timber & rails.
+priv fn build_bridge_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let timber = paint(0.28, 0.19, 0.13, 0.16)
+    let plank_hi = paint(0.40, 0.30, 0.21, 0.16)
+    let lacquer = paint(0.46, 0.14, 0.11, 0.28)
+    let bronze = paint(0.72, 0.56, 0.28, 0.60)
+    let stone = paint(0.44, 0.43, 0.39, 0.14)
+
+    // Seamless arched bridge deck: 26 tangent-sloped overlapping timber planks + twin curved arch beams
+    let steps: u64 = 26
+    for i in 0..steps {
+        let t = (i.to_f32() + 0.5f32) / steps.to_f32()
+        let x = lerpf(-5.6f32, 5.6f32, t)
+        let arch = std.f32.sin(t * PI) * 1.65f32
+        let slope = std.f32.atan2(std.f32.cos(t * PI) * 1.65f32 * PI, 11.2f32)
+        let col = if i % 2 == 0 { timber } else { plank_hi }
+        let vp = cur.vcount
+        add_block(mut cur, mut verts, mut indices, v3_zero(), vec3(0.25, 0.10, 1.48), col)
+        transform_from(cur, mut verts, vp, mat4_trs(vec3(x, arch, 0.0), 0.0, 0.0, slope, 1.0, 1.0, 1.0))
+    }
+    // Continuous curved heavy timber stringer beams beneath both bridge deck edges
+    for side in 0..2u64 {
+        let sz = if side == 0 { -1.28f32 } else { 1.28f32 }
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [-5.6, -0.14, sz, -2.8, 1.02, sz, 0.0, 1.50, sz, 2.8, 1.02, sz, 5.6, -0.14, sz],
+            [0.18, 0.20, 0.22, 0.20, 0.18], 8, 4, 0.85, timber, plank_hi,
+        )
+    }
+    // Support stone piers at both banks & timber pilings in water
+    for i in 0..4u64 {
+        let px = -4.6f32 + i.to_f32() * 3.06f32
+        let t = (px + 5.6f32) / 11.2f32
+        let arch = std.f32.sin(t * PI) * 1.65f32
+        for side in 0..2u64 {
+            let sz = if side == 0 { -1.25f32 } else { 1.25f32 }
+            add_frustum(mut cur, mut verts, mut indices, px, sz, -1.8, arch, 0.18, 0.15, 8, false, false, stone.r, stone.g, stone.b, stone.mat)
+        }
+    }
+    // Twin arched vermilion handrails & balusters
+    for side in 0..2u64 {
+        let sz = if side == 0 { -1.36f32 } else { 1.36f32 }
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [-5.6, 0.92, sz, -2.8, 1.98, sz, 0.0, 2.52, sz, 2.8, 1.98, sz, 5.6, 0.92, sz],
+            [0.075, 0.075, 0.075, 0.075, 0.075], 7, 4, 1.0, lacquer, lacquer,
+        )
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [-5.6, 0.48, sz, -2.8, 1.54, sz, 0.0, 2.08, sz, 2.8, 1.54, sz, 5.6, 0.48, sz],
+            [0.048, 0.048, 0.048, 0.048, 0.048], 6, 4, 1.0, timber, timber,
+        )
+        for p in 0..7u64 {
+            let t = p.to_f32() / 6.0f32
+            let px = lerpf(-5.5f32, 5.5f32, t)
+            let arch = std.f32.sin(t * PI) * 1.65f32
+            add_block(mut cur, mut verts, mut indices, vec3(px, arch + 0.52f32, sz), vec3(0.08, 0.52, 0.08), lacquer)
+            add_ball(mut cur, mut verts, mut indices, vec3(px, arch + 1.08f32, sz), vec3(0.11, 0.11, 0.11), 6, bronze)
+        }
+    }
+}
+
+/// Tattered Yanyun Frontier War Banner (燕雲殘旗): leaning battlefield spear planted in dark stones.
+priv fn build_war_banner_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let wood = paint(0.22, 0.15, 0.11, 0.18)
+    let iron = paint(0.32, 0.30, 0.30, 0.62)
+    let cloth_hi = paint(0.56, 0.11, 0.10, 0.22)
+    let cloth_lo = paint(0.16, 0.06, 0.07, 0.18)
+    let rock = paint(0.24, 0.22, 0.22, 0.10)
+
+    // Rock cairn base
+    add_lump(mut cur, mut verts, mut indices, vec3(0.0, 0.12, 0.0), vec3(0.65, 0.26, 0.60), 6, 10, 0.42, 2.4, rock, paint(0.38, 0.35, 0.32, 0.10))
+    // Leaning spear pole & crossbar
+    add_tube(mut cur, mut verts, mut indices, [0.0, 0.0, 0.0, 0.08, 2.1, 0.04, 0.18, 4.4, 0.10], [0.055, 0.048, 0.036], 8, 2, 1.0, wood, wood)
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.18, 4.38, 0.10), vec3(0.04, 1.0, 0.02), 0.085, 0.62, iron)
+    add_tube(mut cur, mut verts, mut indices, [0.16, 4.02, 0.10, 0.85, 4.08, 0.12, 1.52, 3.96, 0.14], [0.036, 0.032, 0.020], 6, 2, 1.0, wood, iron)
+    // Shredded fluttering crimson war-banner cloth
+    add_ribbon(
+        mut cur, mut verts, mut indices,
+        [0.82, 4.02, 0.12, 0.90, 3.25, 0.34, 0.84, 2.38, 0.14, 0.94, 1.50, 0.42, 0.88, 0.92, 0.26],
+        [0.52, 0.50, 0.44, 0.32, 0.0], vec3(1.0, 0.0, 0.0), 0.08, 4, cloth_hi, cloth_lo,
+    )
+}
+
+/// Mossy stone & autumn grass bed for spirit herbs.
+priv fn add_herb_bed(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    add_lump(mut cur, mut verts, mut indices, vec3(0.0, -0.06, 0.0), vec3(0.55, 0.18, 0.55), 8, 20, 0.30, 2.0, paint(0.24, 0.24, 0.22, 0.08), paint(0.28, 0.34, 0.20, 0.08))
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    add_ribbon(mut cur, mut verts, mut indices, [0.30, 0.0, 0.0, 0.46, 0.22, 0.02, 0.66, 0.32, 0.06, 0.86, 0.22, 0.12], [0.05, 0.08, 0.06, 0.0], vec3(0.0, 0.0, 1.0), 0.4, 2, paint(0.16, 0.28, 0.14, 0.10), paint(0.46, 0.56, 0.26, 0.16))
+    repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 7)
+}
+
+/// Jade Marrow Mushroom (玉髓芝): tiered lingzhi caps with subtle celadon bioluminescence.
+priv fn build_spirit_herb_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    add_herb_bed(mut cur, mut verts, mut indices)
+    let caps: [f32; 20] = [
+        0.02, 0.92, 0.0, 0.46, -0.34, 0.60, 0.14, 0.32, 0.33, 0.52, 0.20, 0.30, 0.10, 0.38, -0.36, 0.26, -0.20, 0.30, -0.30, 0.20,
+    ]
+    for i in 0..5u64 {
+        let x = caps[i * 4]
+        let y = caps[i * 4 + 1]
+        let z = caps[i * 4 + 2]
+        let s = caps[i * 4 + 3]
+        add_tube(mut cur, mut verts, mut indices, [x * 0.2f32, 0.0, z * 0.2f32, x * 0.45f32, y * 0.45f32, z * 0.45f32, x, y, z], [0.08, 0.055, 0.07], 8, 3, 1.0, paint(0.36, 0.26, 0.18, 0.25), paint(0.66, 0.82, 0.66, 0.45))
+        let vc = cur.vcount
+        add_lathe(
+            mut cur, mut verts, mut indices, v3_zero(), 1.0, 0.88,
+            [0.0, -0.04, 0.70, -0.06, 1.0, 0.04, 0.99, 0.14, 0.80, 0.24, 0.74, 0.22, 0.52, 0.33, 0.46, 0.31, 0.22, 0.40, 0.0, 0.42],
+            24, 5.0, 0.06, 0.0, paint(0.24, 0.58, 0.44, 0.48), paint(0.10, 0.30, 0.24, 0.38),
+        )
+        transform_from(cur, mut verts, vc, mat4_trs(vec3(x, y, z), 0.0, 0.0, 0.0, s, s, s))
+    }
+    for i in 0..5u64 {
+        let a = i.to_f32() * 1.2566f32
+        add_ball(mut cur, mut verts, mut indices, vec3(0.02f32 + std.f32.cos(a) * 0.36f32, 1.05, std.f32.sin(a) * 0.32f32), vec3(0.035, 0.035, 0.035), 5, paint(0.92, 0.96, 0.68, 0.96))
+    }
+}
+
+/// Purple Monkey Flower (紫猴花): deep velvet violet petals with golden stamens.
+priv fn build_violet_flower_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    add_herb_bed(mut cur, mut verts, mut indices)
+    let green = paint(0.14, 0.28, 0.16, 0.10)
+    add_tube(mut cur, mut verts, mut indices, [0.0, 0.0, 0.0, 0.05, 0.30, 0.02, 0.0, 0.60, 0.0], [0.05, 0.04, 0.06], 8, 3, 1.0, green, green)
+    let deep = paint(0.34, 0.12, 0.46, 0.32)
+    let pale = paint(0.84, 0.52, 0.88, 0.78)
+    for layer in 0..3u64 {
+        let f = layer.to_f32()
+        let out = 0.62f32 - f * 0.16f32
+        let rise = 0.18f32 + f * 0.16f32
+        let v0 = cur.vcount
+        let i0 = cur.icount
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [0.0, 0.0, 0.03, 0.0, rise * 0.5f32, out * 0.45f32, 0.0, rise, out * 0.85f32, 0.0, rise * 0.95f32 - 0.03f32, out * 1.1f32],
+            [0.04, 0.17, 0.16, 0.0], vec3(1.0, 0.0, 0.0), 0.35, 3, deep, pale,
+        )
+        repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 7)
+        transform_from(cur, mut verts, v0, mat4_trs(vec3(0.0, 0.58f32 + f * 0.03f32, 0.0), f * 0.45f32, 0.0, 0.0, 1.0, 1.0, 1.0))
+    }
+    for i in 0..7u64 {
+        let a = i.to_f32() * 0.8976f32
+        let x = std.f32.cos(a)
+        let z = std.f32.sin(a)
+        add_tube(mut cur, mut verts, mut indices, [x * 0.03f32, 0.62, z * 0.03f32, x * 0.07f32, 0.84, z * 0.07f32, x * 0.13f32, 0.98, z * 0.13f32], [0.012, 0.010, 0.010], 5, 2, 1.0, paint(0.76, 0.50, 0.78, 0.45), paint(0.96, 0.80, 0.34, 0.88))
+        add_ball(mut cur, mut verts, mut indices, vec3(x * 0.13f32, 1.0, z * 0.13f32), vec3(0.03, 0.03, 0.03), 5, paint(1.0, 0.86, 0.38, 0.96))
+    }
+    for i in 0..2u64 {
+        let s = if i == 0 { 1.0f32 } else { -1.0f32 }
+        add_tube(mut cur, mut verts, mut indices, [0.0, 0.10, 0.0, s * 0.26f32, 0.34, s * 0.12f32, s * 0.36f32, 0.54, s * 0.16f32], [0.03, 0.025, 0.03], 6, 2, 1.0, green, green)
+        add_lathe(mut cur, mut verts, mut indices, vec3(s * 0.36f32, 0.52, s * 0.16f32), 1.0, 1.0, [0.03, 0.0, 0.085, 0.07, 0.07, 0.15, 0.0, 0.26], 10, 5.0, 0.2, 0.0, deep, pale)
+    }
+}
+
+/// Celestial Spirit Fruit (天靈果): bonsai bearing glowing amber-gold fruit.
+priv fn build_golden_fruit_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    add_herb_bed(mut cur, mut verts, mut indices)
+    let bark = paint(0.28, 0.19, 0.13, 0.10)
+    add_tube(mut cur, mut verts, mut indices, [0.0, -0.05, 0.0, 0.14, 0.25, 0.03, -0.06, 0.52, -0.02, 0.04, 0.88, 0.0], [0.13, 0.08, 0.06, 0.03], 8, 4, 1.0, bark, bark)
+    let tips: [f32; 15] = [0.42, 0.78, 0.12, -0.44, 0.66, 0.16, 0.08, 1.06, -0.04, -0.12, 0.72, -0.42, 0.18, 0.58, 0.42]
+    for i in 0..5u64 {
+        let x = tips[i * 3]
+        let y = tips[i * 3 + 1]
+        let z = tips[i * 3 + 2]
+        add_tube(mut cur, mut verts, mut indices, [0.02, y * 0.62f32, 0.0, x * 0.5f32, y * 0.92f32, z * 0.5f32, x, y, z], [0.04, 0.03, 0.02], 6, 2, 1.0, bark, bark)
+        let v0 = cur.vcount
+        let i0 = cur.icount
+        add_ribbon(mut cur, mut verts, mut indices, [0.0, 0.0, 0.0, 0.0, 0.07, 0.11, 0.0, 0.04, 0.26], [0.01, 0.07, 0.0], vec3(1.0, 0.0, 0.0), 0.35, 3, paint(0.14, 0.30, 0.14, 0.10), paint(0.46, 0.58, 0.24, 0.22))
+        repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 6)
+        transform_from(cur, mut verts, v0, mat4_trs(vec3(x, y, z), i.to_f32(), 0.0, 0.0, 1.0, 1.0, 1.0))
+        add_lathe(mut cur, mut verts, mut indices, vec3(x, y - 0.24f32, z), 1.0, 1.0, [0.0, 0.0, 0.07, 0.01, 0.12, 0.07, 0.125, 0.12, 0.09, 0.18, 0.03, 0.21, 0.0, 0.20], 14, 6.0, 0.05, 0.0, paint(0.96, 0.56, 0.14, 0.88), paint(1.0, 0.88, 0.42, 0.96))
+    }
+}
+
+/// Weathered Song Boundary & Sealing Stele (燕雲古界碑 / 鎮靈石碑): mossy carved stone tablet with subtle inlaid runes.
+priv fn build_monolith_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let rune = paint(0.92, 0.80, 0.46, 0.84)
+    let trim = paint(0.48, 0.44, 0.38, 0.30)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, -0.4, 0.28, 1.66, 1.56, 8, true, false, 0.34, 0.33, 0.30, 0.12)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.28, 0.52, 1.38, 1.32, 8, true, false, 0.42, 0.41, 0.37, 0.14)
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    add_ribbon(mut cur, mut verts, mut indices, [0.0, 0.50, 0.84, 0.0, 0.60, 1.14, 0.0, 0.84, 1.22, 0.0, 1.02, 1.12], [0.22, 0.34, 0.26, 0.0], vec3(1.0, 0.0, 0.0), -0.25, 3, paint(0.28, 0.27, 0.25, 0.16), paint(0.56, 0.54, 0.48, 0.24))
+    repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 10)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.5, 4.3, 0.94, 0.72, 6, false, false, 0.26, 0.26, 0.25, 0.16)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 4.3, 4.62, 0.72, 0.40, 6, true, false, 0.34, 0.33, 0.31, 0.18)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 1.10, 1.28, 0.98, 0.97, 6, true, true, trim.r, trim.g, trim.b, trim.mat)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 4.02, 4.20, 0.82, 0.81, 6, true, true, trim.r, trim.g, trim.b, trim.mat)
+    for f in 0..6u64 {
+        let vf = cur.vcount
+        for g in 0..3u64 {
+            let y = 1.75f32 + g.to_f32() * 0.78f32
+            let face = lerpf(0.94f32, 0.72f32, (y - 0.5f32) / 3.8f32) * 0.866f32
+            for s in 0..5u64 {
+                let h = hash_grid((f * 7 + g * 3).to_i32(), (s * 5 + g).to_i32())
+                let half = if h > 0.35f32 { vec3(0.05f32 + h * 0.14f32, 0.020, 0.026) } else { vec3(0.020, 0.09f32 + h * 0.23f32, 0.026) }
+                add_block(mut cur, mut verts, mut indices, vec3((h - 0.5f32) * 0.11f32, y + (s.to_f32() - 2.0f32) * 0.115f32, face), half, rune)
+            }
+        }
+        transform_from(cur, mut verts, vf, mat4_trs(v3_zero(), f.to_f32() * PI / 3.0f32, 0.0, 0.0, 1.0, 1.0, 1.0))
+    }
+    // Carved stone stele capstone & subtle crystal core
+    let glow = paint(0.86, 0.82, 0.72, 0.76)
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 5.25, 0.0), vec3(0.0, 1.0, 0.0), 0.30, 0.95, glow)
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 5.25, 0.0), vec3(0.0, -1.0, 0.0), 0.30, 0.52, glow)
+}
+
+/// Palm Heaven Bottle (掌天瓶): glossy Song Longquan emerald-celadon spirit gourd wrapped in hammered gold vines & leaves!
+priv fn build_bottle_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let bronze = paint(0.76, 0.60, 0.26, 0.68)
+    add_lathe(
+        mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0,
+        [0.0, 0.0, 0.15, 0.0, 0.16, 0.04, 0.13, 0.06, 0.24, 0.16, 0.30, 0.30, 0.29, 0.44, 0.20, 0.58, 0.11, 0.68, 0.085, 0.80, 0.10, 0.90, 0.15, 0.98, 0.155, 1.02, 0.09, 1.03],
+        24, 0.0, 0.0, 0.0, paint(0.08, 0.32, 0.22, 0.48), paint(0.22, 0.56, 0.40, 0.58),
+    )
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    let vine: [f32; 21] = [
+        0.0, 0.08, 0.17, 0.20, 0.20, 0.18, 0.302, 0.32, 0.02, 0.24, 0.44, -0.165, 0.02, 0.55, -0.225, -0.11, 0.66, -0.06, -0.06, 0.80, 0.065,
+    ]
+    add_tube(mut cur, mut verts, mut indices, vine, [0.010, 0.018, 0.020, 0.018, 0.015, 0.012, 0.0], 6, 4, 1.0, bronze, paint(0.44, 0.72, 0.46, 0.64))
+    add_ball(mut cur, mut verts, mut indices, vec3(0.27, 0.25, 0.14), vec3(0.035, 0.055, 0.035), 6, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.27, 0.40, -0.10), vec3(0.030, 0.050, 0.030), 6, bronze)
+    repeat_yaw(mut cur, mut verts, mut indices, v0, i0, 3)
+    add_lathe(mut cur, mut verts, mut indices, vec3(0.0, 0.70, 0.0), 1.0, 1.0, [0.105, 0.0, 0.125, 0.02, 0.105, 0.045], 16, 0.0, 0.0, 0.0, bronze, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 1.09, 0.0), vec3(0.085, 0.095, 0.085), 10, paint(0.92, 0.82, 0.42, 0.86))
+}
+
+/// Wide wispy Song mountain valley cloud-sea stratus bank (流雲嵐氣): flat elongated mist wisps, NOT puffy balls!
+priv fn build_cloud_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let wisps: [f32; 28] = [
+        0.0, 0.0, 0.0, 2.8,    -2.6, -0.08, 0.4, 2.2,   2.7, -0.05, -0.3, 2.3,
+        -4.8, -0.14, 0.1, 1.5,  5.0, -0.12, 0.2, 1.6,   0.9, 0.22, 0.5, 1.8,
+        -1.2, 0.18, -0.5, 1.7,
+    ]
+    for i in 0..7u64 {
+        let s = wisps[i * 4 + 3]
+        add_lump(
+            mut cur, mut verts, mut indices,
+            vec3(wisps[i * 4], wisps[i * 4 + 1], wisps[i * 4 + 2]),
+            vec3(s * 1.45f32, s * 0.20f32, s * 0.82f32),
+            7, 14, 0.24, 1.8,
+            paint(0.46, 0.44, 0.48, 0.12),
+            paint(0.95, 0.80, 0.62, 0.14),
+        )
+    }
+}
+
+/// Yellow Maple Valley Sect Mountain Paifang Gate (黃楓谷山門牌坊): pale carved jade-stone columns, cinnabar beams & azure-jade tiles.
+priv fn build_altar_arch_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let stone = paint(0.64, 0.66, 0.63, 0.16)
+    let carved = paint(0.48, 0.50, 0.48, 0.14)
+    let bronze = paint(0.78, 0.62, 0.28, 0.66)
+    let lacquer = paint(0.44, 0.16, 0.12, 0.30)
+    let timber = paint(0.19, 0.16, 0.14, 0.26)
+    let tile = paint(0.11, 0.22, 0.25, 0.42)
+
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    let col_x: [f32; 2] = [3.2, 5.7]
+    let col_h: [f32; 2] = [6.4, 4.5]
+    for c in 0..2u64 {
+        let x = col_x[c]
+        let h = col_h[c]
+        add_block(mut cur, mut verts, mut indices, vec3(x, -0.85, 0.0), vec3(0.62, 1.15, 0.85), carved)
+        add_lathe(mut cur, mut verts, mut indices, vec3(x, 0.0, 0.0), 1.0, 1.0, [0.52, 0.28, 0.56, 0.42, 0.42, 0.62, 0.36, 0.80, 0.34, h], 14, 0.0, 0.0, 0.0, stone, stone)
+        for d in 0..2u64 {
+            let z = if d == 0 { 0.62f32 } else { -0.62f32 }
+            add_ball(mut cur, mut verts, mut indices, vec3(x, 0.72, z), vec3(0.20, 0.46, 0.46), 10, stone)
+            add_ball(mut cur, mut verts, mut indices, vec3(x, 0.72, z), vec3(0.24, 0.18, 0.18), 6, bronze)
+        }
+        add_lathe(mut cur, mut verts, mut indices, vec3(x, h - 0.9f32, 0.0), 1.0, 1.0, [0.37, 0.0, 0.42, 0.06, 0.42, 0.14, 0.37, 0.20], 14, 0.0, 0.0, 0.0, bronze, bronze)
+    }
+    add_block(mut cur, mut verts, mut indices, vec3(4.45, 3.35, 0.0), vec3(1.5, 0.17, 0.26), lacquer)
+    add_block(mut cur, mut verts, mut indices, vec3(4.45, 3.72, 0.0), vec3(1.2, 0.20, 0.12), timber)
+    add_block(mut cur, mut verts, mut indices, vec3(4.45, 4.10, 0.0), vec3(1.6, 0.18, 0.30), lacquer)
+    for b in 0..4u64 {
+        add_block(mut cur, mut verts, mut indices, vec3(3.65f32 + b.to_f32() * 0.55f32, 4.42, 0.0), vec3(0.12, 0.15, 0.44), if b % 2 == 0 { timber } else { bronze })
+    }
+    let vr = cur.vcount
+    let side = RoofShape { y_eave: 4.58, y_top: 5.35, eave_x: 2.35, eave_z: 1.35, top_x: 1.65, top_z: 0.05, lift: 0.44 }
+    add_roof(mut cur, mut verts, mut indices, side, 4, PI * 0.25f32, 8, tile, timber, bronze)
+    transform_from(cur, mut verts, vr, mat4_trs(vec3(4.55, 0.0, 0.0), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0))
+    add_lantern(mut cur, mut verts, mut indices, 2.35, 4.30, 0.0, 0.26)
+    add_tube(mut cur, mut verts, mut indices, [2.95, 4.20, 0.0, 2.60, 4.55, 0.0, 2.10, 4.78, 0.0, 1.75, 4.72, 0.0], [0.14, 0.15, 0.12, 0.0], 8, 3, 0.7, bronze, bronze)
+    mirror_x(mut cur, mut verts, mut indices, v0, i0)
+
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 4.98, 0.0), vec3(3.7, 0.20, 0.32), lacquer)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 5.55, 0.0), vec3(2.95, 0.36, 0.14), timber)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 6.12, 0.0), vec3(3.9, 0.22, 0.36), lacquer)
+    for i in 0..8u64 {
+        let x = -2.7f32 + i.to_f32() * 0.771f32
+        if x.abs() > 1.3f32 {
+            add_ball(mut cur, mut verts, mut indices, vec3(x, 5.55, 0.0), vec3(0.22, 0.22, 0.19), 6, bronze)
+        }
+    }
+    for b in 0..9u64 {
+        let x = -3.2f32 + b.to_f32() * 0.8f32
+        add_block(mut cur, mut verts, mut indices, vec3(x, 6.44, 0.0), vec3(0.14, 0.11, 0.40), if b % 2 == 0 { timber } else { bronze })
+        add_block(mut cur, mut verts, mut indices, vec3(x, 6.66, 0.0), vec3(0.22, 0.10, 0.66), if b % 2 == 0 { bronze } else { timber })
+    }
+    let main = RoofShape { y_eave: 6.86, y_top: 8.05, eave_x: 5.9, eave_z: 1.95, top_x: 4.5, top_z: 0.06, lift: 0.76 }
+    add_roof(mut cur, mut verts, mut indices, main, 4, PI * 0.25f32, 14, tile, timber, bronze)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 8.12, 0.0), vec3(3.15, 0.14, 0.13), tile)
+    for i in 0..2u64 {
+        let s = if i == 0 { 1.0f32 } else { -1.0f32 }
+        add_tube(mut cur, mut verts, mut indices, [s * 2.9f32, 8.10, 0.0, s * 3.3f32, 8.30, 0.0, s * 3.42f32, 8.72, 0.0, s * 3.12f32, 8.95, 0.0], [0.18, 0.20, 0.13, 0.0], 8, 3, 0.7, bronze, bronze)
+    }
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 8.52, 0.0), vec3(0.26, 0.30, 0.26), 8, paint(0.94, 0.74, 0.34, 0.88))
+    // Lacquered timber plaque with antique gold calligraphic characters
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 5.55, 0.0), vec3(1.42, 0.52, 0.22), bronze)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 5.55, 0.0), vec3(1.28, 0.40, 0.25), paint(0.08, 0.07, 0.07, 0.28))
+    for g in 0..3u64 {
+        let x = (g.to_f32() - 1.0f32) * 0.80f32
+        for s in 0..5u64 {
+            let h = hash_grid((g * 5 + 2).to_i32(), (s * 3 + 1).to_i32())
+            let half = if s % 2 == 0 { vec3(0.10f32 + h * 0.14f32, 0.026, 0.27) } else { vec3(0.026, 0.12f32 + h * 0.14f32, 0.27) }
+            add_block(mut cur, mut verts, mut indices, vec3(x + (h - 0.5f32) * 0.20f32, 5.55f32 + (s.to_f32() - 2.0f32) * 0.13f32, 0.0), half, paint(0.92, 0.76, 0.36, 0.82))
+        }
+    }
+}
+
+/// Weathered Mossy Granite Boulder Cluster (苔岩巨石): sharp angular Song garden/cliff rocks with moss caps.
+priv fn build_boulder_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let rock_lo = paint(0.15, 0.15, 0.15, 0.14)
+    let rock_hi = paint(0.32, 0.31, 0.27, 0.15)
+    let moss_hi = paint(0.24, 0.29, 0.16, 0.12)
+    // Main angular granite slab
+    add_lump(mut cur, mut verts, mut indices, vec3(0.0, 0.42, 0.0), vec3(1.18, 0.74, 0.95), 8, 12, 0.48, 2.7, rock_lo, rock_hi)
+    // Secondary shoulder rock + small mossy shore stone
+    add_lump(mut cur, mut verts, mut indices, vec3(0.88, 0.24, 0.42), vec3(0.68, 0.46, 0.62), 6, 10, 0.45, 3.1, rock_lo, moss_hi)
+    add_lump(mut cur, mut verts, mut indices, vec3(-0.74, 0.16, -0.38), vec3(0.54, 0.34, 0.50), 6, 9, 0.42, 3.3, rock_lo, rock_hi)
+}
+
+/// Low Dense Wild Autumn Grass & Fern Groundcover Patch (秋草叢): softens stone/tree/water ground transitions.
+priv fn build_grass_patch_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let root_c = paint(0.16, 0.18, 0.09, 0.07)
+    let mid_c = paint(0.34, 0.32, 0.14, 0.07)
+    let dry_c = paint(0.58, 0.44, 0.18, 0.08)
+    for i in 0..18u64 {
+        let a = i.to_f32() * 0.3491f32 + (i % 3).to_f32() * 0.21f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let r = 0.08f32 + (i % 5).to_f32() * 0.24f32
+        let h = 0.42f32 + (i % 4).to_f32() * 0.14f32
+        let lean = 0.26f32 + (i % 3).to_f32() * 0.12f32
+        let bx = ca * r
+        let bz = sa * r
+        let tip = if i % 3 == 0 { dry_c } else { mid_c }
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [bx, -0.05, bz, bx + ca * lean * 0.45f32, h * 0.55f32, bz + sa * lean * 0.45f32, bx + ca * lean, h, bz + sa * lean],
+            [0.075, 0.052, 0.0], vec3(-sa, 0.1, ca), 0.14, 1, root_c, tip,
+        )
+    }
+}
+
+/// Cast-Iron Song Frontier Fire Brazier (烽火鐵盆): riveted tripod bowl filled with glowing coals & embers!
+priv fn build_torch_brazier_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let iron_lo = paint(0.12, 0.11, 0.12, 0.58)
+    let iron_hi = paint(0.24, 0.22, 0.21, 0.64)
+    let bronze = paint(0.58, 0.44, 0.22, 0.68)
+    let coal = paint(0.92, 0.32, 0.06, 0.90)
+    let flame = paint(1.0, 0.72, 0.22, 0.98)
+
+    // Hexagonal stone base slab
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, -0.12, 0.18, 0.76, 0.68, 6, true, false, 0.32, 0.31, 0.28, 0.14)
+    // 3 heavy curved wrought-iron tripod legs + ring brace
+    for i in 0..3u64 {
+        let a = (i.to_f32() / 3.0f32) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        add_tube(
+            mut cur, mut verts, mut indices,
+            [ca * 0.50f32, 0.14, sa * 0.50f32, ca * 0.36f32, 0.62, sa * 0.36f32, ca * 0.44f32, 1.18, sa * 0.44f32],
+            [0.068, 0.056, 0.062], 6, 2, 1.0, iron_lo, iron_hi,
+        )
+    }
+    // Riveted iron fire bowl
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(0.0, 0.96, 0.0), 1.0, 1.0,
+        [0.0, 0.0, 0.30, 0.04, 0.52, 0.18, 0.64, 0.38, 0.68, 0.46, 0.58, 0.46, 0.48, 0.28, 0.0, 0.24],
+        16, 0.0, 0.0, 0.0, iron_lo, iron_hi,
+    )
+    add_lathe(mut cur, mut verts, mut indices, vec3(0.0, 1.38, 0.0), 1.0, 1.0, [0.64, 0.0, 0.70, 0.04, 0.64, 0.08], 16, 0.0, 0.0, 0.0, bronze, bronze)
+    // Charred crossed firewood logs, glowing red-hot coal bed & slender flickering fire tongues
+    let char_wood = paint(0.11, 0.08, 0.07, 0.16)
+    let ember_lo = paint(0.84, 0.18, 0.04, 0.86)
+    add_lump(mut cur, mut verts, mut indices, vec3(0.0, 1.30, 0.0), vec3(0.46, 0.14, 0.46), 6, 10, 0.38, 3.4, paint(0.16, 0.05, 0.03, 0.28), ember_lo)
+    for i in 0..3u64 {
+        let a = i.to_f32() * 1.0472f32 + 0.3f32
+        let ca = std.f32.cos(a) * 0.44f32
+        let sa = std.f32.sin(a) * 0.44f32
+        add_tube(mut cur, mut verts, mut indices, [-ca, 1.32, -sa, 0.0, 1.40, 0.0, ca, 1.34, sa], [0.055, 0.060, 0.050], 6, 2, 1.0, char_wood, ember_lo)
+    }
+    for i in 0..7u64 {
+        let a = (i.to_f32() / 7.0f32) * TAU
+        let ca = std.f32.cos(a) * 0.18f32
+        let sa = std.f32.sin(a) * 0.18f32
+        let h = 0.36f32 + (i % 3).to_f32() * 0.14f32
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [ca, 1.36, sa, ca * 0.65f32 + sa * 0.25f32, 1.36f32 + h * 0.48f32, sa * 0.65f32 - ca * 0.25f32, -ca * 0.2f32, 1.36f32 + h, -sa * 0.2f32],
+            [0.085, 0.062, 0.0], vec3(-sa, 0.0, ca), 0.12, 2, coal, flame,
+        )
+    }
+}
+
+/// Iconic 《凡人修仙傳》 青竹蜂雲劍陣 / 大庚劍陣 Open-Center 36-Sword Emerald Bamboo Mandala Wheel:
+/// 36 radiating luminous emerald-jade bamboo swords with cyan hilt collars, twin golden Daoist rune halos & 8 golden sword-array compass points!
+priv fn build_sword_wheel_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let emerald = paint(0.08, 0.86, 0.56, 0.90)
+    let cyan_glow = paint(0.40, 1.00, 0.84, 0.98)
+    let bamboo_dark = paint(0.05, 0.30, 0.22, 0.62)
+    let gold_rune = paint(1.00, 0.86, 0.40, 0.96)
+
+    // 36 radiating emerald-jade 青竹蜂雲劍 blades around an open center framing Han Li cleanly
+    let count: u64 = 36
+    for i in 0..count {
+        let a = (i.to_f32() / count.to_f32()) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let dir = vec3(ca, sa, 0.0)
+        let blade_len = if i % 3 == 0 { 1.48f32 } else { 1.28f32 }
+        add_crystal(mut cur, mut verts, mut indices, vec3(ca * 0.98f32, sa * 0.98f32, 0.0), dir, 0.040, blade_len, emerald)
+        add_crystal(mut cur, mut verts, mut indices, vec3(ca * 0.98f32, sa * 0.98f32, 0.015), dir, 0.018, blade_len * 0.88f32, cyan_glow)
+        add_crystal(mut cur, mut verts, mut indices, vec3(ca * 0.96f32, sa * 0.96f32, 0.0), vec3(-ca, -sa, 0.0), 0.038, 0.28, bamboo_dark)
+        add_ball(mut cur, mut verts, mut indices, vec3(ca * 0.96f32, sa * 0.96f32, 0.0), vec3(0.058, 0.058, 0.026), 6, if i % 3 == 0 { gold_rune } else { cyan_glow })
+    }
+
+    // 8 Cardinal Great Geng Golden Sword-Array Spikes (八方大庚劍芒)
+    for i in 0..8u64 {
+        let a = (i.to_f32() / 8.0f32) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        add_crystal(mut cur, mut verts, mut indices, vec3(ca * 2.04f32, sa * 2.04f32, -0.02), vec3(ca, sa, 0.0), 0.088, 0.56, gold_rune)
+        add_crystal(mut cur, mut verts, mut indices, vec3(ca * 2.06f32, sa * 2.06f32, 0.01), vec3(ca, sa, 0.0), 0.048, 0.44, cyan_glow)
+    }
+
+    // Twin concentric golden Daoist-script rune halos
+    let segs: u64 = 48
+    for i in 0..segs {
+        let a0 = (i.to_f32() / segs.to_f32()) * TAU
+        let a1 = ((i + 1).to_f32() / segs.to_f32()) * TAU
+        let am = (a0 + a1) * 0.5f32
+        let chord_out = 2.04f32 * (TAU / segs.to_f32()) * 0.54f32
+        let chord_in = 1.10f32 * (TAU / segs.to_f32()) * 0.54f32
+        let v1 = cur.vcount
+        add_block(mut cur, mut verts, mut indices, v3_zero(), vec3(0.032, chord_out, 0.018), gold_rune)
+        transform_from(cur, mut verts, v1, mat4_trs(vec3(std.f32.cos(am) * 2.04f32, std.f32.sin(am) * 2.04f32, -0.04), 0.0, 0.0, am, 1.0, 1.0, 1.0))
+        let v2 = cur.vcount
+        add_block(mut cur, mut verts, mut indices, v3_zero(), vec3(0.024, chord_out * 0.90f32, 0.016), gold_rune)
+        transform_from(cur, mut verts, v2, mat4_trs(vec3(std.f32.cos(am) * 1.82f32, std.f32.sin(am) * 1.82f32, -0.04), 0.0, 0.0, am, 1.0, 1.0, 1.0))
+        let v3 = cur.vcount
+        add_block(mut cur, mut verts, mut indices, v3_zero(), vec3(0.026, chord_in, 0.016), cyan_glow)
+        transform_from(cur, mut verts, v3, mat4_trs(vec3(std.f32.cos(am) * 1.10f32, std.f32.sin(am) * 1.10f32, 0.02), 0.0, 0.0, am, 1.0, 1.0, 1.0))
+        if i % 2 == 0 {
+            let v4 = cur.vcount
+            add_block(mut cur, mut verts, mut indices, v3_zero(), vec3(0.088, 0.024, 0.016), gold_rune)
+            transform_from(cur, mut verts, v4, mat4_trs(vec3(std.f32.cos(am) * 1.93f32, std.f32.sin(am) * 1.93f32, -0.04), 0.0, 0.0, am, 1.0, 1.0, 1.0))
+        }
+    }
+}
+
+/// Colossal Floating Xianxia Sky-Ark Warship (仙門玄舟 / 魔道戰舟 — ref_00_07_0 & ref_00_12_6!):
+/// Curved dark-bronze & gilded timber hull, dragon-prow ram, multi-deck illuminated command pavilion & propulsion spirit lanterns!
+priv fn build_sky_ark_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let hull_dark = paint(0.11, 0.09, 0.09, 0.44)
+    let hull_mid = paint(0.22, 0.16, 0.12, 0.48)
+    let bronze = paint(0.76, 0.56, 0.24, 0.68)
+    let tile = paint(0.10, 0.18, 0.20, 0.46)
+    let sail_hi = paint(0.32, 0.10, 0.09, 0.20)
+    let sail_lo = paint(0.09, 0.07, 0.08, 0.18)
+    let lantern_gold = paint(1.00, 0.72, 0.26, 0.95)
+    let spirit_jade = paint(0.22, 0.94, 0.74, 0.96)
+
+    // Sculpted upturned Xianxia warship hull running along Z (-7.5 stern .. +8.5 prow)
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.0, 1.9, -7.8, 0.0, 0.5, -5.2, 0.0, 0.0, -1.5, 0.0, 0.1, 2.5, 0.0, 0.8, 5.8, 0.0, 2.4, 8.6],
+        [0.70, 2.20, 2.60, 2.40, 1.50, 0.25], 16, 4, 0.62, hull_dark, hull_mid,
+    )
+    // Main timber deck & gilded bronze side bulwark rails
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 1.10, -0.2), vec3(2.15, 0.18, 5.6), hull_mid)
+    let v0 = cur.vcount
+    let i0 = cur.icount
+    add_tube(mut cur, mut verts, mut indices, [1.55, 1.75, -6.2, 2.35, 1.45, -2.0, 2.25, 1.50, 2.6, 1.15, 2.20, 6.8], [0.14, 0.18, 0.18, 0.12], 8, 3, 0.8, bronze, bronze)
+    // Glowing jade-gold anti-gravity spirit propulsion orbs slung along outer hull ribs!
+    for k in 0..3u64 {
+        let kz = -3.8f32 + k.to_f32() * 3.8f32
+        add_ball(mut cur, mut verts, mut indices, vec3(2.10, -0.25, kz), vec3(0.42, 0.42, 0.65), 8, spirit_jade)
+        add_ball(mut cur, mut verts, mut indices, vec3(2.38, 1.52, kz), vec3(0.20, 0.28, 0.20), 6, lantern_gold)
+    }
+    mirror_x(mut cur, mut verts, mut indices, v0, i0)
+
+    // Ornate Dragon-Prow Bronze Ram at +Z bow
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 2.20, 8.2), vec3(0.0, 0.35, 1.0), 0.55, 2.8, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 2.35, 7.6), vec3(0.55, 0.55, 0.55), 8, lantern_gold)
+
+    // Aft 2-tier armored Command Pavilion with glowing amber windows & upturned eave roof
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 2.35, -3.2), vec3(1.85, 1.15, 2.35), hull_dark)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 2.40, -3.2), vec3(1.92, 0.52, 1.75), lantern_gold)
+    let vr1 = cur.vcount
+    let r1 = RoofShape { y_eave: 3.55, y_top: 4.55, eave_x: 3.1, eave_z: 3.6, top_x: 1.4, top_z: 1.6, lift: 0.58 }
+    add_roof(mut cur, mut verts, mut indices, r1, 4, PI * 0.25f32, 8, tile, hull_dark, bronze)
+    transform_from(cur, mut verts, vr1, mat4_trs(vec3(0.0, 0.0, -3.2), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0))
+
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 5.10, -3.4), vec3(1.15, 0.85, 1.40), hull_dark)
+    add_block(mut cur, mut verts, mut indices, vec3(0.0, 5.12, -3.4), vec3(1.22, 0.38, 0.95), lantern_gold)
+    let vr2 = cur.vcount
+    let r2 = RoofShape { y_eave: 5.95, y_top: 6.90, eave_x: 2.2, eave_z: 2.5, top_x: 0.3, top_z: 0.3, lift: 0.45 }
+    add_roof(mut cur, mut verts, mut indices, r2, 4, PI * 0.25f32, 6, tile, hull_dark, bronze)
+    transform_from(cur, mut verts, vr2, mat4_trs(vec3(0.0, 0.0, -3.4), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0))
+
+    // Tall central war-mast & billowing tattered battle sail (ref_00_07_0!)
+    add_tube(mut cur, mut verts, mut indices, [0.0, 1.1, 1.6, 0.0, 5.2, 1.7, 0.0, 9.2, 1.8], [0.22, 0.16, 0.10], 8, 2, 1.0, hull_dark, bronze)
+    add_tube(mut cur, mut verts, mut indices, [-3.0, 7.6, 1.8, 0.0, 7.8, 1.8, 3.0, 7.6, 1.8], [0.08, 0.12, 0.08], 6, 2, 1.0, bronze, bronze)
+    add_ribbon(
+        mut cur, mut verts, mut indices,
+        [0.0, 7.6, 1.8, 0.0, 6.0, 2.7, 0.0, 4.3, 2.8, 0.0, 2.8, 2.2],
+        [2.7, 2.9, 2.6, 2.1], vec3(1.0, 0.0, 0.0), 0.12, 4, sail_hi, sail_lo,
+    )
+}
+
+/// Emerald-Jade Spatial Sword-Vortex Portal (青碧劍氣空間漩渦 — ref_00_01_0!):
+/// Deep obsidian-emerald spatial rift edged by fine jagged swirling spirit-energy wisps, facing +Z.
+priv fn build_spirit_vortex_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let void_c = paint(0.01, 0.04, 0.03, 0.12)
+    let rim_dark = paint(0.04, 0.42, 0.28, 0.72)
+    let rim_em = paint(0.12, 0.92, 0.60, 0.94)
+    let rim_hi = paint(0.48, 1.00, 0.80, 0.98)
+
+    // Wide horizontal almond-shaped dark spatial tear (exact ref_00_01_0 silhouette!)
+    add_ball(mut cur, mut verts, mut indices, v3_zero(), vec3(0.92, 0.46, 0.10), 12, void_c)
+    for i in 0..28u64 {
+        let a = (i.to_f32() / 28.0f32) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let bx = ca * 0.88f32
+        let by = sa * 0.44f32
+        let len = 0.18f32 + (i % 4).to_f32() * 0.09f32
+        let swirl = vec3(ca * 0.86f32 - sa * 0.40f32, sa * 0.86f32 + ca * 0.40f32, 0.08)
+        let col = if i % 3 == 0 { rim_hi } else if i % 2 == 0 { rim_em } else { rim_dark }
+        add_crystal(mut cur, mut verts, mut indices, vec3(bx, by, 0.0), swirl, 0.042, len, col)
+    }
+}
+
+/// VRM Head-Bone Accessory (MESH_ACC_CROWN): Han Li's Five-Petal Jade-Gold Scholar Crown (青玉束髮冠),
+/// topknot, horizontal Jade Hairpin (碧玉簪) and twin flowing azure-jade silk hair ribbons!
+priv fn build_acc_crown_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let hair = paint(0.05, 0.06, 0.085, 0.38)
+    let hair_hi = paint(0.14, 0.18, 0.24, 0.38)
+    let gold = paint(0.86, 0.68, 0.30, 0.66)
+    let bronze = paint(0.66, 0.50, 0.22, 0.66)
+    let jade = paint(0.24, 0.78, 0.58, 0.58)
+    let ink = paint(0.08, 0.20, 0.22, 0.24)
+    let robe = paint(0.14, 0.42, 0.40, 0.22)
+
+    // Sleek bound topknot + five-petal Daoist scholar crown centered atop VRM head crown
+    add_lathe(mut cur, mut verts, mut indices, vec3(0.0, 0.0, 0.0), 1.0, 1.0, [0.024, 0.0, 0.029, 0.015, 0.034, 0.032, 0.033, 0.050, 0.024, 0.066, 0.0, 0.072], 20, 8.0, 0.08, 0.0, hair, hair_hi)
+    add_lathe(mut cur, mut verts, mut indices, vec3(0.0, 0.004, 0.0), 1.0, 1.0, [0.032, 0.0, 0.037, 0.005, 0.036, 0.020, 0.032, 0.025], 20, 0.0, 0.0, 0.0, bronze, gold)
+    for i in 0..5u64 {
+        let a = HALF_PI + (i.to_f32() - 2.0f32) * 0.62f32
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let h = if i == 2 { 0.058f32 } else if i % 2 == 1 { 0.044f32 } else { 0.034f32 }
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [ca * 0.036f32, 0.016, sa * 0.036f32, ca * 0.044f32, 0.016f32 + h * 0.5f32, sa * 0.044f32, ca * 0.038f32, 0.016f32 + h, sa * 0.038f32],
+            [0.010, 0.012, 0.0], vec3(-sa, 0.0, ca), 0.24, 4, bronze, gold,
+        )
+    }
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.032, 0.040), vec3(0.007, 0.010, 0.006), 8, jade)
+    // Horizontal jade-tipped hairpin piercing the crown
+    add_tube(mut cur, mut verts, mut indices, [-0.095, 0.028, 0.0, 0.0, 0.031, 0.0, 0.088, 0.034, 0.0], [0.0, 0.0036, 0.0042], 8, 3, 1.0, gold, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.094, 0.034, 0.0), vec3(0.010, 0.0075, 0.0075), 8, jade)
+    // Twin trailing azure-jade silk hair ribbons fluttering down behind the head!
+    let vr = cur.vcount
+    let ir = cur.icount
+    add_ribbon(
+        mut cur, mut verts, mut indices,
+        [0.018, 0.012, -0.028, 0.048, -0.09, -0.105, 0.045, -0.26, -0.160, 0.068, -0.44, -0.175, 0.052, -0.62, -0.205],
+        [0.008, 0.013, 0.015, 0.016, 0.012], vec3(1.0, 0.0, 0.15), 0.10, 5, ink, robe,
+    )
+    mirror_x(mut cur, mut verts, mut indices, vr, ir)
+}
+
+/// VRM Hips-Bone Accessory (MESH_ACC_WAIST_KIT): Han Li's Daoist Storage Pouch (儲物袋),
+/// Jade Ring Pendant + Crimson Tassel at right hip, and Sheathed Azure Bamboo Sword (青竹劍鞘) at left hip!
+priv fn build_acc_waist_kit_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let gold = paint(0.84, 0.66, 0.30, 0.66)
+    let bronze = paint(0.64, 0.48, 0.22, 0.66)
+    let jade = paint(0.24, 0.76, 0.56, 0.58)
+    let red = paint(0.80, 0.16, 0.14, 0.24)
+    let pouch = paint(0.40, 0.26, 0.14, 0.28)
+    let ink = paint(0.07, 0.15, 0.18, 0.30)
+    let ebony = paint(0.07, 0.22, 0.18, 0.48)
+
+    // Iconic Han Li leather-and-gold Daoist Storage Pouch (儲物袋) + Jade Pendant at right hip (-X)
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(-0.155, -0.115, 0.095), 0.86, 0.76,
+        [0.0, 0.0, 0.044, 0.014, 0.058, 0.054, 0.050, 0.102, 0.028, 0.128, 0.036, 0.144, 0.0, 0.142],
+        14, 6.0, 0.06, 0.0, pouch, gold,
+    )
+    add_tube(mut cur, mut verts, mut indices, [-0.130, 0.02, 0.085, -0.155, -0.09, 0.135, -0.162, -0.16, 0.155], [0.0032, 0.0032, 0.0032], 6, 4, 1.0, red, red)
+    let v_ring = cur.vcount
+    add_lathe(mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0, [0.015, 0.0, 0.018, -0.005, 0.024, -0.005, 0.029, 0.0, 0.024, 0.005, 0.018, 0.005, 0.015, 0.0], 22, 0.0, 0.0, 0.0, jade, jade)
+    transform_from(cur, mut verts, v_ring, mat4_trs(vec3(-0.162, -0.185, 0.165), 0.2, HALF_PI, 0.0, 1.0, 1.0, 1.0))
+    add_tassel(mut cur, mut verts, mut indices, vec3(-0.162, -0.208, 0.172), 0.155, gold, red)
+
+    // Front ornate bronze-and-jade Daoist waist buckle plaque
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.025, 0.118), vec3(0.032, 0.036, 0.013), 12, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.025, 0.128), vec3(0.021, 0.024, 0.010), 10, jade)
+
+    // Sheathed Azure Bamboo Sword (青竹劍鞘) slung heroically at left hip (+X)
+    add_tube(mut cur, mut verts, mut indices, [0.185, 0.025, 0.135, 0.252, -0.145, -0.205, 0.320, -0.325, -0.565], [0.022, 0.021, 0.017], 14, 5, 0.55, ebony, ebony)
+    for i in 0..4u64 {
+        let f = i.to_f32() * 0.32f32 + 0.02f32
+        let q = vec3(lerpf(0.185f32, 0.320f32, f), lerpf(0.025f32, -0.325f32, f), lerpf(0.135f32, -0.565f32, f))
+        add_tube(mut cur, mut verts, mut indices, [q.x, q.y, q.z, q.x + 0.0042f32, q.y - 0.011f32, q.z - 0.022f32], [0.025, 0.025], 12, 2, 0.62, bronze, gold)
+    }
+    add_tube(mut cur, mut verts, mut indices, [0.185, 0.025, 0.135, 0.179, 0.042, 0.168], [0.042, 0.036], 12, 2, 0.45, bronze, gold)
+    add_tube(mut cur, mut verts, mut indices, [0.179, 0.042, 0.168, 0.165, 0.078, 0.242, 0.152, 0.112, 0.314], [0.013, 0.015, 0.013], 12, 4, 0.8, ink, ink)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.150, 0.118, 0.324), vec3(0.019, 0.019, 0.019), 10, bronze)
+    add_tassel(mut cur, mut verts, mut indices, vec3(0.149, 0.105, 0.330), 0.155, gold, red)
+}
+
+/// VRM Chest-Bone Accessory (MESH_ACC_CAPE): Han Li's Flowing Yellow Maple Azure-Jade & Gold Xianxia Scarf-Cape (黃楓披帛)!
+priv fn build_acc_cape_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let jade_hi = paint(0.15, 0.42, 0.40, 0.22)
+    let jade_lo = paint(0.07, 0.22, 0.24, 0.22)
+    let gold = paint(0.86, 0.68, 0.30, 0.66)
+    let bronze = paint(0.66, 0.50, 0.22, 0.66)
+    let gem = paint(0.24, 0.78, 0.58, 0.58)
+
+    // Twin ornate bronze-and-jade collar clasps + draped gold chest chain
+    let vc = cur.vcount
+    let ic = cur.icount
+    add_ball(mut cur, mut verts, mut indices, vec3(0.095, 0.145, 0.105), vec3(0.016, 0.016, 0.009), 10, bronze)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.095, 0.145, 0.112), vec3(0.010, 0.010, 0.007), 8, gem)
+    // Flowing Xianxia silk scarf tails streaming gracefully off the shoulders down the back!
+    add_ribbon(
+        mut cur, mut verts, mut indices,
+        [0.095, 0.145, 0.095, 0.155, 0.155, -0.020, 0.175, -0.04, -0.145, 0.195, -0.34, -0.220, 0.215, -0.68, -0.290, 0.180, -0.96, -0.340],
+        [0.026, 0.056, 0.072, 0.084, 0.086, 0.045], vec3(0.95, 0.0, 0.30), 0.16, 6, jade_hi, jade_lo,
+    )
+    mirror_x(mut cur, mut verts, mut indices, vc, ic)
+    add_tube(mut cur, mut verts, mut indices, [-0.092, 0.142, 0.112, 0.0, 0.112, 0.142, 0.092, 0.142, 0.112], [0.0032, 0.0032, 0.0032], 6, 7, 1.0, gold, gold)
+}
+
+/// VRM Right-Hand Accessory (MESH_ACC_SOUL_BANNER): Blood-Cult Sorcerer's Crimson & Bone Soul Banner (萬魂幡)!
+priv fn build_acc_soul_banner_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let wood = paint(0.24, 0.15, 0.13, 0.26)
+    let bronze = paint(0.64, 0.46, 0.24, 0.64)
+    let iron = paint(0.30, 0.28, 0.32, 0.64)
+    let blood = paint(0.68, 0.10, 0.12, 0.24)
+    let blood_lo = paint(0.32, 0.04, 0.07, 0.24)
+    let bone = paint(0.84, 0.74, 0.60, 0.32)
+
+    // Tall staff centered around grip origin (0, 0, 0)
+    add_tube(mut cur, mut verts, mut indices, [0.0, -1.05, 0.0, 0.0, 0.20, 0.0, 0.0, 1.45, 0.0], [0.017, 0.020, 0.016], 10, 4, 1.0, wood, wood)
+    for i in 0..3u64 {
+        add_lathe(mut cur, mut verts, mut indices, vec3(0.0, -0.45f32 + i.to_f32() * 0.85f32, 0.0), 1.0, 1.0, [0.020, 0.0, 0.029, 0.012, 0.023, 0.030, 0.029, 0.048, 0.020, 0.060], 12, 0.0, 0.0, 0.0, bronze, bronze)
+    }
+    add_tube(mut cur, mut verts, mut indices, [0.12, 1.35, 0.0, 0.0, 1.39, 0.0, -0.28, 1.38, 0.0, -0.58, 1.32, 0.0, -0.64, 1.39, 0.0], [0.0, 0.016, 0.016, 0.013, 0.0], 8, 5, 1.0, bronze, bronze)
+    // Tattered crimson pennant with bone-white mystic eye sigil
+    let vf = cur.vcount
+    for r in 0..=44u64 {
+        let t = r.to_f32() / 44.0f32
+        for c in 0..=18u64 {
+            let u = 1.0f32 - c.to_f32() / 9.0f32
+            let w = 0.24f32 * (1.0f32 - 0.18f32 * t)
+            let tear = value_noise2(u * 5.0f32 + 9.0f32, 2.0) * 0.36f32 * t * t
+            let wave = std.f32.sin(t * 7.5f32 + u * 1.6f32) * 0.050f32 * t
+            let gy = (t - 0.30f32) * 6.6f32
+            let gx = u * 1.25f32
+            let ring = (std.f32.sqrt(gx * gx + gy * gy) - 0.75f32).abs() < 0.14f32 || gx * gx + gy * gy < 0.06f32
+            let col = if ring || u.abs() > 0.90f32 { bone } else { mix_paint(blood, blood_lo, t) }
+            push_soft(mut cur, mut verts, vec3(-0.28f32 + u * w, 1.35f32 - t * 1.56f32 + tear, 0.02f32 + wave), col)
+        }
+    }
+    stitch(mut cur, mut verts, mut indices, vf, 19, false)
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 1.45, 0.0), vec3(0.0, 1.0, 0.0), 0.042, 0.28, iron)
+    add_tassel(mut cur, mut verts, mut indices, vec3(-0.58, 1.31, 0.0), 0.28, bronze, blood)
+}
+
+/// VRM Left-Hand Accessory (MESH_ACC_BLOOD_FLAME): Glowing Blood-Soul Flame (血魔焰) hovering above palm!
+priv fn build_acc_blood_flame_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let glow = paint(1.0, 0.32, 0.14, 0.94)
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.10, 0.0), vec3(0.054, 0.062, 0.054), 10, paint(1.0, 0.76, 0.36, 0.98))
+    for i in 0..6u64 {
+        let a = i.to_f32() / 6.0f32 * TAU
+        let ca = std.f32.cos(a) * 0.058f32
+        let sa = std.f32.sin(a) * 0.058f32
+        let h = 0.18f32 + (i % 3).to_f32() * 0.06f32
+        add_tube(mut cur, mut verts, mut indices, [ca * 0.4f32, 0.04, sa * 0.4f32, ca, 0.10, sa, ca * 0.7f32 - sa * 0.5f32, 0.10f32 + h * 0.5f32, sa * 0.7f32 + ca * 0.5f32, ca * 0.3f32, 0.10f32 + h, sa * 0.3f32], [0.011, 0.028, 0.018, 0.0], 8, 4, 1.0, glow, paint(0.82, 0.10, 0.08, 0.88))
+    }
+}

@@ -1,0 +1,64 @@
+namespace fanren
+
+// WebAssembly / C ABI exports for the 《凡人修仙傳 · 血色禁地》 3D Engine.
+// All game physics, 3D geometry generation, AI, combat, cultivation, render packing,
+// and Xianxia audio synthesis execute inside compiled Blood WebAssembly!
+
+@export("fanren_world_bytes")
+pub fn fanren_world_bytes() -> u32 {
+    std.mem.size_of<World>().to_u32()
+}
+
+@export("fanren_mesh_count")
+pub fn fanren_mesh_count() -> u32 {
+    MESH_COUNT
+}
+
+@export("fanren_init")
+pub fn fanren_init(mut w: World, seed: u32, start_playing: u32) {
+    world_init(mut w, seed, start_playing != 0)
+}
+
+@export("fanren_step")
+pub fn fanren_step(
+    mut w: World,
+    dt: f32,
+    buttons: u32,
+    cam_dyaw: f32,
+    cam_dpitch: f32,
+    cam_dzoom: f32,
+) {
+    world_step(mut w, dt, buttons, cam_dyaw, cam_dpitch, cam_dzoom)
+}
+
+@export("fanren_build_mesh")
+pub fn fanren_build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut counts: [u32]) -> u32 {
+    build_mesh(mesh_id, mut verts, mut indices, mut counts)
+}
+
+@export("fanren_pack_render")
+pub fn fanren_pack_render(
+    w: World,
+    aspect: f32,
+    mut header: [f32],
+    mut instances: [f32],
+    mut particles: [f32],
+    mut lights: [f32],
+) -> u32 {
+    pack_render_frame(w, aspect, mut header, mut instances, mut particles, mut lights)
+}
+
+@export("fanren_pack_hud")
+pub fn fanren_pack_hud(w: World, mut hud: [f32]) -> u32 {
+    pack_hud(w, mut hud)
+}
+
+@export("fanren_synth_sfx")
+pub fn fanren_synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
+    synth_sfx(sfx_id, sample_rate, mut out)
+}
+
+@export("fanren_synth_bgm")
+pub fn fanren_synth_bgm(sample_rate: f32, mut out: [f32]) -> u32 {
+    synth_bgm_loop(sample_rate, mut out)
+}

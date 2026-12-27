@@ -1,0 +1,1056 @@
+namespace fanren
+
+pub fn damage_player(mut w: World, amount: f32) {
+    if w.player.invuln_timer > 0.0f32 || w.state != STATE_PLAYING { return }
+    let actual = if w.player.shield_timer > 0.0f32 { amount * 0.30f32 } else { amount }
+    w.player.hp -= actual
+    w.player.hit_flash = 0.30
+    w.player.invuln_timer = 0.42
+    w.cam.shake = clampf(w.cam.shake + 0.38f32, 0.0, 1.0)
+    w.sfx_mask |= SFX_HURT
+    spawn_burst(mut w, 10, 0, w.player.x, w.player.y + 1.2f32, w.player.z, 5.5, 1.0, 0.22, 0.20, 0.26, 0.45)
+
+    if w.player.hp <= 0.0f32 {
+        w.player.hp = 0.0
+        w.trib.active = 0
+        w.state = STATE_DEFEATED
+    }
+}
+
+pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32) {
+    if idx >= MAX_ENEMIES || w.enemies[idx].alive == 0 { return }
+    w.enemies[idx].hp -= amount
+    w.enemies[idx].hit_flash = 0.18
+    let kb_scale = if w.enemies[idx].kind.to_u32() == ENEMY_DRAGON_BOSS { 0.12f32 } else { 1.0f32 }
+    w.enemies[idx].vx += knock_x * kb_scale
+    w.enemies[idx].vz += knock_z * kb_scale
+    w.sfx_mask |= SFX_HIT
+
+    w.player.combo += 1
+    w.player.combo_timer = 3.8f32
+
+    spawn_burst(mut w, 7, 1, w.enemies[idx].x, w.enemies[idx].y + 1.2f32, w.enemies[idx].z, 7.0, 0.36, 1.0, 0.78, 0.22, 0.38)
+
+    if w.enemies[idx].hp <= 0.0f32 {
+        w.enemies[idx].alive = 0
+        w.enemies[idx].hp = 0.0
+        let is_boss = w.enemies[idx].kind.to_u32() == ENEMY_DRAGON_BOSS
+        w.enemies[idx].respawn_timer = if is_boss { 45.0f32 } else { 18.0f32 }
+        w.player.enemies_slain += 1
+        w.player.bottle_charge = clampf(w.player.bottle_charge + if is_boss { 65.0f32 } else { 14.0f32 }, 0.0, 100.0)
+
+        let xp_reward = if is_boss {
+            340.0f32
+        } else if w.enemies[idx].kind.to_u32() == ENEMY_BLOOD_CULT {
+            58.0f32
+        } else {
+            42.0f32
+        }
+        gain_xp(mut w, xp_reward)
+        w.player.spirit_stones += if is_boss { 40 } else { 4 }
+        w.player.score += if is_boss { 1500 } else { 120 + w.player.combo * 10 }
+
+        spawn_burst(mut w, if is_boss { 36 } else { 16 }, 0, w.enemies[idx].x, w.enemies[idx].y + 1.4f32, w.enemies[idx].z, 10.5, 0.98, 0.26, 0.22, 0.38, 0.85)
+        if is_boss {
+            w.player.bosses_slain += 1
+            w.enemies[idx].tier += 1
+            w.cam.shake = 0.90
+            w.sfx_mask |= SFX_BREAKTHROUGH
+            set_notice(mut w, NOTICE_BOSS_SLAIN, w.player.bosses_slain)
+        }
+        update_quest_stage(mut w)
+    }
+}
+
+/// Finds the best enemy target near the hero within `max_dist`, preferring enemies in front of the camera.
+pub fn find_best_target(w: World, max_dist: f32) -> i32 {
+    let fwd_x = -std.f32.sin(w.cam.yaw)
+    let fwd_z = -std.f32.cos(w.cam.yaw)
+    let best_idx: i32 = -1
+    let best_score = 999999.0f32
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let dx = w.enemies[i].x - w.player.x
+        let dy = w.enemies[i].y - w.player.y
+        let dz = w.enemies[i].z - w.player.z
+        let dist = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+        if dist > max_dist { continue }
+        let inv = if dist > 0.01f32 { 1.0f32 / dist } else { 1.0f32 }
+        let dot = (dx * fwd_x + dz * fwd_z) * inv
+        // Lower score is better; favor enemies in front of view
+        let score = dist * (1.35f32 - 0.55f32 * dot)
+        if score < best_score {
+            best_score = score
+            best_idx = i.to_i32()
+        }
+    }
+    best_idx
+}
+
+/// Launches 1-3 orbiting Azure Bamboo Flying Swords toward target enemy or forward direction!
+pub fn cast_flying_sword_strike(mut w: World) {
+    if w.player.attack_cd > 0.0f32 { return }
+    let active_count = realm_sword_count(w.player.realm)
+    let target = find_best_target(w, 34.0)
+    let volley: u64 = if w.player.realm >= 5 { 3 } else if w.player.realm >= 2 { 2 } else { 1 }
+    let launched: u64 = 0
+    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+
+    for i in start_idx..active_count {
+        if launched >= volley { break }
+        if w.swords[i].state == SWORD_ORBIT {
+            w.swords[i].state = SWORD_STRIKE
+            w.swords[i].target_idx = target
+            w.swords[i].timer = 0.0
+            let fwd_x = -std.f32.sin(w.cam.yaw)
+            let fwd_z = -std.f32.cos(w.cam.yaw)
+            let spread = (launched.to_f32() - (volley.to_f32() - 1.0f32) * 0.5f32) * 4.5f32
+            let side_x = std.f32.cos(w.cam.yaw)
+            let side_z = -std.f32.sin(w.cam.yaw)
+            w.swords[i].vx = fwd_x * 28.0f32 + side_x * spread
+            w.swords[i].vy = 3.5f32
+            w.swords[i].vz = fwd_z * 28.0f32 + side_z * spread
+            launched += 1
+        }
+    }
+    if launched > 0 {
+        w.player.attack_cd = if w.player.realm >= 4 { 0.16f32 } else { 0.22f32 }
+        w.player.meditating = 0
+        w.sfx_mask |= SFX_SWORD
+        // Face toward attack direction
+        if target >= 0 {
+            let ti = target.to_u64()
+            w.player.yaw = std.f32.atan2(w.enemies[ti].x - w.player.x, w.enemies[ti].z - w.player.z)
+        } else {
+            w.player.yaw = std.f32.atan2(-std.f32.sin(w.cam.yaw), -std.f32.cos(w.cam.yaw))
+        }
+    }
+}
+
+/// Skill 1: 大庚劍陣 (Great Geng Sword Formation) — giant spinning sword formation AoE!
+pub fn cast_sword_array(mut w: World) {
+    if w.player.array_cd > 0.0f32 { return }
+    let cost = 24.0f32
+    if w.player.qi < cost {
+        set_notice(mut w, NOTICE_LOW_QI, 0)
+        return
+    }
+    w.player.qi -= cost
+    w.player.array_cd = 6.5f32
+    w.player.meditating = 0
+
+    let target = find_best_target(w, 28.0)
+    let cx = if target >= 0 {
+        w.enemies[target.to_u64()].x
+    } else {
+        w.player.x - std.f32.sin(w.cam.yaw) * 9.5f32
+    }
+    let cz = if target >= 0 {
+        w.enemies[target.to_u64()].z
+    } else {
+        w.player.z - std.f32.cos(w.cam.yaw) * 9.5f32
+    }
+    let cy = terrain_height(cx, cz)
+
+    w.array = SwordArray { active: 1, x: cx, y: cy, z: cz, radius: 8.2, timer: 4.5, tick_timer: 0.05 }
+    w.sfx_mask |= SFX_ARRAY
+    w.cam.shake = 0.42
+    set_notice(mut w, NOTICE_ARRAY_CAST, 0)
+
+    let active_count = realm_sword_count(w.player.realm)
+    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    for i in start_idx..active_count {
+        w.swords[i].state = SWORD_ARRAY
+        w.swords[i].timer = 0.0
+    }
+    spawn_burst(mut w, 26, 1, cx, cy + 1.0f32, cz, 10.5, 0.98, 0.88, 0.34, 0.34, 0.85)
+}
+
+/// Skill 2: 辟邪神雷 (Evil-Warding Golden Lightning) — chains sacred golden thunder across nearby demons!
+pub fn cast_evil_warding_thunder(mut w: World) {
+    if w.player.thunder_cd > 0.0f32 { return }
+    let cost = 28.0f32
+    if w.player.qi < cost {
+        set_notice(mut w, NOTICE_LOW_QI, 0)
+        return
+    }
+    w.player.qi -= cost
+    w.player.thunder_cd = 5.0f32
+    w.player.meditating = 0
+    w.sfx_mask |= SFX_THUNDER
+    w.cam.shake = 0.55
+    set_notice(mut w, NOTICE_THUNDER_CAST, 0)
+
+    let hits: u32 = 0
+    let dmg = 78.0f32 * realm_atk_mult(w.player.realm)
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 || hits >= 5 { continue }
+        let d = v3_dist_xz(w.player.x, w.player.z, w.enemies[i].x, w.enemies[i].z)
+        if d < 26.0f32 {
+            let ex = w.enemies[i].x
+            let ey = w.enemies[i].y
+            let ez = w.enemies[i].z
+            spawn_bolt(mut w, 0, ex, ey, ez, 24.0, 0.48)
+            spawn_burst(mut w, 18, 1, ex, ey + 1.5f32, ez, 11.5, 1.0, 0.90, 0.32, 0.32, 0.55)
+            let dir = v3_norm(vec3(ex - w.player.x, 0.0, ez - w.player.z))
+            damage_enemy(mut w, i, dmg, dir.x * 7.5f32, dir.z * 7.5f32)
+            hits += 1
+        }
+    }
+    // If no enemy in range, strike a dramatic golden bolt ahead of the hero
+    if hits == 0 {
+        let tx = w.player.x - std.f32.sin(w.cam.yaw) * 11.0f32
+        let tz = w.player.z - std.f32.cos(w.cam.yaw) * 11.0f32
+        let ty = terrain_height(tx, tz)
+        spawn_bolt(mut w, 0, tx, ty, tz, 24.0, 0.48)
+        spawn_burst(mut w, 20, 1, tx, ty + 1.2f32, tz, 11.0, 1.0, 0.90, 0.34, 0.34, 0.55)
+    }
+}
+
+/// Skill 3: 掌天瓶 · 催熟靈液 (Palm Heaven Bottle) — restores HP/Qi and matures all nearby Spirit Herbs for 2x XP!
+pub fn cast_palm_heaven_bottle(mut w: World) {
+    if w.player.bottle_cd > 0.0f32 { return }
+    if w.player.bottle_charge < 35.0f32 {
+        set_notice(mut w, NOTICE_LOW_QI, 0)
+        return
+    }
+    w.player.bottle_charge = clampf(w.player.bottle_charge - 45.0f32, 0.0, 100.0)
+    w.player.bottle_cd = 7.0f32
+    w.player.hp = clampf(w.player.hp + w.player.max_hp * 0.48f32, 0.0, w.player.max_hp)
+    w.player.qi = clampf(w.player.qi + w.player.max_qi * 0.55f32, 0.0, w.player.max_qi)
+    w.sfx_mask |= SFX_BOTTLE
+
+    // Instantly regrow & mature nearby herbs into Millennium Spirit Herbs (2x yield!)
+    let matured_count: u32 = 0
+    for i in 0..MAX_HERBS {
+        let d = v3_dist_xz(w.player.x, w.player.z, w.herbs[i].x, w.herbs[i].z)
+        if d < 42.0f32 {
+            w.herbs[i].active = 1
+            w.herbs[i].matured = 1
+            w.herbs[i].respawn_timer = 0.0
+            matured_count += 1
+            spawn_burst(mut w, 8, 0, w.herbs[i].x, w.herbs[i].y + 0.8f32, w.herbs[i].z, 4.2, 0.20, 1.0, 0.56, 0.30, 0.85)
+        }
+    }
+    spawn_burst(mut w, 26, 0, w.player.x, w.player.y + 1.3f32, w.player.z, 7.2, 0.22, 1.0, 0.62, 0.36, 0.95)
+    set_notice(mut w, NOTICE_BOTTLE_MATURE, matured_count)
+}
+
+/// Skill 4: 梵聖金光護體 (Vajra Golden Barrier) — damage reduction dome + shockwave pushback!
+pub fn cast_vajra_shield(mut w: World) {
+    if w.player.shield_cd > 0.0f32 { return }
+    let cost = 20.0f32
+    if w.player.qi < cost {
+        set_notice(mut w, NOTICE_LOW_QI, 0)
+        return
+    }
+    w.player.qi -= cost
+    w.player.shield_timer = 6.0f32
+    w.player.shield_cd = 10.0f32
+    w.sfx_mask |= SFX_SHIELD
+    spawn_burst(mut w, 22, 0, w.player.x, w.player.y + 1.2f32, w.player.z, 8.0, 1.0, 0.84, 0.28, 0.32, 0.65)
+}
+
+/// Steps all orbiting, striking, returning, riding, and formation-array Azure Bamboo Flying Swords.
+pub fn step_flying_swords(mut w: World, dt: f32) {
+    let active_count = realm_sword_count(w.player.realm)
+    let px = w.player.x
+    let py = w.player.y
+    let pz = w.player.z
+    let back_x = -std.f32.sin(w.player.yaw)
+    let back_z = -std.f32.cos(w.player.yaw)
+    let right_x = std.f32.cos(w.player.yaw)
+    let right_z = -std.f32.sin(w.player.yaw)
+
+    // Update Great Geng Sword Array zone
+    if w.array.active != 0 {
+        w.array.timer -= dt
+        w.array.tick_timer -= dt
+        if w.array.tick_timer <= 0.0f32 {
+            w.array.tick_timer = 0.38f32
+            let dmg = 26.0f32 * realm_atk_mult(w.player.realm)
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist_xz(w.array.x, w.array.z, w.enemies[e].x, w.enemies[e].z)
+                if d <= w.array.radius + 1.4f32 {
+                    damage_enemy(mut w, e, dmg, 0.0, 0.0)
+                }
+            }
+            spawn_burst(mut w, 8, 1, w.array.x + rng_range(mut w.rng, -4.5, 4.5), w.array.y + 2.0f32, w.array.z + rng_range(mut w.rng, -4.5, 4.5), 6.0, 0.30, 1.0, 0.72, 0.26, 0.45)
+        }
+        if w.array.timer <= 0.0f32 {
+            w.array.active = 0
+            for i in 0..active_count {
+                if w.swords[i].state == SWORD_ARRAY {
+                    w.swords[i].state = SWORD_RETURN
+                    w.swords[i].timer = 0.0
+                }
+            }
+        }
+    }
+
+    for i in 0..active_count {
+        // Sword 0 becomes the hero's underfoot flying sword during 御劍飛行!
+        if i == 0 && w.player.flying != 0 {
+            w.swords[0].state = SWORD_RIDE
+            w.swords[0].x = px
+            w.swords[0].y = py - 0.08f32
+            w.swords[0].z = pz
+            w.swords[0].vx = std.f32.sin(w.player.yaw)
+            w.swords[0].vy = 0.0
+            w.swords[0].vz = std.f32.cos(w.player.yaw)
+            if w.tick % 2 == 0 {
+                spawn_particle(
+                    mut w, 1,
+                    px + rng_range(mut w.rng, -0.35, 0.35), py - 0.1f32, pz + rng_range(mut w.rng, -0.35, 0.35),
+                    -w.player.vx * 0.2f32, -0.3f32, -w.player.vz * 0.2f32,
+                    0.26, 0.98, 0.76, 0.28, 0.42,
+                )
+            }
+            continue
+        } else if i == 0 && w.swords[0].state == SWORD_RIDE {
+            w.swords[0].state = SWORD_ORBIT
+        }
+
+        let st = w.swords[i].state
+        if st == SWORD_ORBIT {
+            // Iconic Xianxia lotus-wheel sword halo floating gracefully behind the hero's shoulders!
+            let ang = w.time * (if w.player.meditating != 0 { 2.4f32 } else { 1.35f32 }) + (i.to_f32() / active_count.to_f32()) * TAU
+            let rad = if w.player.meditating != 0 { 2.6f32 } else { 1.55f32 + (i % 2).to_f32() * 0.24f32 }
+            let tx = if w.player.meditating != 0 {
+                px + std.f32.cos(ang) * rad
+            } else {
+                px + back_x * 1.48f32 + right_x * std.f32.cos(ang) * rad
+            }
+            let ty = if w.player.meditating != 0 {
+                py + 1.5f32 + std.f32.sin(ang * 2.0f32) * 0.45f32
+            } else {
+                py + 2.05f32 + std.f32.sin(ang) * rad * 0.55f32
+            }
+            let tz = if w.player.meditating != 0 {
+                pz + std.f32.sin(ang) * rad
+            } else {
+                pz + back_z * 1.48f32 + right_z * std.f32.cos(ang) * rad
+            }
+            let follow = clampf(dt * 11.0f32, 0.0, 1.0)
+            w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
+            w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
+            w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
+            // Point forward along the hero's facing (or upward in halo)
+            w.swords[i].vx = std.f32.sin(w.player.yaw) * 0.6f32
+            w.swords[i].vy = 0.85f32
+            w.swords[i].vz = std.f32.cos(w.player.yaw) * 0.6f32
+        } else if st == SWORD_STRIKE {
+            w.swords[i].timer += dt
+            let ti = w.swords[i].target_idx
+            if ti >= 0 && ti.to_u64() < MAX_ENEMIES && w.enemies[ti.to_u64()].alive != 0 {
+                let e = w.enemies[ti.to_u64()]
+                let desired = v3_norm(vec3(e.x - w.swords[i].x, (e.y + 1.3f32) - w.swords[i].y, e.z - w.swords[i].z))
+                let steer = clampf(dt * 11.5f32, 0.0, 1.0)
+                w.swords[i].vx = lerpf(w.swords[i].vx, desired.x * 36.0f32, steer)
+                w.swords[i].vy = lerpf(w.swords[i].vy, desired.y * 36.0f32, steer)
+                w.swords[i].vz = lerpf(w.swords[i].vz, desired.z * 36.0f32, steer)
+            }
+            w.swords[i].x += w.swords[i].vx * dt
+            w.swords[i].y += w.swords[i].vy * dt
+            w.swords[i].z += w.swords[i].vz * dt
+
+            // Emit glowing emerald-gold sword trail
+            if w.tick % 2 == 0 {
+                spawn_particle(
+                    mut w, 1, w.swords[i].x, w.swords[i].y, w.swords[i].z,
+                    -w.swords[i].vx * 0.08f32, 0.4f32, -w.swords[i].vz * 0.08f32,
+                    0.28, 1.0, 0.76, 0.24, 0.28,
+                )
+            }
+
+            // Check collision with any enemy
+            let hit = for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let hit_r = if w.enemies[e].kind.to_u32() == ENEMY_DRAGON_BOSS { 3.6f32 } else { 2.0f32 }
+                let d = v3_dist(
+                    vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
+                )
+                if d < hit_r {
+                    let dmg = 28.0f32 * realm_atk_mult(w.player.realm)
+                    let kd = v3_norm(vec3(w.swords[i].vx, 0.0, w.swords[i].vz))
+                    damage_enemy(mut w, e, dmg, kd.x * 5.0f32, kd.z * 5.0f32)
+                    break true
+                }
+            } else {
+                false
+            }
+            if hit || w.swords[i].timer > 0.72f32 {
+                w.swords[i].state = SWORD_RETURN
+                w.swords[i].timer = 0.0
+            }
+        } else if st == SWORD_RETURN {
+            w.swords[i].timer += dt
+            let home = vec3(px, py + 1.8f32, pz)
+            let to_home = v3_sub(home, vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z))
+            let dist = v3_len(to_home)
+            if dist < 2.2f32 || w.swords[i].timer > 1.2f32 {
+                w.swords[i].state = SWORD_ORBIT
+            } else {
+                let dir = v3_norm(to_home)
+                w.swords[i].vx = dir.x * 32.0f32
+                w.swords[i].vy = dir.y * 32.0f32
+                w.swords[i].vz = dir.z * 32.0f32
+                w.swords[i].x += w.swords[i].vx * dt
+                w.swords[i].y += w.swords[i].vy * dt
+                w.swords[i].z += w.swords[i].vz * dt
+            }
+        } else if st == SWORD_ARRAY {
+            // Great Geng Sword Formation: swords orbit high around formation center and plunge!
+            let ang = w.time * 3.8f32 + (i.to_f32() / active_count.to_f32()) * TAU
+            let rad = w.array.radius * (0.45f32 + 0.55f32 * std.f32.sin(w.time * 2.5f32 + i.to_f32()).abs())
+            let plunge = 2.0f32 + 4.8f32 * (0.5f32 + 0.5f32 * std.f32.sin(w.time * 6.0f32 + i.to_f32() * 1.1f32))
+            let tx = w.array.x + std.f32.cos(ang) * rad
+            let ty = w.array.y + plunge
+            let tz = w.array.z + std.f32.sin(ang) * rad
+            let follow = clampf(dt * 12.0f32, 0.0, 1.0)
+            w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
+            w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
+            w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
+            // Point straight downward like raining golden spirit swords!
+            w.swords[i].vx = 0.0
+            w.swords[i].vy = -1.0
+            w.swords[i].vz = 0.01
+        }
+    }
+}
+
+priv fn spawn_enemy_proj(mut w: World, kind: u32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, dmg: f32, rad: f32) {
+    for i in 0..MAX_PROJS {
+        if w.projs[i].active == 0 {
+            w.projs[i] = Projectile {
+                active: 1, friendly: 0, kind, x, y, z, vx, vy, vz, damage: dmg, radius: rad, life: 4.0,
+            }
+            return
+        }
+    }
+}
+
+/// Steps all enemies, including the flying Ink-Blood Dragon Sovereign Boss (墨蛟王)!
+pub fn step_enemies(mut w: World, dt: f32) {
+    let px = w.player.x
+    let py = w.player.y
+    let pz = w.player.z
+
+    for i in 0..MAX_ENEMIES {
+        let kind = w.enemies[i].kind.to_u32()
+        if kind == ENEMY_NONE { continue }
+        if w.enemies[i].alive == 0 {
+            w.enemies[i].respawn_timer -= dt
+            if w.enemies[i].respawn_timer <= 0.0f32 {
+                let tier_scale = 1.0f32 + w.enemies[i].tier.to_f32() * 0.45f32
+                let base_hp = if kind == ENEMY_DRAGON_BOSS {
+                    920.0f32 * tier_scale
+                } else if kind == ENEMY_BLOOD_CULT {
+                    115.0f32 + w.player.realm.to_f32() * 26.0f32
+                } else {
+                    90.0f32 + w.player.realm.to_f32() * 22.0f32
+                }
+                w.enemies[i].alive = 1
+                w.enemies[i].hp = base_hp
+                w.enemies[i].max_hp = base_hp
+                w.enemies[i].x = w.enemies[i].home_x
+                w.enemies[i].z = w.enemies[i].home_z
+                w.enemies[i].y = if kind == ENEMY_DRAGON_BOSS {
+                    BLOOD_RIDGE_Y + 5.2f32
+                } else {
+                    terrain_height(w.enemies[i].home_x, w.enemies[i].home_z)
+                }
+                w.enemies[i].vx = 0.0
+                w.enemies[i].vz = 0.0
+                w.enemies[i].hit_flash = 0.0
+            }
+            continue
+        }
+
+        w.enemies[i].phase += dt
+        if w.enemies[i].hit_flash > 0.0f32 {
+            w.enemies[i].hit_flash = clampf(w.enemies[i].hit_flash - dt, 0.0, 1.0)
+        }
+        if w.enemies[i].atk_cd > 0.0f32 {
+            w.enemies[i].atk_cd -= dt
+        }
+
+        let dx = px - w.enemies[i].x
+        let dy = (py + 1.2f32) - w.enemies[i].y
+        let dz = pz - w.enemies[i].z
+        let dist_xz = std.f32.sqrt(dx * dx + dz * dz)
+
+        if kind == ENEMY_DRAGON_BOSS {
+            // Announce Boss only when player ventures into Western Blood Forbidden Ridge!
+            if dist_xz < 24.0f32 && w.boss_announced == 0 {
+                w.boss_announced = 1
+                w.sfx_mask |= SFX_BOSS_ROAR
+                set_notice(mut w, NOTICE_BOSS_AWAKEN, 0)
+            }
+            // Majestic high-soaring serpentine dragon flight circling above Blood Forbidden Ridge
+            let engaged = dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
+            let orbit_cx = if engaged { lerpf(BLOOD_RIDGE_X - 4.0f32, px, 0.30f32) } else { BLOOD_RIDGE_X - 4.0f32 }
+            let orbit_cz = if engaged { lerpf(BLOOD_RIDGE_Z, pz, 0.30f32) } else { BLOOD_RIDGE_Z }
+            let orbit_r = if engaged { 12.5f32 } else { 8.5f32 }
+            let ang = w.enemies[i].phase * 0.68f32
+            let tx = orbit_cx + std.f32.cos(ang) * orbit_r
+            let tz = orbit_cz + std.f32.sin(ang) * orbit_r
+            let ty = BLOOD_RIDGE_Y + 7.6f32 + std.f32.sin(w.enemies[i].phase * 1.45f32) * 2.1f32
+
+            let follow = clampf(dt * 2.4f32, 0.0, 1.0)
+            let nx = lerpf(w.enemies[i].x, tx, follow)
+            let ny = lerpf(w.enemies[i].y, ty, follow)
+            let nz = lerpf(w.enemies[i].z, tz, follow)
+            let mvx = nx - w.enemies[i].x
+            let mvz = nz - w.enemies[i].z
+            if mvx * mvx + mvz * mvz > 0.0001f32 {
+                w.enemies[i].yaw = std.f32.atan2(mvx, mvz)
+            }
+            w.enemies[i].x = nx
+            w.enemies[i].y = ny
+            w.enemies[i].z = nz
+
+            // Breath crimson blood-flame volley when engaged!
+            if engaged && w.enemies[i].atk_cd <= 0.0f32 && w.state == STATE_PLAYING {
+                w.enemies[i].atk_cd = 2.15f32
+                let to_p = v3_norm(vec3(dx, dy, dz))
+                for k in 0..3u64 {
+                    let spread = (k.to_f32() - 1.0f32) * 0.22f32
+                    let cs = std.f32.cos(spread)
+                    let sn = std.f32.sin(spread)
+                    let vx = (to_p.x * cs - to_p.z * sn) * 16.5f32
+                    let vz = (to_p.x * sn + to_p.z * cs) * 16.5f32
+                    let vy = to_p.y * 16.5f32
+                    spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, 24.0, 0.72)
+                }
+                w.sfx_mask |= SFX_BOSS_ROAR
+                spawn_burst(mut w, 12, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 7.5, 1.0, 0.22, 0.14, 0.42, 0.55)
+            }
+            continue
+        }
+
+        // Standard valley & forbidden-ground enemies
+        let aggro_r = if kind == ENEMY_BLOOD_CULT { 26.0f32 } else { 22.0f32 }
+        if dist_xz < aggro_r && w.state == STATE_PLAYING {
+            let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
+            let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
+            w.enemies[i].yaw = std.f32.atan2(dir_x, dir_z)
+
+            if kind == ENEMY_MANTIS {
+                let speed = 5.4f32
+                if dist_xz > 2.2f32 {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 6.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 6.0f32, 0.0, 1.0))
+                } else if w.enemies[i].atk_cd <= 0.0f32 {
+                    w.enemies[i].atk_cd = 1.45f32
+                    if (py - w.enemies[i].y).abs() < 2.6f32 {
+                        damage_player(mut w, 15.0 + w.player.realm.to_f32() * 2.5f32)
+                    }
+                }
+            } else if kind == ENEMY_BLOOD_CULT {
+                // Keeps mid-range distance and hurls crimson blood-orbs
+                let desired_spd = if dist_xz > 13.0f32 { 4.0f32 } else if dist_xz < 7.5f32 { -2.8f32 } else { 0.0f32 }
+                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_spd, clampf(dt * 4.5f32, 0.0, 1.0))
+                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_spd, clampf(dt * 4.5f32, 0.0, 1.0))
+                if w.enemies[i].atk_cd <= 0.0f32 && dist_xz < 24.0f32 {
+                    w.enemies[i].atk_cd = 2.35f32
+                    let aim = v3_norm(vec3(dx, dy, dz))
+                    spawn_enemy_proj(
+                        mut w, 0, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
+                        aim.x * 13.5f32, aim.y * 13.5f32, aim.z * 13.5f32, 16.0, 0.45,
+                    )
+                }
+            } else {
+                // Wraith drifts directly toward player in 3D
+                let speed = 4.2f32
+                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 4.0f32, 0.0, 1.0))
+                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 4.0f32, 0.0, 1.0))
+                if dist_xz < 2.3f32 && (py - w.enemies[i].y).abs() < 2.8f32 && w.enemies[i].atk_cd <= 0.0f32 {
+                    w.enemies[i].atk_cd = 1.6f32
+                    damage_player(mut w, 13.0)
+                    w.player.qi = clampf(w.player.qi - 8.0f32, 0.0, w.player.max_qi)
+                }
+            }
+        } else {
+            // Gentle patrol circling around home point
+            let p_ang = w.enemies[i].phase * 0.65f32
+            let tx = w.enemies[i].home_x + std.f32.cos(p_ang) * 4.5f32
+            let tz = w.enemies[i].home_z + std.f32.sin(p_ang) * 4.5f32
+            let hdx = tx - w.enemies[i].x
+            let hdz = tz - w.enemies[i].z
+            w.enemies[i].vx = lerpf(w.enemies[i].vx, clampf(hdx, -2.5, 2.5), clampf(dt * 3.0f32, 0.0, 1.0))
+            w.enemies[i].vz = lerpf(w.enemies[i].vz, clampf(hdz, -2.5, 2.5), clampf(dt * 3.0f32, 0.0, 1.0))
+            if w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz > 0.05f32 {
+                w.enemies[i].yaw = std.f32.atan2(w.enemies[i].vx, w.enemies[i].vz)
+            }
+        }
+
+        w.enemies[i].x += w.enemies[i].vx * dt
+        w.enemies[i].z += w.enemies[i].vz * dt
+        // Sacred Taiji Spirit Altar Sanctuary Ward: keeps unprovoked demons outside the central meditation dais
+        let d_sanct = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, ALTAR_X, ALTAR_Z)
+        if d_sanct < 12.2f32 && w.enemies[i].hp >= w.enemies[i].max_hp - 0.1f32 {
+            let nx = if d_sanct > 0.01f32 { w.enemies[i].x / d_sanct } else { 1.0f32 }
+            let nz = if d_sanct > 0.01f32 { w.enemies[i].z / d_sanct } else { 0.0f32 }
+            w.enemies[i].x = nx * 12.2f32
+            w.enemies[i].z = nz * 12.2f32
+        }
+        // Keep inside playable valley
+        let r = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
+        if r > PLAYABLE_RADIUS - 4.0f32 {
+            let s = (PLAYABLE_RADIUS - 4.0f32) / r
+            w.enemies[i].x *= s
+            w.enemies[i].z *= s
+        }
+        let ground = terrain_height(w.enemies[i].x, w.enemies[i].z)
+        let hover = if kind == ENEMY_WRAITH {
+            2.1f32 + std.f32.sin(w.enemies[i].phase * 2.5f32) * 0.45f32
+        } else if kind == ENEMY_BLOOD_CULT {
+            0.55f32 + std.f32.sin(w.enemies[i].phase * 2.0f32) * 0.22f32
+        } else {
+            0.0f32
+        }
+        w.enemies[i].y = lerpf(w.enemies[i].y, ground + hover, clampf(dt * 8.0f32, 0.0, 1.0))
+    }
+}
+
+pub fn step_projectiles(mut w: World, dt: f32) {
+    for i in 0..MAX_PROJS {
+        if w.projs[i].active == 0 { continue }
+        w.projs[i].life -= dt
+        if w.projs[i].life <= 0.0f32 {
+            w.projs[i].active = 0
+            continue
+        }
+        w.projs[i].x += w.projs[i].vx * dt
+        w.projs[i].y += w.projs[i].vy * dt
+        w.projs[i].z += w.projs[i].vz * dt
+
+        if w.tick % 2 == 0 {
+            spawn_particle(
+                mut w, 0, w.projs[i].x, w.projs[i].y, w.projs[i].z,
+                0.0, 0.4f32, 0.0, 1.0, 0.22, 0.16, w.projs[i].radius * 0.55f32, 0.26,
+            )
+        }
+
+        // Ground hit
+        let th = terrain_height(w.projs[i].x, w.projs[i].z)
+        if w.projs[i].y < th + 0.15f32 {
+            w.projs[i].active = 0
+            spawn_burst(mut w, 6, 0, w.projs[i].x, th + 0.3f32, w.projs[i].z, 4.0, 1.0, 0.24, 0.16, 0.24, 0.35)
+            continue
+        }
+
+        // Player hit
+        if w.projs[i].friendly == 0 {
+            let d = v3_dist(
+                vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                vec3(w.player.x, w.player.y + 1.15f32, w.player.z),
+            )
+            if d < w.projs[i].radius + 0.85f32 {
+                w.projs[i].active = 0
+                damage_player(mut w, w.projs[i].damage)
+            }
+        }
+    }
+}
+
+pub fn step_particles_and_bolts(mut w: World, dt: f32) {
+    for i in 0..MAX_BOLTS {
+        if w.bolts[i].active == 0 { continue }
+        w.bolts[i].life -= dt
+        if w.bolts[i].life <= 0.0f32 {
+            w.bolts[i].active = 0
+        }
+    }
+    for i in 0..MAX_PARTICLES {
+        if w.particles[i].active == 0 { continue }
+        w.particles[i].life -= dt
+        if w.particles[i].life <= 0.0f32 {
+            w.particles[i].active = 0
+            continue
+        }
+        w.particles[i].x += w.particles[i].vx * dt
+        w.particles[i].y += w.particles[i].vy * dt
+        w.particles[i].z += w.particles[i].vz * dt
+        if w.particles[i].kind == 2 {
+            // Drifting autumn maple leaves flutter softly downward in the valley breeze
+            let swirl = std.f32.sin(w.time * 2.8f32 + i.to_f32() * 1.7f32)
+            w.particles[i].vx = lerpf(w.particles[i].vx, 1.15f32 + swirl * 0.75f32, clampf(dt * 1.8f32, 0.0, 1.0))
+            w.particles[i].vz = lerpf(w.particles[i].vz, 0.55f32 + std.f32.cos(w.time * 2.2f32 + i.to_f32()) * 0.65f32, clampf(dt * 1.8f32, 0.0, 1.0))
+            w.particles[i].vy = lerpf(w.particles[i].vy, -0.78f32 + swirl * 0.25f32, clampf(dt * 2.0f32, 0.0, 1.0))
+        } else {
+            let drag = clampf(1.0f32 - dt * 2.2f32, 0.2, 1.0)
+            w.particles[i].vx *= drag
+            w.particles[i].vz *= drag
+            if w.particles[i].kind == 0 {
+                w.particles[i].vy += dt * 0.6f32 // gentle spirit buoyancy!
+            }
+        }
+        w.particles[i].a = clampf(w.particles[i].life / w.particles[i].max_life, 0.0, 1.0)
+    }
+}
+
+/// Master simulation step called every frame from WebAssembly or native Blood benchmark.
+pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dpitch: f32, cam_dzoom: f32) {
+    let dt = clampf(raw_dt, 0.001, 0.05)
+    let pressed = buttons & (~w.prev_buttons)
+    w.prev_buttons = buttons
+    w.sfx_mask = 0
+    w.tick += 1
+    w.time += dt
+
+    if w.notice_timer > 0.0f32 {
+        w.notice_timer = clampf(w.notice_timer - dt, 0.0, 10.0)
+        if w.notice_timer <= 0.0f32 {
+            w.notice_code = NOTICE_NONE
+        }
+    }
+
+    // Drift immortal clouds lazily around the valley
+    for i in 0..MAX_CLOUDS {
+        w.clouds[i].angle += w.clouds[i].speed * dt
+    }
+
+    // Handle Title / Restart transitions
+    if (pressed & IN_RESTART) != 0 {
+        let seed = w.rng ^ w.tick.wrapping_mul(2654435761u32)
+        world_init(mut w, seed, true)
+        return
+    }
+    if w.state == STATE_TITLE {
+        if (pressed & IN_START_GAME) != 0 || (pressed & IN_ATTACK) != 0 || (pressed & IN_JUMP) != 0 {
+            w.state = STATE_PLAYING
+        }
+        // Cinematic low-angle hero panorama showcasing the hero, Taiji Altar, Pagoda, Floating Peaks & Blood Moon!
+        w.cam.yaw += dt * 0.14f32
+        let angle = -0.32f32 + std.f32.sin(w.time * 0.18f32) * 0.42f32
+        let cx = std.f32.sin(angle) * 21.0f32
+        let cz = std.f32.cos(angle) * 21.0f32 + 2.0f32
+        w.cam.cur_x = cx
+        w.cam.cur_y = 9.2f32 + std.f32.sin(w.time * 0.35f32) * 1.1f32
+        w.cam.cur_z = cz
+        w.cam.look_x = -2.0f32
+        w.cam.look_y = 8.4f32
+        w.cam.look_z = -18.0f32
+        step_flying_swords(mut w, dt)
+        step_enemies(mut w, dt)
+        step_particles_and_bolts(mut w, dt)
+        return
+    }
+
+    // Allow exploring freely even after Ascension Victory!
+    if w.state == STATE_VICTORY && (pressed & IN_START_GAME) != 0 {
+        w.state = STATE_PLAYING
+    }
+    if w.state == STATE_DEFEATED {
+        step_particles_and_bolts(mut w, dt)
+        return
+    }
+
+    // Camera orbit updates (allow smooth zoom from tight human portrait up to panoramic vista)
+    w.cam.yaw = wrap_angle(w.cam.yaw + cam_dyaw)
+    w.cam.pitch = clampf(w.cam.pitch + cam_dpitch, -0.35, 1.12)
+    w.cam.dist = clampf(w.cam.dist + cam_dzoom, 1.35, 24.0)
+    if w.cam.shake > 0.0f32 {
+        w.cam.shake = clampf(w.cam.shake - dt * 2.1f32, 0.0, 1.0)
+    }
+
+    // Cooldowns & timers
+    if w.player.attack_cd > 0.0f32 { w.player.attack_cd = clampf(w.player.attack_cd - dt, 0.0, 10.0) }
+    if w.player.array_cd > 0.0f32 { w.player.array_cd = clampf(w.player.array_cd - dt, 0.0, 20.0) }
+    if w.player.thunder_cd > 0.0f32 { w.player.thunder_cd = clampf(w.player.thunder_cd - dt, 0.0, 20.0) }
+    if w.player.bottle_cd > 0.0f32 { w.player.bottle_cd = clampf(w.player.bottle_cd - dt, 0.0, 20.0) }
+    if w.player.shield_cd > 0.0f32 { w.player.shield_cd = clampf(w.player.shield_cd - dt, 0.0, 20.0) }
+    if w.player.shield_timer > 0.0f32 { w.player.shield_timer = clampf(w.player.shield_timer - dt, 0.0, 20.0) }
+    if w.player.dash_cd > 0.0f32 { w.player.dash_cd = clampf(w.player.dash_cd - dt, 0.0, 10.0) }
+    if w.player.dash_timer > 0.0f32 { w.player.dash_timer = clampf(w.player.dash_timer - dt, 0.0, 10.0) }
+    if w.player.invuln_timer > 0.0f32 { w.player.invuln_timer = clampf(w.player.invuln_timer - dt, 0.0, 10.0) }
+    if w.player.hit_flash > 0.0f32 { w.player.hit_flash = clampf(w.player.hit_flash - dt, 0.0, 1.0) }
+    if w.player.combo_timer > 0.0f32 {
+        w.player.combo_timer -= dt
+        if w.player.combo_timer <= 0.0f32 { w.player.combo = 0 }
+    }
+
+    // Passive Qi & Palm Heaven Bottle lunar-essence recharge
+    let altar_dist = v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z)
+    let on_altar = altar_dist < 9.0f32
+    let qi_regen = (if on_altar { 10.0f32 } else { 5.2f32 }) * (1.0f32 + w.player.realm.to_f32() * 0.14f32)
+    w.player.qi = clampf(w.player.qi + qi_regen * dt, 0.0, w.player.max_qi)
+    w.player.bottle_charge = clampf(w.player.bottle_charge + dt * 2.8f32, 0.0, 100.0)
+
+    // Toggle Sword Flight (御劍飛行)
+    if (pressed & IN_TOGGLE_FLIGHT) != 0 {
+        if w.player.flying != 0 {
+            w.player.flying = 0
+        } else if w.player.qi > 8.0f32 {
+            w.player.flying = 1
+            w.player.meditating = 0
+            w.player.vy = 5.5f32
+            w.sfx_mask |= SFX_FLIGHT
+            spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.4f32, w.player.z, 6.5, 0.25, 0.98, 0.78, 0.26, 0.45)
+        } else {
+            set_notice(mut w, NOTICE_LOW_QI, 0)
+        }
+    }
+
+    // Toggle Meditation (打坐修煉)
+    if (pressed & IN_TOGGLE_MEDITATE) != 0 {
+        if w.player.meditating != 0 {
+            w.player.meditating = 0
+        } else {
+            w.player.meditating = 1
+            w.player.flying = 0
+        }
+    }
+
+    // Breakthrough trigger (突破渡劫)
+    if (pressed & IN_BREAKTHROUGH) != 0 {
+        try_breakthrough(mut w)
+    }
+
+    // Movement vector from WASD relative to camera yaw
+    let fwd_x = -std.f32.sin(w.cam.yaw)
+    let fwd_z = -std.f32.cos(w.cam.yaw)
+    let right_x = std.f32.cos(w.cam.yaw)
+    let right_z = -std.f32.sin(w.cam.yaw)
+
+    let mx = 0.0f32
+    let mz = 0.0f32
+    if (buttons & IN_FORWARD) != 0 { mx += fwd_x; mz += fwd_z }
+    if (buttons & IN_BACK) != 0 { mx -= fwd_x; mz -= fwd_z }
+    if (buttons & IN_RIGHT) != 0 { mx += right_x; mz += right_z }
+    if (buttons & IN_LEFT) != 0 { mx -= right_x; mz -= right_z }
+    let mlen = std.f32.sqrt(mx * mx + mz * mz)
+    if mlen > 0.01f32 {
+        mx /= mlen
+        mz /= mlen
+        w.player.meditating = 0
+    }
+
+    // Dash / Blink (神行步)
+    if (pressed & IN_DASH) != 0 && w.player.dash_cd <= 0.0f32 {
+        w.player.dash_cd = 1.35f32
+        w.player.dash_timer = 0.22f32
+        w.player.invuln_timer = 0.32f32
+        w.player.meditating = 0
+        let dx = if mlen > 0.01f32 { mx } else { std.f32.sin(w.player.yaw) }
+        let dz = if mlen > 0.01f32 { mz } else { std.f32.cos(w.player.yaw) }
+        w.player.vx = dx * 28.0f32
+        w.player.vz = dz * 28.0f32
+        w.sfx_mask |= SFX_FLIGHT
+        spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 7.5, 0.30, 0.96, 0.84, 0.25, 0.38)
+    }
+
+    // Combat & Artifact actions
+    if (buttons & IN_ATTACK) != 0 { cast_flying_sword_strike(mut w) }
+    if (pressed & IN_SKILL_ARRAY) != 0 { cast_sword_array(mut w) }
+    if (pressed & IN_SKILL_THUNDER) != 0 { cast_evil_warding_thunder(mut w) }
+    if (pressed & IN_SKILL_BOTTLE) != 0 { cast_palm_heaven_bottle(mut w) }
+    if (pressed & IN_SKILL_SHIELD) != 0 { cast_vajra_shield(mut w) }
+
+    // Apply Meditation Cultivation (打坐吐納)
+    if w.player.meditating != 0 {
+        let bonus = if on_altar { 2.5f32 } else { 1.0f32 }
+        let xp_rate = (16.0f32 + w.player.realm.to_f32() * 9.0f32) * bonus
+        gain_xp(mut w, xp_rate * dt)
+        w.player.qi = clampf(w.player.qi + 26.0f32 * bonus * dt, 0.0, w.player.max_qi)
+        w.player.hp = clampf(w.player.hp + 10.0f32 * bonus * dt, 0.0, w.player.max_hp)
+        if w.tick % 3 == 0 {
+            let a = rng_range(mut w.rng, 0.0, TAU)
+            let rad = rng_range(mut w.rng, 1.4, 3.2)
+            spawn_particle(
+                mut w, 0,
+                w.player.x + std.f32.cos(a) * rad, w.player.y + 0.3f32, w.player.z + std.f32.sin(a) * rad,
+                -std.f32.cos(a) * 1.4f32, 2.8f32, -std.f32.sin(a) * 1.4f32,
+                0.28, 0.98, 0.78, 0.22, 0.75,
+            )
+        }
+    }
+
+    // Player 3D Locomotion (Ground vs Sword Flight)
+    if w.player.flying != 0 {
+        let fly_spd = 17.5f32 + w.player.realm.to_f32() * 0.95f32
+        if w.player.dash_timer <= 0.0f32 {
+            w.player.vx = lerpf(w.player.vx, mx * fly_spd, clampf(dt * 6.5f32, 0.0, 1.0))
+            w.player.vz = lerpf(w.player.vz, mz * fly_spd, clampf(dt * 6.5f32, 0.0, 1.0))
+        }
+        let target_vy = 0.0f32
+        if (buttons & IN_JUMP) != 0 { target_vy += 12.0f32 }
+        if (buttons & IN_DESCEND) != 0 { target_vy -= 12.0f32 }
+        w.player.vy = lerpf(w.player.vy, target_vy, clampf(dt * 6.5f32, 0.0, 1.0))
+        w.player.qi = clampf(w.player.qi - dt * 2.2f32, 0.0, w.player.max_qi)
+        if w.player.qi <= 0.2f32 {
+            w.player.flying = 0
+        }
+    } else {
+        let move_spd = 10.5f32 + w.player.realm.to_f32() * 0.45f32
+        if w.player.dash_timer <= 0.0f32 {
+            w.player.vx = lerpf(w.player.vx, mx * move_spd, clampf(dt * 12.0f32, 0.0, 1.0))
+            w.player.vz = lerpf(w.player.vz, mz * move_spd, clampf(dt * 12.0f32, 0.0, 1.0))
+        }
+        if (pressed & IN_JUMP) != 0 {
+            if w.player.grounded != 0 {
+                w.player.vy = 11.2f32
+                w.player.grounded = 0
+            } else if w.player.qi > 10.0f32 {
+                // Double-jump in midair seamlessly activates 御劍飛行 (Sword Flight)!
+                w.player.flying = 1
+                w.player.vy = 4.5f32
+                w.sfx_mask |= SFX_FLIGHT
+                spawn_burst(mut w, 12, 1, w.player.x, w.player.y, w.player.z, 6.0, 0.25, 0.98, 0.78, 0.25, 0.42)
+            }
+        }
+        w.player.vy -= 26.0f32 * dt
+    }
+
+    if mlen > 0.01f32 {
+        let desired_yaw = std.f32.atan2(mx, mz)
+        w.player.yaw = lerp_angle(w.player.yaw, desired_yaw, clampf(dt * 12.0f32, 0.0, 1.0))
+        w.player.walk_phase += dt * (if w.player.flying != 0 { 2.5f32 } else { 9.5f32 })
+    }
+
+    w.player.x += w.player.vx * dt
+    w.player.y += w.player.vy * dt
+    w.player.z += w.player.vz * dt
+
+    // Clamp to playable Xianxia mountain valley
+    let pr = std.f32.sqrt(w.player.x * w.player.x + w.player.z * w.player.z)
+    if pr > PLAYABLE_RADIUS {
+        let s = PLAYABLE_RADIUS / pr
+        w.player.x *= s
+        w.player.z *= s
+    }
+
+    // Solid architectural collision: Song Cliff Pagoda stone base & Paifang gate pillars
+    if w.player.y < PAGODA_Y + 13.5f32 {
+        let dx = w.player.x - PAGODA_X
+        let dz = w.player.z - PAGODA_Z
+        let d = std.f32.sqrt(dx * dx + dz * dz)
+        let min_r = 6.5f32
+        if d < min_r {
+            let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
+            let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
+            w.player.x = PAGODA_X + nx * min_r
+            w.player.z = PAGODA_Z + nz * min_r
+        }
+    }
+    if w.player.y < terrain_height(0.0, -14.5) + 6.5f32 {
+        let cols: [f32; 4] = [-5.7, -3.2, 3.2, 5.7]
+        for c in 0..4u64 {
+            let dx = w.player.x - cols[c]
+            let dz = w.player.z - (-14.5f32)
+            let d = std.f32.sqrt(dx * dx + dz * dz)
+            if d < 1.05f32 && d > 0.001f32 {
+                w.player.x = cols[c] + (dx / d) * 1.05f32
+                w.player.z = -14.5f32 + (dz / d) * 1.05f32
+            }
+        }
+    }
+
+    // Terrain + Floating Peak surface landing & water buoyancy
+    let floor_y = support_height(w.player.x, w.player.y, w.player.z)
+    let min_y = if floor_y < WATER_Y - 0.12f32 { WATER_Y - 0.12f32 } else { floor_y }
+    if w.player.y <= min_y {
+        w.player.y = min_y
+        if w.player.vy < 0.0f32 { w.player.vy = 0.0 }
+        w.player.grounded = 1
+        if w.player.flying != 0 && (buttons & IN_DESCEND) != 0 {
+            w.player.flying = 0
+        }
+    } else {
+        w.player.grounded = 0
+    }
+    if w.player.y > 46.0f32 {
+        w.player.y = 46.0f32
+        if w.player.vy > 0.0f32 { w.player.vy = 0.0 }
+    }
+
+    // Ambient drifting glowing battlefield embers & golden maple leaves + high-speed cyan/gold sky sword-light comets (ref_00_07_0!)
+    if w.tick % 4 == 0 {
+        let lx = w.player.x + rng_range(mut w.rng, -24.0, 24.0)
+        let lz = w.player.z + rng_range(mut w.rng, -24.0, 24.0)
+        let ly = terrain_height(lx, lz) + rng_range(mut w.rng, 1.8, 10.5)
+        let is_ember = (w.tick % 8) == 0
+        let lr = if is_ember { 1.0f32 } else { 0.96f32 }
+        let lg = if is_ember { rng_range(mut w.rng, 0.36, 0.62) } else { rng_range(mut w.rng, 0.62, 0.82) }
+        let lb = if is_ember { 0.10f32 } else { 0.14f32 }
+        spawn_particle(
+            mut w, if is_ember { 0 } else { 2 },
+            lx, ly, lz,
+            rng_range(mut w.rng, 0.8, 2.2), if is_ember { rng_range(mut w.rng, 0.6, 1.8) } else { rng_range(mut w.rng, -0.8, -0.35) }, rng_range(mut w.rng, 0.2, 1.2),
+            lr, lg, lb, if is_ember { rng_range(mut w.rng, 0.10, 0.18) } else { rng_range(mut w.rng, 0.16, 0.26) }, rng_range(mut w.rng, 3.0, 5.5),
+        )
+    }
+    // Iconic streaking cyan-blue & molten-amber sky cultivator sword-light comets arcing across the stormy battlefield (ref_00_07_0!)
+    if w.tick % 14 == 0 {
+        let is_cyan = ((w.tick / 14) % 2) == 0
+        let sx = rng_range(mut w.rng, -58.0, 32.0)
+        let sz = rng_range(mut w.rng, -52.0, 26.0)
+        let sy = rng_range(mut w.rng, 14.0, 32.0)
+        let vx = if is_cyan { rng_range(mut w.rng, 18.0, 28.0) } else { rng_range(mut w.rng, -28.0, -18.0) }
+        let vz = rng_range(mut w.rng, -8.0, 12.0)
+        spawn_particle(
+            mut w, 1,
+            sx, sy, sz,
+            vx, rng_range(mut w.rng, -3.5, 2.5), vz,
+            if is_cyan { 0.32f32 } else { 1.0f32 },
+            if is_cyan { 0.86f32 } else { 0.44f32 },
+            if is_cyan { 1.0f32 } else { 0.12f32 },
+            0.34, 2.4,
+        )
+    }
+    if w.tick % 10 == 0 {
+        let b_idx = ((w.tick / 10) % 4).to_u64()
+        let bx = if b_idx == 0 { -5.8f32 } else if b_idx == 1 { 5.8f32 } else if b_idx == 2 { -4.8f32 } else { 4.8f32 }
+        let bz = if b_idx < 2 { -12.6f32 } else { -32.2f32 }
+        let by = terrain_height(bx, bz) + 1.45f32
+        spawn_particle(
+            mut w, 0,
+            bx + rng_range(mut w.rng, -0.22, 0.22), by, bz + rng_range(mut w.rng, -0.22, 0.22),
+            rng_range(mut w.rng, -0.3, 0.5), rng_range(mut w.rng, 1.2, 2.4), rng_range(mut w.rng, -0.3, 0.3),
+            1.0, 0.52, 0.12, 0.10, 1.4,
+        )
+    }
+
+    // Step all subsystems
+    step_herbs(mut w, dt)
+    step_tribulation(mut w, dt)
+    step_flying_swords(mut w, dt)
+    step_enemies(mut w, dt)
+    step_projectiles(mut w, dt)
+    step_particles_and_bolts(mut w, dt)
+
+    // Smooth third-person Xianxia follow camera: scales target height smoothly from face portrait (close) to Pagoda/Sky vista (far)
+    let zoom_t = smoothstep(1.35, 9.5, w.cam.dist)
+    let seat_off = if w.player.meditating != 0 { -0.44f32 * (1.0f32 - zoom_t) } else { 0.0f32 }
+    let ideal_look_x = w.player.x
+    let ideal_look_y = w.player.y + lerpf(1.64f32, 2.55f32, zoom_t) + seat_off
+    let ideal_look_z = w.player.z
+    let horiz = std.f32.cos(w.cam.pitch) * w.cam.dist
+    let ideal_x = ideal_look_x + std.f32.sin(w.cam.yaw) * horiz
+    let ideal_z = ideal_look_z + std.f32.cos(w.cam.yaw) * horiz
+    let ideal_y_raw = ideal_look_y + std.f32.sin(w.cam.pitch) * w.cam.dist + lerpf(0.02f32, 0.55f32, zoom_t)
+    // Keep camera smoothly outside the solid Song Pagoda stone base
+    let cpdx = ideal_x - PAGODA_X
+    let cpdz = ideal_z - PAGODA_Z
+    let cpd = std.f32.sqrt(cpdx * cpdx + cpdz * cpdz)
+    if cpd < 7.2f32 && ideal_y_raw < PAGODA_Y + 14.0f32 {
+        let nx = if cpd > 0.001f32 { cpdx / cpd } else { 0.0f32 }
+        let nz = if cpd > 0.001f32 { cpdz / cpd } else { 1.0f32 }
+        ideal_x = PAGODA_X + nx * 7.2f32
+        ideal_z = PAGODA_Z + nz * 7.2f32
+    }
+    let cam_floor = terrain_height(ideal_x, ideal_z) + lerpf(0.75f32, 1.4f32, zoom_t)
+    let ideal_y = if ideal_y_raw < cam_floor { cam_floor } else { ideal_y_raw }
+
+    let cf = clampf(dt * 9.0f32, 0.0, 1.0)
+    w.cam.cur_x = lerpf(w.cam.cur_x, ideal_x, cf)
+    w.cam.cur_y = lerpf(w.cam.cur_y, ideal_y, cf)
+    w.cam.cur_z = lerpf(w.cam.cur_z, ideal_z, cf)
+    w.cam.look_x = lerpf(w.cam.look_x, ideal_look_x, cf)
+    w.cam.look_y = lerpf(w.cam.look_y, ideal_look_y, cf)
+    w.cam.look_z = lerpf(w.cam.look_z, ideal_look_z, cf)
+}

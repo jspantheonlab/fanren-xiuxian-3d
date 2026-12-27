@@ -1,0 +1,222 @@
+namespace fanren
+
+// Pure Blood procedural Xianxia DSP synthesizer!
+// Generates crisp Guqin pentatonic ambient audio and combat/cultivation SFX directly in f32 PCM.
+
+priv fn soft_clip(x: f32) -> f32 {
+    if x > 1.0f32 {
+        1.0f32 - 0.1f32 / (x + 0.1f32)
+    } else if x < -1.0f32 {
+        -1.0f32 + 0.1f32 / (-x + 0.1f32)
+    } else {
+        x
+    }
+}
+
+priv fn pluck_note(t: f32, freq: f32, decay: f32) -> f32 {
+    if t < 0.0f32 { return 0.0f32 }
+    let env = std.f32.exp(-t * decay) * (1.0f32 - std.f32.exp(-t * 140.0f32))
+    let w1 = std.f32.sin(TAU * freq * t)
+    let w2 = std.f32.sin(TAU * freq * 2.0f32 * t) * 0.42f32 * std.f32.exp(-t * decay * 1.4f32)
+    let w3 = std.f32.sin(TAU * freq * 3.0f32 * t) * 0.18f32 * std.f32.exp(-t * decay * 2.2f32)
+    let w5 = std.f32.sin(TAU * freq * 5.01f32 * t) * 0.06f32 * std.f32.exp(-t * decay * 3.5f32)
+    (w1 + w2 + w3 + w5) * env
+}
+
+/// Synthesizes one of 11 Xianxia sound effects (`sfx_id` 0..10) into `out` at `sample_rate` Hz.
+/// Returns the number of PCM samples written.
+pub fn synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
+    let sr = if sample_rate < 8000.0f32 { 22050.0f32 } else { sample_rate }
+    let dur = match sfx_id {
+        0 => 0.34f32, // Flying sword chime slash (清脆剑鸣)
+        1 => 0.95f32, // Great Geng Sword Array (大庚劍陣)
+        2 => 0.85f32, // Evil-Warding / Tribulation Thunder (辟邪神雷)
+        3 => 0.90f32, // Palm Heaven Bottle vitality chimes (掌天瓶靈液)
+        4 => 0.72f32, // Vajra Golden Shield bell (金光护体)
+        5 => 0.48f32, // Spirit Herb harvest chime (获得灵草)
+        6 => 0.18f32, // Sword hit impact
+        7 => 1.55f32, // Breakthrough Heavenly Gong (破境天音)
+        8 => 0.28f32, // Player hurt thud
+        9 => 0.92f32, // Ink-Blood Dragon roar (墨蛟怒吼)
+        _ => 0.38f32, // Sword flight / wind dash whoosh (御剑破空)
+    }
+    let want = (dur * sr).to_u64()
+    let n = if want < out.len() { want } else { out.len() }
+    let rng: u32 = 0x13579BDFu32 ^ (sfx_id * 7919u32)
+
+    for i in 0..n {
+        let t = i.to_f32() / sr
+        let noise = rng_range(mut rng, -1.0, 1.0)
+        let s = match sfx_id {
+            0 => {
+                // Crystalline Azure Bamboo flying sword chime + air slice
+                let sweep = 980.0f32 + 760.0f32 * std.f32.exp(-t * 14.0f32)
+                let chime = std.f32.sin(TAU * sweep * t + std.f32.sin(TAU * 2240.0f32 * t) * 0.7f32) * std.f32.exp(-t * 10.5f32)
+                let air = noise * std.f32.exp(-t * 18.0f32) * 0.18f32
+                (chime * 0.45f32 + air) * (1.0f32 - std.f32.exp(-t * 200.0f32))
+            },
+            1 => {
+                // Cascading pentatonic Great Geng Sword Formation chord (D5-F#5-A5-D6-E6)
+                let c = pluck_note(t, 587.33, 3.2) * 0.32f32
+                    + pluck_note(t - 0.06f32, 739.99, 3.0) * 0.30f32
+                    + pluck_note(t - 0.12f32, 880.00, 2.8) * 0.30f32
+                    + pluck_note(t - 0.18f32, 1174.66, 2.5) * 0.28f32
+                    + pluck_note(t - 0.24f32, 1318.51, 2.4) * 0.24f32
+                c * 0.65f32
+            },
+            2 => {
+                // Sacred Thunder crack + deep rolling resonance
+                let crack = noise * std.f32.exp(-t * 16.0f32) * 0.65f32
+                let rumble = std.f32.sin(TAU * (92.0f32 - 38.0f32 * t) * t + noise * 0.35f32) * std.f32.exp(-t * 3.2f32) * 0.60f32
+                let zap = std.f32.sin(TAU * 1480.0f32 * t * std.f32.exp(-t * 4.0f32)) * std.f32.exp(-t * 12.0f32) * 0.24f32
+                (crack + rumble + zap) * 0.72f32
+            },
+            3 => {
+                // Shimmering emerald Palm Heaven Bottle elixir arpeggio
+                let v = pluck_note(t, 587.33, 3.6) * 0.28f32
+                    + pluck_note(t - 0.09f32, 659.25, 3.4) * 0.28f32
+                    + pluck_note(t - 0.18f32, 880.00, 3.0) * 0.30f32
+                    + pluck_note(t - 0.27f32, 1174.66, 2.4) * 0.34f32
+                v * 0.72f32
+            },
+            4 => {
+                // Resonant Vajra Golden Temple Bell
+                let b = std.f32.sin(TAU * 330.0f32 * t) * 0.45f32
+                    + std.f32.sin(TAU * 662.0f32 * t) * 0.28f32
+                    + std.f32.sin(TAU * 995.0f32 * t) * 0.16f32
+                    + std.f32.sin(TAU * 1485.0f32 * t) * 0.10f32
+                b * std.f32.exp(-t * 4.2f32) * (1.0f32 - std.f32.exp(-t * 180.0f32)) * 0.65f32
+            },
+            5 => {
+                // Delicate two-note jade spirit herb chime
+                (pluck_note(t, 880.0, 5.5) * 0.42f32 + pluck_note(t - 0.08f32, 1318.51, 4.5) * 0.45f32) * 0.72f32
+            },
+            6 => {
+                // Crisp sword-hit transient
+                let thump = std.f32.sin(TAU * (240.0f32 * std.f32.exp(-t * 16.0f32) + 80.0f32) * t) * std.f32.exp(-t * 22.0f32)
+                let ping = std.f32.sin(TAU * 1620.0f32 * t) * std.f32.exp(-t * 28.0f32) * 0.35f32
+                (thump * 0.55f32 + ping + noise * std.f32.exp(-t * 36.0f32) * 0.28f32) * 0.65f32
+            },
+            7 => {
+                // Deep Xianxia Ascension Gong + shimmering celestial fifth
+                let gong = std.f32.sin(TAU * 146.83f32 * t + std.f32.sin(TAU * 220.0f32 * t) * 1.4f32 * std.f32.exp(-t * 2.2f32))
+                let shimmer = pluck_note(t - 0.05f32, 587.33, 1.5) * 0.35f32 + pluck_note(t - 0.14f32, 880.0, 1.4) * 0.32f32
+                (gong * 0.52f32 * std.f32.exp(-t * 1.6f32) + shimmer) * (1.0f32 - std.f32.exp(-t * 90.0f32)) * 0.78f32
+            },
+            8 => {
+                // Low dull impact for player hurt
+                let f = 140.0f32 - 80.0f32 * t
+                (std.f32.sin(TAU * f * t) * 0.6f32 + noise * 0.25f32) * std.f32.exp(-t * 14.0f32)
+            },
+            9 => {
+                // Ink-Blood Dragon resonant growl roar
+                let f = 118.0f32 - 42.0f32 * t + std.f32.sin(TAU * 22.0f32 * t) * 14.0f32
+                let fm = std.f32.sin(TAU * f * t + std.f32.sin(TAU * f * 1.52f32 * t) * 2.8f32)
+                let env = std.f32.sin(PI * clampf(t / dur, 0.0, 1.0)) * std.f32.exp(-t * 1.1f32)
+                (fm * 0.58f32 + noise * 0.20f32) * env * 0.72f32
+            },
+            _ => {
+                // Airy sword-flight / wind-dash whoosh
+                let env = std.f32.sin(PI * clampf(t / dur, 0.0, 1.0))
+                let tone = std.f32.sin(TAU * (320.0f32 + 520.0f32 * t) * t) * 0.24f32
+                (tone + noise * 0.26f32) * env * 0.62f32
+            },
+        }
+        out[i] = clampf(soft_clip(s), -0.98, 0.98)
+    }
+    n.to_u32()
+}
+
+/// Expressive breathy Chinese Dizi / Xiao bamboo flute voice with gentle vibrato & soft attack.
+priv fn flute_note(t: f32, dur: f32, freq: f32, breath_noise: f32) -> f32 {
+    if t < 0.0f32 || t > dur { return 0.0f32 }
+    let att = 1.0f32 - std.f32.exp(-t * 14.0f32)
+    let rel = clampf((dur - t) / 0.26f32, 0.0, 1.0)
+    let env = att * rel * (0.88f32 + 0.12f32 * std.f32.sin(PI * clampf(t / dur, 0.0, 1.0)))
+    let vib = 1.0f32 + 0.0045f32 * std.f32.sin(TAU * 5.2f32 * t) * clampf(t * 2.2f32, 0.0, 1.0)
+    let f = freq * vib
+    let w1 = std.f32.sin(TAU * f * t)
+    let w2 = std.f32.sin(TAU * f * 2.0f32 * t) * 0.24f32
+    let w3 = std.f32.sin(TAU * f * 3.0f32 * t) * 0.07f32
+    let air = breath_noise * 0.055f32 * (1.0f32 - std.f32.exp(-t * 10.0f32))
+    (w1 + w2 + w3 + air) * env
+}
+
+/// Synthesizes a 16-second loopable 《凡人修仙傳》 Xianxia Theme (B-minor / D-pentatonic):
+/// expressive soaring Dizi/Xiao bamboo flute + cascading Guzheng arpeggios + warm cinematic string pad & taiko war drum!
+pub fn synth_bgm_loop(sample_rate: f32, mut out: [f32]) -> u32 {
+    let sr = if sample_rate < 8000.0f32 { 22050.0f32 } else { sample_rate }
+    let dur = 16.0f32
+    let want = (dur * sr).to_u64()
+    let n = if want < out.len() { want } else { out.len() }
+    let rng: u32 = 0x51A9F321u32
+
+    // Soaring Dizi/Xiao flute theme evoking 《凡人修仙傳》 lone mortal cultivation & ascent (B-minor pentatonic: B4, D5, E5, F#5, A5, B5)
+    let fl_t: [f32; 12] = [0.4, 2.0, 3.0, 4.2, 6.2, 7.2, 8.4, 10.0, 11.0, 12.2, 13.6, 14.6]
+    let fl_d: [f32; 12] = [1.5, 0.9, 1.1, 1.8, 0.9, 1.1, 1.5, 0.9, 1.1, 1.3, 0.9, 1.2]
+    let fl_f: [f32; 12] = [
+        493.88, 587.33, 659.25, 739.99, 659.25, 587.33,
+        493.88, 739.99, 880.00, 987.77, 739.99, 659.25,
+    ]
+
+    // Cascading bright Guzheng (古箏) arpeggios & contemplative plucks
+    let gz_t: [f32; 24] = [
+        0.0, 0.22, 0.44, 1.0, 1.5, 2.5, 3.5, 4.0, 4.20, 4.42, 5.2, 6.0,
+        7.0, 8.0, 8.20, 8.42, 9.2, 10.5, 11.5, 12.0, 12.20, 12.42, 13.2, 15.0,
+    ]
+    let gz_f: [f32; 24] = [
+        246.94, 369.99, 493.88, 587.33, 739.99, 493.88, 659.25, 196.00, 293.66, 392.00, 587.33, 493.88,
+        440.00, 293.66, 440.00, 587.33, 739.99, 880.00, 739.99, 220.00, 329.63, 440.00, 659.25, 493.88,
+    ]
+
+    // Deep orchestral cello/bass harmonic progression (Bm -> G -> D -> A, 4s per bar)
+    let chord_f: [f32; 4] = [123.47, 98.00, 146.83, 110.00]
+    let fifth_f: [f32; 4] = [185.00, 146.83, 220.00, 164.81]
+
+    for i in 0..n {
+        let t = i.to_f32() / sr
+        let breath = rng_range(mut rng, -1.0, 1.0)
+        let sum = 0.0f32
+
+        // 1. Warm cinematic low string pad with smooth bar crossfade
+        let bar = ((t / 4.0f32).to_u64()) % 4
+        let bar_t = t - bar.to_f32() * 4.0f32
+        let pad_env = std.f32.sin(PI * clampf(bar_t / 4.0f32, 0.0, 1.0)) * 0.55f32 + 0.45f32
+        sum += (std.f32.sin(TAU * chord_f[bar] * t) * 0.11f32 + std.f32.sin(TAU * fifth_f[bar] * t + 0.5f32) * 0.065f32) * pad_env
+
+        // 2. Driving cinematic Donghua taiko war-drum cadence + resonant bronze gong downbeat!
+        let beat_t = t - (t * 2.0f32).floor() * 0.5f32
+        let beat_idx = (t * 2.0f32).to_u64() % 8
+        let hit_gain = if beat_idx == 0 { 0.24f32 } else if beat_idx == 3 || beat_idx == 6 { 0.14f32 } else if beat_idx == 4 { 0.18f32 } else { 0.0f32 }
+        if hit_gain > 0.01f32 && beat_t < 0.38f32 {
+            let df = 84.0f32 - 34.0f32 * beat_t
+            let punch = std.f32.sin(TAU * df * beat_t) * std.f32.exp(-beat_t * 9.0f32)
+            let snap = breath * std.f32.exp(-beat_t * 36.0f32) * 0.20f32
+            sum += (punch + snap) * hit_gain
+        }
+        if bar_t < 1.2f32 {
+            let gong = (std.f32.sin(TAU * 185.0f32 * bar_t) + std.f32.sin(TAU * 277.5f32 * bar_t) * 0.5f32) * std.f32.exp(-bar_t * 2.4f32)
+            sum += gong * 0.055f32
+        }
+
+        // 3. Expressive Dizi/Xiao bamboo flute melody
+        for k in 0..12u64 {
+            let dt_f = t - fl_t[k]
+            if dt_f >= 0.0f32 && dt_f <= fl_d[k] {
+                sum += flute_note(dt_f, fl_d[k], fl_f[k], breath) * 0.18f32
+            }
+        }
+
+        // 4. Sparkling Guzheng arpeggio plucks (wrap around 16s for seamless looping)
+        for k in 0..24u64 {
+            let dt_g = t - gz_t[k]
+            if dt_g < 0.0f32 { dt_g += dur }
+            if dt_g < 2.6f32 {
+                sum += pluck_note(dt_g, gz_f[k], 2.05) * 0.12f32
+            }
+        }
+
+        out[i] = clampf(soft_clip(sum), -0.92, 0.92)
+    }
+    n.to_u32()
+}
