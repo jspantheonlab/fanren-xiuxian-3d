@@ -1,0 +1,461 @@
+namespace fanren
+
+// Original adaptive soundtrack: a small score player over physically inspired Chinese instruments.
+// Scores are (midi pitch, length) pairs in grid units, pitch 0 is a rest. Every note, tail and reflection
+// wraps around the loop point, so each piece loops without a seam.
+
+pub const BGM_VALLEY: u32 = 0 // 《雲谷清晨》 exploration: guzheng, xiao, erhu
+pub const BGM_FROST: u32 = 1  // 《寒殿流光》 ice palace: chimes, xiao, guqin
+pub const BGM_ABYSS: u32 = 2  // 《深淵暗湧》 demon abyss: drone, low guqin, erhu lament
+pub const BGM_BATTLE: u32 = 3 // 《破陣》 bosses and tribulation: war drums, pipa, dizi
+pub const BGM_TOMB: u32 = 4   // 《萬劍長眠》 sword tomb: guqin, bronze bells, solemn march
+pub const BGM_DUEL: u32 = 5   // 《論劍》 player duels: nimble pipa and dizi, clappers
+pub const BGM_COUNT: u32 = 6
+
+priv const GUZHENG: u32 = 0
+priv const PIPA: u32 = 1
+priv const GUQIN: u32 = 2
+priv const XIAO: u32 = 3
+priv const DIZI: u32 = 4
+priv const ERHU: u32 = 5
+priv const CHIME: u32 = 6
+priv const BELL: u32 = 7
+priv const DRUM: u32 = 8
+priv const CLAPPER: u32 = 9
+priv const GONG: u32 = 10
+
+@repr(C) @derive(Copy)
+priv struct Score {
+    pub sr: f32
+    pub frames: u64
+    pub unit: f32 // seconds per grid step
+    pub bar: f32  // grid steps per bar
+}
+
+priv fn midi_hz(m: f32) -> f32 {
+    440.0f32 * std.f32.pow(2.0, (m - 69.0f32) / 12.0f32)
+}
+
+/// Sine of `turns` (>= 0) by a corrected parabola; far cheaper than `std.f32.sin` for millions of samples.
+priv fn wave(turns: f32) -> f32 {
+    let x = turns - turns.to_u32().to_f32()
+    let y = if x < 0.5f32 { 16.0f32 * x * (0.5f32 - x) } else { -16.0f32 * (x - 0.5f32) * (1.0f32 - x) }
+    y * (0.775f32 + 0.225f32 * y.abs())
+}
+
+/// Adds a sample to the planar stereo mix (left half, then right half); `pan` runs -1 .. 1.
+priv fn put(mut out: [f32], s: Score, at: u64, v: f32, pan: f32) {
+    out[at] += v * (1.0f32 - pan) * 0.5f32
+    out[at + s.frames] += v * (1.0f32 + pan) * 0.5f32
+}
+
+/// Karplus-Strong string. `bend` starts the note that many semitones away and slides it into tune (按滑音).
+priv fn play_string(mut out: [f32], s: Score, start: u64, hz: f32, inst: u32, gain: f32, pan: f32, bend: f32, mut rng: u32) {
+    let ring = if inst == PIPA { 1.1f32 } else if inst == GUQIN { 4.2f32 } else { 3.2f32 }
+    let dark = if inst == PIPA { 0.12f32 } else if inst == GUQIN { 0.36f32 } else { 0.18f32 }
+    let period = s.sr / hz
+    let size = (period * 1.3f32).to_u64() + 4
+    let line = Vec.filled<f32>(size, 0.0)
+    // Pick noise, softened for the darker instruments and combed by the plucking position
+    let soft = 0.0f32
+    let len = period.to_u64()
+    for i in 0..len {
+        soft = lerpf(rng_range(mut rng, -1.0, 1.0), soft, if inst == GUQIN { 0.72f32 } else { 0.35f32 })
+        line[i] = soft
+    }
+    let nip = (period * 0.17f32).to_u64() + 1
+    for i in 0..len {
+        let k = len - 1 - i
+        if k >= nip { line[k] = (line[k] - line[k - nip]) * 0.7f32 }
+    }
+    let loss = std.f32.pow(10.0, -3.0f32 * period / (s.sr * ring))
+    let total = (s.sr * ring * 0.85f32).to_u64()
+    let head = len
+    let prev = 0.0f32
+    let body = 0.0f32
+    let at = start
+    for i in 0..total {
+        let t = i.to_f32() / s.sr
+        // Slides settle in 0.1 s, then the finger adds a slow, slight vibrato
+        let cents = bend * std.f32.exp(-t * 16.0f32) + (if inst == PIPA { 0.0f32 } else { 0.10f32 * wave(t * 4.6f32) * clampf(t * 1.6f32 - 0.4f32, 0.0, 1.0) })
+        let back = period * (1.0f32 - cents * 0.0578f32) - dark
+        let whole = back.to_u64()
+        let frac = back - whole.to_f32()
+        let a = line[(head + size - whole) % size]
+        let b = line[(head + size - whole - 1) % size]
+        let x = lerpf(a, b, frac)
+        let y = lerpf(x, prev, dark) * loss
+        prev = x
+        line[head % size] = y
+        head = (head + 1) % size
+        body = body * 0.93f32 + y * 0.07f32
+        let fade = clampf((total - i).to_f32() / (s.sr * 0.25f32), 0.0, 1.0) * clampf(t * 900.0f32, 0.0, 1.0)
+        put(mut out, s, at, (y + body * 1.1f32) * fade * gain, pan)
+        at = if at + 1 == s.frames { 0u64 } else { at + 1 }
+    }
+}
+
+/// Blown and bowed voices. The phase is accumulated, so vibrato and portamento never drift out of tune.
+priv fn play_sustained(mut out: [f32], s: Score, start: u64, dur: f32, hz: f32, from_hz: f32, inst: u32, gain: f32, pan: f32, mut rng: u32) {
+    let total = ((dur + 0.14f32) * s.sr).to_u64()
+    let phase = 0.0f32
+    let air = 0.0f32
+    let tone = 0.0f32
+    let attack = if inst == ERHU { 0.09f32 } else { 0.055f32 }
+    // Upper partials fade as notes rise, as they do on the real instruments
+    let top = clampf(1.25f32 - hz / 1500.0f32, 0.25, 1.0)
+    let at = start
+    for i in 0..total {
+        let t = i.to_f32() / s.sr
+        let vib = clampf((t - 0.28f32) * 2.2f32, 0.0, 1.0) * wave(t * (if inst == ERHU { 5.7f32 } else { 4.9f32 }))
+        let glide = std.f32.exp(-t * 24.0f32)
+        let f = (hz + (from_hz - hz) * glide) * (1.0f32 + vib * (if inst == ERHU { 0.0085f32 } else { 0.0045f32 }))
+        phase += f / s.sr
+        if phase >= 1.0f32 { phase -= 1.0f32 }
+        let env = smoothstep(0.0, attack, t) * (1.0f32 - smoothstep(dur - 0.04f32, dur + 0.14f32, t)) * (0.84f32 + 0.16f32 * smoothstep(0.0, dur * 0.5f32, t)) * (1.0f32 - 0.28f32 * smoothstep(dur * 0.55f32, dur, t))
+        let noise = rng_range(mut rng, -1.0, 1.0)
+        air = air * 0.80f32 + noise * 0.20f32
+        let v = match inst {
+            3 => wave(phase) + wave(phase * 2.0f32) * 0.16f32 * top + wave(phase * 3.0f32) * 0.07f32 * top + air * (0.10f32 + 0.30f32 * std.f32.exp(-t * 22.0f32)),
+            4 => wave(phase) * 0.80f32 + wave(phase * 2.0f32) * 0.42f32 * top + wave(phase * 3.0f32) * 0.24f32 * top + wave(phase * 4.0f32) * 0.15f32 * top + wave(phase * 5.0f32) * 0.09f32 * top + air * (0.06f32 + 0.30f32 * std.f32.exp(-t * 30.0f32)),
+            _ => {
+                let bow = wave(phase) * 0.62f32 + wave(phase * 2.0f32) * 0.46f32 + (wave(phase * 3.0f32) * 0.36f32 + wave(phase * 4.0f32) * 0.24f32 + wave(phase * 5.0f32) * 0.15f32 + wave(phase * 6.0f32) * 0.10f32) * top + air * 0.05f32
+                tone = tone * 0.42f32 + bow * 0.58f32
+                tone * 0.85f32
+            },
+        }
+        put(mut out, s, at, v * env * (1.0f32 + 0.07f32 * vib) * gain, pan)
+        at = if at + 1 == s.frames { 0u64 } else { at + 1 }
+    }
+}
+
+/// Struck metal, stone, skin and wood. `hz` tunes the pitched ones and sets drum size.
+priv fn play_struck(mut out: [f32], s: Score, start: u64, hz: f32, inst: u32, gain: f32, pan: f32, mut rng: u32) {
+    let dur = match inst { 6 => 2.6f32, 7 => 4.5f32, 8 => 0.75f32, 9 => 0.12f32, _ => 4.0f32 }
+    let total = (dur * s.sr).to_u64()
+    let phase = 0.0f32
+    let hiss = 0.0f32
+    let at = start
+    for i in 0..total {
+        let t = i.to_f32() / s.sr
+        let noise = rng_range(mut rng, -1.0, 1.0)
+        let q = t * hz
+        let v = match inst {
+            6 => wave(q) * std.f32.exp(-t * 2.0f32) + wave(q * 2.756f32) * 0.26f32 * std.f32.exp(-t * 4.5f32),
+            // Paired partials a hair apart give bronze its slow beating
+            7 => (wave(q) + wave(q * 1.004f32) * 0.6f32) * std.f32.exp(-t * 0.95f32) * 0.6f32 + wave(q * 2.01f32) * 0.34f32 * std.f32.exp(-t * 1.7f32) + wave(q * 2.74f32) * 0.20f32 * std.f32.exp(-t * 2.8f32) + wave(q * 4.07f32) * 0.10f32 * std.f32.exp(-t * 5.0f32),
+            8 => {
+                phase += hz * (1.0f32 + 1.1f32 * std.f32.exp(-t * 26.0f32)) / s.sr
+                hiss = hiss * 0.72f32 + noise * 0.28f32
+                wave(phase) * std.f32.exp(-t * 6.0f32) + wave(phase * 1.59f32) * 0.32f32 * std.f32.exp(-t * 12.0f32) + hiss * 0.8f32 * std.f32.exp(-t * 42.0f32)
+            },
+            9 => wave(q) * std.f32.exp(-t * 60.0f32) + noise * 0.25f32 * std.f32.exp(-t * 120.0f32),
+            _ => {
+                hiss = hiss * 0.55f32 + noise * 0.45f32
+                let bloom = 1.0f32 - std.f32.exp(-t * 7.0f32)
+                (wave(q) * 0.55f32 + wave(q * 1.483f32) * 0.36f32 + wave(q * 2.317f32) * 0.24f32) * std.f32.exp(-t * 1.0f32) + hiss * 0.20f32 * bloom * std.f32.exp(-t * 1.7f32)
+            },
+        }
+        let edge = clampf(t * 1200.0f32, 0.0, 1.0) * clampf((dur - t) * 30.0f32, 0.0, 1.0)
+        put(mut out, s, at, v * edge * gain, pan)
+        at = if at + 1 == s.frames { 0u64 } else { at + 1 }
+    }
+}
+
+/// Plays `notes` (pitch, length pairs) from `bar`, transposed by `shift` semitones.
+/// Small deterministic timing and touch variations keep repeated phrases from sounding mechanical.
+priv fn play(mut out: [f32], s: Score, inst: u32, bar: f32, shift: f32, notes: [f32], gain: f32, pan: f32) {
+    let rng: u32 = 0x2F6E2B1u32 ^ ((bar * 97.0f32).to_u32() * 7919u32 + inst * 104729u32 + 1u32)
+    let pos = bar * s.bar
+    let last = 0.0f32
+    let k: u64 = 0
+    while k + 1 < notes.len() {
+        let len = notes[k + 1]
+        if notes[k] > 0.0f32 {
+            let hz = midi_hz(notes[k] + shift)
+            let late = rng_range(mut rng, 0.0, 0.012)
+            let start = ((pos * s.unit + late) * s.sr).to_u64() % s.frames
+            let accent = if pos % s.bar < 0.01f32 { 1.12f32 } else { 1.0f32 }
+            let g = gain * accent * rng_range(mut rng, 0.86, 1.06)
+            if inst <= GUQIN {
+                let bend = if inst != PIPA && len >= 3.0f32 { -1.6f32 } else { 0.0f32 }
+                play_string(mut out, s, start, hz, inst, g, pan, bend, mut rng)
+            } else if inst <= ERHU {
+                // Slur from the previous note, or scoop up gently after a rest
+                let from = if last > 0.0f32 { last } else { hz * 0.965f32 }
+                play_sustained(mut out, s, start, len * s.unit, hz, from, inst, g, pan, mut rng)
+            } else {
+                play_struck(mut out, s, start, hz, inst, g, pan, mut rng)
+            }
+            last = hz
+        } else {
+            last = 0.0
+        }
+        pos += len
+        k += 2
+    }
+}
+
+/// Repeats a one-bar (or longer) phrase `times` times, every `every` bars.
+priv fn repeat_play(mut out: [f32], s: Score, inst: u32, bar: f32, every: f32, times: u64, notes: [f32], gain: f32, pan: f32) {
+    for r in 0..times {
+        play(mut out, s, inst, bar + every * r.to_f32(), 0.0, notes, gain, pan)
+    }
+}
+
+/// Broken chords, one per bar. `chords` holds (root pitch, third: 3 minor, 4 major, 2 open) pairs.
+priv fn play_arpeggio(mut out: [f32], s: Score, inst: u32, bar: f32, chords: [f32], gain: f32, pan: f32) {
+    let step = s.bar / 8.0f32
+    for b in 0..chords.len() / 2 {
+        let r = chords[b * 2]
+        let third = r + 12.0f32 + chords[b * 2 + 1]
+        let at = bar + b.to_f32()
+        if b % 2 == 0 {
+            play(mut out, s, inst, at, 0.0, [r, step, r + 7.0f32, step, r + 12.0f32, step, third, step, r + 19.0f32, step * 2.0f32, third, step, r + 12.0f32, step], gain, pan)
+        } else {
+            play(mut out, s, inst, at, 0.0, [r, step, r + 12.0f32, step, r + 19.0f32, step, third, step, r + 24.0f32, step, r + 19.0f32, step, third, step * 2.0f32], gain, pan)
+        }
+    }
+}
+
+/// Warm string section holding `chords` (as in `play_arpeggio`), each voice spread across the stereo field.
+priv fn play_strings(mut out: [f32], s: Score, bar: f32, bars_each: f32, chords: [f32], gain: f32) {
+    let dur = s.bar * s.unit * bars_each
+    let total = ((dur + 0.7f32) * s.sr).to_u64()
+    for b in 0..chords.len() / 2 {
+        let r = chords[b * 2]
+        let start = (((bar + b.to_f32() * bars_each) * s.bar * s.unit) * s.sr).to_u64()
+        for v in 0..6u64 {
+            let pitch = r + (if v < 2 { 0.0f32 } else if v < 4 { 7.0f32 } else { 12.0f32 + chords[b * 2 + 1] })
+            let left = v % 2 == 0
+            let inc = midi_hz(pitch) * (if left { 1.0021f32 } else { 0.9979f32 }) / s.sr
+            let phase = v.to_f32() * 0.17f32
+            let lp1 = 0.0f32
+            let lp2 = 0.0f32
+            let at = start % s.frames
+            for i in 0..total {
+                let t = i.to_f32() / s.sr
+                phase += inc
+                if phase >= 1.0f32 { phase -= 1.0f32 }
+                lp1 += (phase * 2.0f32 - 1.0f32 - lp1) * 0.13f32
+                lp2 += (lp1 - lp2) * 0.13f32
+                let env = smoothstep(0.0, 0.7, t) * (1.0f32 - smoothstep(dur, dur + 0.7f32, t))
+                put(mut out, s, at, lp2 * env * gain * (if v >= 4 { 0.6f32 } else { 1.0f32 }), if left { -0.65f32 } else { 0.65f32 })
+                at = if at + 1 == s.frames { 0u64 } else { at + 1 }
+            }
+        }
+    }
+}
+
+/// Hall reverb (four damped combs into two allpasses per side), then loudness matching to `level` RMS.
+/// The first pass only charges the tank, so the tail at the end of the loop is already ringing at its start.
+priv fn finish_mix(mut out: [f32], s: Score, wet: f32, level: f32) {
+    let n = s.frames
+    let combs: [f32; 4] = [0.0297, 0.0371, 0.0411, 0.0437]
+    let echo = Vec.filled<f32>(n, 0.0)
+    for side in 0..2u64 {
+        let spread = 1.0f32 + side.to_f32() * 0.021f32
+        for i in 0..n { echo[i] = 0.0 }
+        for c in 0..4u64 {
+            let len = (combs[c] * spread * s.sr).to_u64()
+            let line = Vec.filled<f32>(len, 0.0)
+            let damp = 0.0f32
+            let p: u64 = 0
+            for pass in 0..2u64 {
+                for i in 0..n {
+                    let y = line[p]
+                    damp = damp * 0.38f32 + y * 0.62f32
+                    line[p] = (out[i] + out[i + n]) * 0.5f32 + damp * 0.86f32
+                    p = if p + 1 == len { 0u64 } else { p + 1 }
+                    if pass == 1 { echo[i] += y * 0.25f32 }
+                }
+            }
+        }
+        for a in 0..2u64 {
+            let len = ((if a == 0 { 0.0050f32 } else { 0.0127f32 }) * spread * s.sr).to_u64()
+            let line = Vec.filled<f32>(len, 0.0)
+            let p: u64 = 0
+            for i in 0..n {
+                let d = line[p]
+                let y = d - echo[i] * 0.6f32
+                line[p] = echo[i] + y * 0.6f32
+                echo[i] = y
+                p = if p + 1 == len { 0u64 } else { p + 1 }
+            }
+        }
+        // Keep the dry mix untouched until both sides have read it
+        for i in 0..n { out[i + (side + 2) * n] = echo[i] }
+    }
+    let power = 0.0f32
+    let low = 0.0f32
+    for i in 0..n * 2 {
+        // Each side starts from its own last sample, so the filter is continuous across the loop point
+        if i % n == 0 { low = out[i + n - 1] + out[i + n * 3 - 1] * wet }
+        // Presence shelf: lifts pick attack, breath and bow above roughly 1.5 kHz
+        let x = out[i] + out[i + n * 2] * wet
+        low += (x - low) * 0.35f32
+        out[i] = x + (x - low) * 1.6f32
+        power += out[i] * out[i] / (n * 2).to_f32()
+    }
+    let gain = level / std.f32.sqrt(power + 0.0000001f32)
+    for i in 0..n * 2 {
+        let x = out[i] * gain
+        // Gentle saturation rounds off drum peaks instead of clipping them
+        out[i] = x / std.f32.sqrt(1.0f32 + x * x * 1.1f32)
+    }
+}
+
+/// 《雲谷清晨》 D gong mode, unhurried: guzheng ripples under a xiao song, answered by erhu.
+priv fn score_valley(mut out: [f32], s: Score) {
+    play_strings(mut out, s, 0.0, 1.0, [38.0, 4.0, 35.0, 3.0, 43.0, 4.0, 45.0, 2.0, 38.0, 4.0, 35.0, 3.0, 40.0, 3.0, 45.0, 2.0, 43.0, 4.0, 45.0, 2.0, 35.0, 3.0, 35.0, 3.0, 43.0, 4.0, 45.0, 2.0, 38.0, 4.0, 38.0, 4.0, 43.0, 4.0, 45.0, 2.0, 38.0, 4.0, 45.0, 2.0], 0.050)
+    play_arpeggio(mut out, s, GUZHENG, 0.0, [50.0, 4.0, 47.0, 3.0, 43.0, 4.0, 45.0, 2.0, 50.0, 4.0, 47.0, 3.0, 52.0, 3.0, 45.0, 2.0, 43.0, 4.0, 45.0, 2.0, 47.0, 3.0, 47.0, 3.0, 43.0, 4.0, 45.0, 2.0, 50.0, 4.0, 50.0, 4.0], 0.115, -0.30)
+    play(mut out, s, XIAO, 0.0, 0.0, [
+        0.0, 2.0, 69.0, 2.0, 74.0, 3.0, 76.0, 1.0, 78.0, 5.0, 76.0, 1.0, 74.0, 2.0, 71.0, 3.0, 74.0, 1.0, 76.0, 2.0, 74.0, 2.0, 69.0, 6.0, 0.0, 2.0,
+        0.0, 1.0, 69.0, 1.0, 74.0, 2.0, 78.0, 3.0, 81.0, 1.0, 83.0, 4.0, 81.0, 2.0, 78.0, 2.0, 76.0, 3.0, 78.0, 1.0, 76.0, 1.0, 74.0, 1.0, 71.0, 2.0, 76.0, 6.0, 0.0, 2.0,
+    ], 0.120, 0.18)
+    play(mut out, s, ERHU, 8.0, 0.0, [
+        71.0, 3.0, 74.0, 1.0, 76.0, 4.0, 76.0, 2.0, 78.0, 2.0, 81.0, 4.0, 83.0, 3.0, 81.0, 1.0, 78.0, 2.0, 76.0, 2.0, 78.0, 6.0, 76.0, 1.0, 74.0, 1.0,
+        71.0, 3.0, 69.0, 1.0, 71.0, 2.0, 74.0, 2.0, 76.0, 3.0, 74.0, 1.0, 71.0, 2.0, 69.0, 2.0, 74.0, 10.0, 0.0, 6.0,
+    ], 0.100, -0.12)
+    play(mut out, s, XIAO, 14.0, 0.0, [0.0, 4.0, 81.0, 1.0, 83.0, 1.0, 81.0, 2.0, 78.0, 3.0, 76.0, 1.0, 74.0, 4.0], 0.090, 0.30)
+    play(mut out, s, GUZHENG, 16.0, 0.0, [
+        43.0, 1.0, 62.0, 1.0, 67.0, 1.0, 71.0, 1.0, 78.0, 2.0, 76.0, 2.0, 45.0, 1.0, 64.0, 1.0, 69.0, 1.0, 71.0, 1.0, 76.0, 2.0, 74.0, 2.0,
+        50.0, 1.0, 62.0, 1.0, 69.0, 1.0, 74.0, 1.0, 81.0, 4.0, 78.0, 1.0, 76.0, 1.0, 74.0, 1.0, 71.0, 1.0, 69.0, 4.0,
+    ], 0.150, -0.20)
+    repeat_play(mut out, s, BELL, 0.0, 8.0, 3, [50.0, 8.0], 0.060, 0.40)
+    repeat_play(mut out, s, CHIME, 3.0, 4.0, 5, [0.0, 5.0, 86.0, 1.0, 90.0, 1.0, 93.0, 1.0], 0.026, 0.55)
+}
+
+/// 《寒殿流光》 A yu mode, slow and spacious: falling chimes, a distant xiao, then guqin alone in the hall.
+priv fn score_frost(mut out: [f32], s: Score) {
+    play_strings(mut out, s, 0.0, 2.0, [45.0, 3.0, 41.0, 4.0, 48.0, 4.0, 43.0, 4.0, 45.0, 3.0, 38.0, 3.0, 40.0, 3.0, 45.0, 3.0], 0.052)
+    repeat_play(mut out, s, CHIME, 0.0, 2.0, 8, [93.0, 1.0, 88.0, 1.0, 84.0, 2.0, 81.0, 4.0, 0.0, 2.0, 91.0, 1.0, 86.0, 3.0, 79.0, 2.0], 0.044, 0.45)
+    repeat_play(mut out, s, CHIME, 1.0, 4.0, 4, [0.0, 1.0, 96.0, 3.0, 88.0, 4.0], 0.026, -0.60)
+    play(mut out, s, XIAO, 0.0, 0.0, [
+        0.0, 4.0, 76.0, 4.0, 79.0, 3.0, 76.0, 1.0, 74.0, 4.0, 72.0, 6.0, 0.0, 2.0, 74.0, 2.0, 76.0, 2.0, 67.0, 4.0,
+        0.0, 2.0, 69.0, 2.0, 72.0, 2.0, 76.0, 2.0, 81.0, 5.0, 79.0, 1.0, 76.0, 2.0, 74.0, 3.0, 76.0, 1.0, 74.0, 2.0, 72.0, 2.0, 69.0, 6.0, 0.0, 2.0,
+    ], 0.110, 0.10)
+    repeat_play(mut out, s, GUQIN, 0.0, 2.0, 4, [45.0, 4.0, 52.0, 4.0, 41.0, 4.0, 48.0, 4.0], 0.120, -0.25)
+    play(mut out, s, GUQIN, 8.0, 0.0, [
+        45.0, 2.0, 52.0, 2.0, 57.0, 4.0, 57.0, 1.0, 60.0, 1.0, 62.0, 2.0, 60.0, 4.0, 64.0, 3.0, 62.0, 1.0, 60.0, 4.0, 55.0, 2.0, 57.0, 2.0, 62.0, 4.0,
+        64.0, 2.0, 67.0, 2.0, 69.0, 4.0, 67.0, 1.0, 64.0, 1.0, 62.0, 2.0, 60.0, 2.0, 62.0, 2.0, 57.0, 2.0, 55.0, 2.0, 52.0, 4.0, 57.0, 8.0,
+    ], 0.230, -0.10)
+    play(mut out, s, XIAO, 13.0, 0.0, [0.0, 4.0, 76.0, 2.0, 79.0, 2.0, 81.0, 6.0, 0.0, 2.0, 76.0, 6.0, 0.0, 2.0], 0.060, 0.45)
+    repeat_play(mut out, s, BELL, 0.0, 4.0, 4, [57.0, 8.0], 0.075, -0.35)
+}
+
+/// 《深淵暗湧》 D with a flattened second: a crawling guqin figure, heartbeat drums and an erhu lament that swells.
+priv fn score_abyss(mut out: [f32], s: Score) {
+    play_strings(mut out, s, 0.0, 2.0, [26.0, 2.0, 27.0, 2.0, 26.0, 2.0, 31.0, 3.0, 26.0, 2.0, 27.0, 2.0, 26.0, 3.0, 34.0, 4.0, 31.0, 3.0, 26.0, 2.0], 0.052)
+    repeat_play(mut out, s, GUQIN, 0.0, 2.0, 10, [38.0, 2.0, 45.0, 1.0, 46.0, 1.0, 45.0, 2.0, 39.0, 2.0, 38.0, 3.0, 43.0, 1.0, 41.0, 2.0, 39.0, 2.0], 0.210, -0.22)
+    play(mut out, s, ERHU, 4.0, 0.0, [
+        62.0, 6.0, 63.0, 2.0, 62.0, 4.0, 58.0, 2.0, 57.0, 2.0, 62.0, 3.0, 63.0, 1.0, 67.0, 4.0, 63.0, 3.0, 62.0, 5.0,
+        69.0, 5.0, 70.0, 1.0, 69.0, 2.0, 67.0, 3.0, 63.0, 1.0, 62.0, 4.0, 63.0, 2.0, 62.0, 2.0, 60.0, 2.0, 58.0, 2.0, 57.0, 3.0, 0.0, 1.0, 62.0, 4.0,
+        74.0, 4.0, 75.0, 2.0, 74.0, 2.0, 72.0, 2.0, 70.0, 2.0, 69.0, 4.0, 70.0, 2.0, 72.0, 2.0, 74.0, 4.0, 75.0, 3.0, 74.0, 1.0, 70.0, 4.0,
+        69.0, 3.0, 70.0, 1.0, 72.0, 2.0, 70.0, 2.0, 67.0, 2.0, 69.0, 2.0, 62.0, 4.0, 63.0, 4.0, 62.0, 4.0, 62.0, 6.0, 0.0, 2.0,
+    ], 0.105, 0.12)
+    repeat_play(mut out, s, DRUM, 0.0, 1.0, 20, [31.0, 1.0, 28.0, 7.0], 0.170, 0.0)
+    repeat_play(mut out, s, DRUM, 12.0, 1.0, 8, [0.0, 3.0, 38.0, 1.0, 36.0, 2.0, 38.0, 1.0, 40.0, 1.0], 0.150, 0.30)
+    // Rolled pipa (輪指) shivers through the second half
+    repeat_play(mut out, s, PIPA, 12.0, 2.0, 4, [62.0, 0.5, 62.0, 0.5, 62.0, 0.5, 62.0, 0.5, 63.0, 0.5, 63.0, 0.5, 63.0, 0.5, 63.0, 0.5, 62.0, 0.5, 62.0, 0.5, 62.0, 0.5, 62.0, 0.5, 58.0, 0.5, 58.0, 0.5, 57.0, 1.0], 0.070, 0.50)
+    repeat_play(mut out, s, GONG, 0.0, 4.0, 5, [41.0, 8.0], 0.110, -0.30)
+}
+
+/// 《破陣》 D yu mode at a gallop: war drums and pipa, a dizi-erhu charge, a broad string answer, then the charge again.
+priv fn score_battle(mut out: [f32], s: Score) {
+    play_strings(mut out, s, 4.0, 1.0, [38.0, 3.0, 38.0, 3.0, 34.0, 4.0, 38.0, 3.0, 38.0, 3.0, 41.0, 4.0, 36.0, 4.0, 38.0, 3.0, 41.0, 4.0, 34.0, 4.0, 36.0, 4.0, 36.0, 4.0, 34.0, 4.0, 36.0, 4.0, 38.0, 3.0, 45.0, 3.0, 38.0, 3.0, 38.0, 3.0, 34.0, 4.0, 36.0, 4.0, 38.0, 3.0, 38.0, 3.0, 34.0, 4.0, 38.0, 3.0, 38.0, 3.0, 41.0, 4.0, 36.0, 4.0, 38.0, 3.0], 0.060)
+    let theme = [
+        74.0f32, 6.0, 77.0, 2.0, 79.0, 4.0, 81.0, 4.0, 84.0, 6.0, 81.0, 2.0, 79.0, 8.0, 77.0, 4.0, 79.0, 2.0, 77.0, 2.0, 74.0, 4.0, 72.0, 4.0, 74.0, 12.0, 0.0, 4.0,
+        74.0, 6.0, 77.0, 2.0, 79.0, 4.0, 81.0, 4.0, 86.0, 8.0, 84.0, 4.0, 81.0, 4.0, 79.0, 4.0, 81.0, 2.0, 79.0, 2.0, 77.0, 4.0, 72.0, 4.0, 74.0, 14.0, 0.0, 2.0,
+    ]
+    for r in 0..2u64 {
+        let at = if r == 0 { 4.0f32 } else { 24.0f32 }
+        play(mut out, s, DIZI, at, 0.0, theme, 0.105, 0.20)
+        play(mut out, s, ERHU, at, -12.0, theme, 0.095, -0.20)
+    }
+    let answer = [
+        81.0f32, 12.0, 79.0, 4.0, 77.0, 8.0, 74.0, 8.0, 79.0, 12.0, 77.0, 4.0, 72.0, 14.0, 0.0, 2.0,
+        77.0, 8.0, 79.0, 8.0, 81.0, 8.0, 84.0, 8.0, 86.0, 12.0, 84.0, 4.0, 81.0, 14.0, 0.0, 2.0,
+    ]
+    play(mut out, s, ERHU, 12.0, 0.0, answer, 0.105, -0.10)
+    play(mut out, s, ERHU, 12.0, -12.0, answer, 0.075, 0.25)
+    repeat_play(mut out, s, PIPA, 0.0, 2.0, 16, [
+        50.0, 2.0, 62.0, 1.0, 62.0, 1.0, 57.0, 2.0, 62.0, 2.0, 50.0, 2.0, 65.0, 1.0, 65.0, 1.0, 62.0, 2.0, 57.0, 2.0,
+        50.0, 2.0, 62.0, 1.0, 62.0, 1.0, 57.0, 2.0, 67.0, 2.0, 65.0, 2.0, 62.0, 2.0, 60.0, 2.0, 57.0, 2.0,
+    ], 0.130, 0.35)
+    repeat_play(mut out, s, DRUM, 0.0, 1.0, 32, [33.0, 4.0, 0.0, 2.0, 36.0, 2.0, 33.0, 4.0, 38.0, 2.0, 38.0, 2.0], 0.200, 0.0)
+    repeat_play(mut out, s, DRUM, 20.0, 1.0, 4, [45.0, 1.0, 45.0, 1.0, 48.0, 1.0, 45.0, 1.0, 45.0, 1.0, 45.0, 1.0, 48.0, 1.0, 45.0, 1.0, 45.0, 1.0, 45.0, 1.0, 48.0, 1.0, 45.0, 1.0, 50.0, 1.0, 48.0, 1.0, 45.0, 1.0, 43.0, 1.0], 0.150, -0.35)
+    repeat_play(mut out, s, CLAPPER, 4.0, 1.0, 28, [0.0, 4.0, 86.0, 4.0, 0.0, 4.0, 86.0, 2.0, 86.0, 2.0], 0.080, 0.45)
+    repeat_play(mut out, s, GONG, 0.0, 4.0, 8, [45.0, 16.0], 0.090, -0.40)
+}
+
+/// 《萬劍長眠》 E yu mode, a slow procession: guqin and bronze bells, an erhu elegy, then dizi over marching drums.
+priv fn score_tomb(mut out: [f32], s: Score) {
+    play_strings(mut out, s, 0.0, 2.0, [40.0, 3.0, 36.0, 4.0, 40.0, 3.0, 38.0, 4.0, 43.0, 4.0, 40.0, 3.0, 36.0, 4.0, 38.0, 4.0, 43.0, 4.0, 40.0, 3.0], 0.068)
+    repeat_play(mut out, s, GUQIN, 0.0, 4.0, 5, [
+        40.0, 2.0, 47.0, 2.0, 52.0, 4.0, 55.0, 1.0, 57.0, 1.0, 59.0, 2.0, 57.0, 4.0, 52.0, 2.0, 50.0, 2.0, 47.0, 4.0, 45.0, 2.0, 47.0, 2.0, 40.0, 4.0,
+    ], 0.190, -0.25)
+    let elegy = [
+        64.0f32, 4.0, 67.0, 2.0, 69.0, 2.0, 71.0, 6.0, 69.0, 2.0, 67.0, 3.0, 69.0, 1.0, 67.0, 2.0, 64.0, 2.0, 62.0, 6.0, 0.0, 2.0,
+        64.0, 4.0, 71.0, 4.0, 74.0, 5.0, 71.0, 1.0, 69.0, 2.0, 71.0, 3.0, 69.0, 1.0, 67.0, 2.0, 62.0, 2.0, 64.0, 7.0, 0.0, 1.0,
+    ]
+    play(mut out, s, ERHU, 4.0, 0.0, elegy, 0.110, 0.10)
+    play(mut out, s, DIZI, 12.0, 12.0, elegy, 0.075, 0.25)
+    play(mut out, s, ERHU, 12.0, 0.0, elegy, 0.095, -0.15)
+    repeat_play(mut out, s, BELL, 0.0, 2.0, 10, [52.0, 4.0, 59.0, 4.0, 55.0, 8.0], 0.070, 0.40)
+    repeat_play(mut out, s, CHIME, 1.0, 4.0, 5, [0.0, 4.0, 88.0, 1.0, 95.0, 3.0], 0.030, -0.55)
+    repeat_play(mut out, s, DRUM, 4.0, 2.0, 4, [31.0, 16.0], 0.160, 0.0)
+    repeat_play(mut out, s, DRUM, 12.0, 1.0, 8, [31.0, 3.0, 36.0, 1.0, 31.0, 2.0, 36.0, 1.0, 36.0, 1.0], 0.165, 0.0)
+}
+
+/// 《論劍》 A yu mode, light on its feet: pipa and dizi trade blows over clappers and small drums.
+priv fn score_duel(mut out: [f32], s: Score) {
+    let strike = [
+        69.0f32, 2.0, 69.0, 1.0, 72.0, 1.0, 74.0, 2.0, 76.0, 2.0, 74.0, 2.0, 72.0, 2.0, 69.0, 4.0, 67.0, 2.0, 69.0, 2.0, 72.0, 2.0, 69.0, 2.0, 64.0, 8.0,
+        69.0, 2.0, 69.0, 1.0, 72.0, 1.0, 74.0, 2.0, 76.0, 2.0, 79.0, 2.0, 76.0, 2.0, 74.0, 4.0, 72.0, 2.0, 74.0, 2.0, 72.0, 1.0, 69.0, 1.0, 67.0, 2.0, 69.0, 8.0,
+    ]
+    let parry = [
+        81.0f32, 6.0, 79.0, 2.0, 76.0, 4.0, 74.0, 4.0, 76.0, 8.0, 72.0, 4.0, 74.0, 4.0, 76.0, 4.0, 79.0, 2.0, 76.0, 2.0, 74.0, 4.0, 72.0, 4.0, 69.0, 14.0, 0.0, 2.0,
+    ]
+    for at in [0.0f32, 4.0, 12.0, 24.0] { play(mut out, s, PIPA, at, 0.0, strike, 0.210, 0.22) }
+    play(mut out, s, DIZI, 8.0, 0.0, parry, 0.110, -0.25)
+    play(mut out, s, DIZI, 12.0, 0.0, parry, 0.085, -0.25)
+    play(mut out, s, ERHU, 16.0, 0.0, parry, 0.110, -0.10)
+    play(mut out, s, DIZI, 24.0, 12.0, strike, 0.050, -0.30)
+    play_strings(mut out, s, 4.0, 1.0, [45.0, 3.0, 40.0, 3.0, 45.0, 3.0, 45.0, 3.0, 45.0, 3.0, 48.0, 4.0, 43.0, 4.0, 45.0, 3.0, 45.0, 3.0, 40.0, 3.0, 43.0, 4.0, 45.0, 3.0, 41.0, 4.0, 48.0, 4.0, 43.0, 4.0, 45.0, 3.0, 41.0, 4.0, 43.0, 4.0, 40.0, 3.0, 45.0, 3.0, 45.0, 3.0, 40.0, 3.0, 43.0, 4.0, 45.0, 3.0], 0.060)
+    play_arpeggio(mut out, s, GUZHENG, 8.0, [45.0, 3.0, 48.0, 4.0, 43.0, 4.0, 45.0, 3.0, 45.0, 3.0, 40.0, 3.0, 43.0, 4.0, 45.0, 3.0, 41.0, 4.0, 48.0, 4.0, 43.0, 4.0, 45.0, 3.0, 41.0, 4.0, 43.0, 4.0, 40.0, 3.0, 45.0, 3.0], 0.090, -0.35)
+    repeat_play(mut out, s, CLAPPER, 0.0, 1.0, 28, [0.0, 4.0, 88.0, 4.0, 0.0, 2.0, 84.0, 2.0, 88.0, 4.0], 0.085, 0.40)
+    repeat_play(mut out, s, DRUM, 4.0, 1.0, 24, [38.0, 6.0, 43.0, 2.0, 38.0, 4.0, 43.0, 2.0, 45.0, 2.0], 0.170, 0.0)
+    // Bars 20-24: drums alone circle each other before the last exchange
+    repeat_play(mut out, s, DRUM, 20.0, 1.0, 4, [45.0, 1.0, 0.0, 1.0, 45.0, 1.0, 48.0, 1.0, 0.0, 2.0, 45.0, 1.0, 48.0, 1.0, 50.0, 1.0, 0.0, 1.0, 48.0, 1.0, 45.0, 1.0, 43.0, 2.0, 45.0, 1.0, 45.0, 1.0], 0.160, -0.35)
+    repeat_play(mut out, s, GONG, 0.0, 8.0, 4, [48.0, 16.0], 0.060, -0.40)
+}
+
+/// Renders piece `track` (0 .. BGM_COUNT) as one seamless loop. `out` receives the left channel followed directly
+/// by the right; it needs room for four channels because the reverb works in the upper half.
+/// Returns frames per channel, or 0 if `out` is too small.
+pub fn synth_bgm_track(track: u32, sample_rate: f32, mut out: [f32]) -> u32 {
+    // (seconds per grid step, grid steps per bar, bars, reverb, loudness)
+    let (unit, bar, bars, wet, level) = match track {
+        1 => (0.500f32, 8.0f32, 16.0f32, 0.62f32, 0.125f32),
+        2 => (0.410f32, 8.0f32, 20.0f32, 0.50f32, 0.150f32),
+        3 => (0.109f32, 16.0f32, 32.0f32, 0.30f32, 0.185f32),
+        4 => (0.375f32, 8.0f32, 20.0f32, 0.55f32, 0.150f32),
+        5 => (0.134f32, 16.0f32, 28.0f32, 0.32f32, 0.160f32),
+        _ => (0.390f32, 8.0f32, 20.0f32, 0.46f32, 0.130f32),
+    }
+    let frames = (unit * bar * bars * sample_rate).to_u64()
+    if frames == 0 || out.len() < frames * 4 { return 0u32 }
+    for i in 0..frames * 4 { out[i] = 0.0 }
+    let s = Score { sr: sample_rate, frames, unit, bar }
+    match track {
+        1 => score_frost(mut out, s),
+        2 => score_abyss(mut out, s),
+        3 => score_battle(mut out, s),
+        4 => score_tomb(mut out, s),
+        5 => score_duel(mut out, s),
+        _ => score_valley(mut out, s),
+    }
+    finish_mix(mut out, s, wet, level)
+    frames.to_u32()
+}

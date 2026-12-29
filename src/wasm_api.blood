@@ -58,11 +58,6 @@ pub fn fanren_synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
     synth_sfx(sfx_id, sample_rate, mut out)
 }
 
-@export("fanren_synth_bgm")
-pub fn fanren_synth_bgm(sample_rate: f32, mut out: [f32]) -> u32 {
-    synth_bgm_loop(sample_rate, mut out)
-}
-
 @export("fanren_synth_bgm_track")
 pub fn fanren_synth_bgm_track(track_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
     synth_bgm_track(track_id, sample_rate, mut out)

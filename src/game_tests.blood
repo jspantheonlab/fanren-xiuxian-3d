@@ -196,7 +196,7 @@ test "Ink-Blood Dragon Boss defeat and Immortal Ascension reach STATE_VICTORY" {
     assert realm_sword_count(w.player.realm) == 24
 }
 
-test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM across all SFX and 4 BGM tracks" {
+test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM across all SFX and BGM tracks" {
     let buf = Vec.filled<f32>(22050, 0.0)
     for id in 0..13u32 {
         let count = synth_sfx(id, 22050.0, mut buf)
@@ -209,18 +209,28 @@ test "procedural Xianxia audio synthesizer outputs bounded non-silent PCM across
         }
         assert peak > 0.05f32
     }
-    let bgm = Vec.filled<f32>(22050 * 4, 0.0)
-    for tr in 0..4u32 {
-        let bn = synth_bgm_track(tr, 22050.0, mut bgm)
-        assert bn == 88200u32
-        let peak = 0.0f32
-        for i in 0..bn.to_u64() {
-            let v = bgm[i].abs()
-            assert v <= 1.0f32
-            if v > peak { peak = v }
+    let bgm = Vec.filled<f32>(8000 * 280, 0.0)
+    for tr in 0..BGM_COUNT {
+        let n = synth_bgm_track(tr, 8000.0, mut bgm).to_u64()
+        assert n > 8000 * 50 // every piece runs close to a minute or longer
+        let jump = 0.0f32
+        let quiet: u64 = 0
+        for side in 0..2u64 {
+            let run: u64 = 0
+            for i in 0..n {
+                let v = bgm[i + side * n]
+                assert v.abs() < 1.0f32
+                if i > 0 { jump = if (v - bgm[i + side * n - 1]).abs() > jump { (v - bgm[i + side * n - 1]).abs() } else { jump } }
+                run = if v.abs() < 0.002f32 { run + 1 } else { 0 }
+                if run > quiet { quiet = run }
+            }
+            // The loop point must not click any harder than the music itself moves
+            assert (bgm[side * n] - bgm[side * n + n - 1]).abs() <= jump
         }
-        assert peak > 0.08f32
+        assert quiet < 2000
     }
+    let short = Vec.filled<f32>(64, 0.0)
+    assert synth_bgm_track(BGM_VALLEY, 8000.0, mut short) == 0u32
 }
 
 test "all 3 Secret-Realm Dungeons advance waves, spawn bosses, grant clear seals, and return to Overworld" {
@@ -320,7 +330,7 @@ test "P2P PvP Arena duel runs countdown, homes flying swords & thunder, honors V
     assert hlen == HUD_FLOATS.to_u32()
     assert hud[138] == 1.0f32
     assert hud[150] == ZONE_PVP_ARENA.to_f32()
-    assert hud[154] == BGM_BATTLE.to_f32()
+    assert hud[154] == BGM_DUEL.to_f32()
 
     // Co-op shared enemy damage works without infinite echo
     enter_zone(mut host, ZONE_OVERWORLD)

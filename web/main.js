@@ -65,12 +65,9 @@ const ZONES = [
   { id: 4, zh: "天南論劍台", en: "Tiannan Duel Arena" },
 ];
 
-const BGM_TRACKS = [
-  { id: 0, name: "黃楓雲海", dur: 24 },
-  { id: 1, name: "虛天冰殿", dur: 20 },
-  { id: 2, name: "墜魔古淵", dur: 20 },
-  { id: 3, name: "血禁雷劫", dur: 20 },
-];
+const BGM_TRACKS = ["雲谷清晨", "寒殿流光", "深淵暗湧", "破陣", "萬劍長眠", "論劍"];
+const BGM_MAX_SECONDS = 70; // longest piece in src/music.blood, rounded up
+const BGM_VOLUME = 0.42;
 
 const BOSS_INFO = {
   1: { zh: "血禁魔尊 · 墨蛟王", en: "Ink-Blood Dragon Sovereign" },
@@ -126,9 +123,29 @@ function formatNotice(code, val) {
   }
 }
 
+// Composing a piece takes a few hundred ms (more on phones), so it runs off the main thread.
+// Blood writes left then right, and uses the upper half of the buffer as reverb workspace.
+const BGM_WORKER_SRC = `
+let wasm, sr, len, ptr;
+onmessage = ({ data }) => {
+  if (data.module) {
+    wasm = new WebAssembly.Instance(data.module).exports;
+    if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();
+    sr = data.sr;
+    len = sr * data.seconds * 4;
+    ptr = wasm.blood_alloc(len * 4, 16) >>> 0;
+    return;
+  }
+  const frames = wasm.fanren_synth_bgm_track(data, sr, ptr, len) >>> 0;
+  if (!frames) throw new Error("track " + data + " did not fit its buffer");
+  const pcm = new Float32Array(wasm.memory.buffer, ptr, frames * 2).slice();
+  postMessage({ trackId: data, pcm }, [pcm.buffer]);
+};`;
+
 class BloodAudioEngine {
-  constructor(wasm) {
+  constructor(wasm, module) {
     this.wasm = wasm;
+    this.module = module;
     this.ctx = null;
     this.muted = false;
     this.sfxBuffers = new Map();
@@ -142,30 +159,27 @@ class BloodAudioEngine {
     this.sr = 22050;
   }
 
-  _synthTrackBuffer(trackId) {
-    if (this.bgmBuffers.has(trackId)) return this.bgmBuffers.get(trackId);
-    const meta = BGM_TRACKS[trackId] || BGM_TRACKS[0];
-    const len = this.sr * meta.dur;
-    const ptr = this.wasm.blood_alloc(len * 4, 16) >>> 0;
-    const fn = this.wasm.fanren_synth_bgm_track || ((_, sr, p, n) => this.wasm.fanren_synth_bgm(sr, p, n));
-    const written = fn(trackId, this.sr, ptr, len) >>> 0;
-    let buf = null;
-    if (written > 0) {
-      // Create lush subtle stereo width by offsetting R channel by 11ms (Haas concert-hall image!)
-      buf = this.ctx.createBuffer(2, written, this.sr);
-      const pcm = new Float32Array(this.wasm.memory.buffer, ptr, written);
-      const chL = buf.getChannelData(0);
-      const chR = buf.getChannelData(1);
-      chL.set(pcm);
-      const haas = Math.floor(this.sr * 0.011);
-      for (let i = 0; i < written; i++) {
-        const j = i >= haas ? i - haas : i + written - haas;
-        chR[i] = pcm[i] * 0.72 + pcm[j] * 0.28;
-      }
-      this.bgmBuffers.set(trackId, buf);
+  // Returns the piece if it is ready; otherwise asks the worker for it. setTrack runs every frame, so it retries.
+  _trackBuffer(trackId) {
+    if (!this.bgmBuffers.has(trackId)) {
+      this.bgmBuffers.set(trackId, null);
+      this.bgmWorker.postMessage(trackId);
     }
-    this.wasm.blood_free(ptr, len * 4);
-    return buf;
+    return this.bgmBuffers.get(trackId);
+  }
+
+  _startBgmWorker() {
+    const url = URL.createObjectURL(new Blob([BGM_WORKER_SRC], { type: "text/javascript" }));
+    this.bgmWorker = new Worker(url);
+    this.bgmWorker.onmessage = ({ data: { trackId, pcm } }) => {
+      const frames = pcm.length / 2;
+      const buf = this.ctx.createBuffer(2, frames, this.sr);
+      buf.copyToChannel(pcm.subarray(0, frames), 0);
+      buf.copyToChannel(pcm.subarray(frames), 1);
+      this.bgmBuffers.set(trackId, buf);
+    };
+    this.bgmWorker.onerror = (e) => console.error("BGM worker failed:", e.message);
+    this.bgmWorker.postMessage({ module: this.module, sr: this.sr, seconds: BGM_MAX_SECONDS });
   }
 
   init() {
@@ -194,13 +208,14 @@ class BloodAudioEngine {
 
     // Master BGM bus with warm high-shelf softening & smooth crossfade support
     this.bgmMaster = this.ctx.createGain();
-    this.bgmMaster.gain.value = this.muted ? 0 : 0.30;
+    this.bgmMaster.gain.value = this.muted ? 0 : BGM_VOLUME;
     const tone = this.ctx.createBiquadFilter();
     tone.type = "lowpass";
-    tone.frequency.value = 6800;
+    tone.frequency.value = 9000;
     this.bgmMaster.connect(tone);
     tone.connect(this.ctx.destination);
 
+    this._startBgmWorker();
     this.ready = true;
     this.setTrack(this.overrideTrack >= 0 ? this.overrideTrack : 0);
   }
@@ -208,7 +223,7 @@ class BloodAudioEngine {
   setTrack(trackId) {
     const target = this.overrideTrack >= 0 ? this.overrideTrack : trackId;
     if (!this.ready || target === this.activeTrack) return;
-    const buf = this._synthTrackBuffer(target);
+    const buf = this._trackBuffer(target);
     if (!buf) return;
     const now = this.ctx.currentTime;
 
@@ -247,7 +262,7 @@ class BloodAudioEngine {
   toggleMute() {
     this.muted = !this.muted;
     if (this.bgmMaster && this.ctx) {
-      this.bgmMaster.gain.setTargetAtTime(this.muted ? 0 : 0.30, this.ctx.currentTime, 0.08);
+      this.bgmMaster.gain.setTargetAtTime(this.muted ? 0 : BGM_VOLUME, this.ctx.currentTime, 0.08);
     }
     return this.muted;
   }
@@ -303,7 +318,7 @@ async function boot() {
   }
   if (!resp) throw new Error(`Failed to load fanren.wasm (${wasmCandidates.join(", ")})`);
   const bytes = await resp.arrayBuffer();
-  const { instance } = await WebAssembly.instantiate(bytes);
+  const { instance, module } = await WebAssembly.instantiate(bytes);
   const wasm = instance.exports;
   if (wasm.__wasm_call_ctors) wasm.__wasm_call_ctors();
 
@@ -350,7 +365,7 @@ async function boot() {
   const remoteInPtr = wasm.blood_alloc(25 * 4, 16) >>> 0;
   const pvpOutPtr = wasm.blood_alloc(6 * 4, 16) >>> 0;
 
-  const audio = new BloodAudioEngine(wasm);
+  const audio = new BloodAudioEngine(wasm, module);
 
   // ---- WebRTC P2P Multiplayer Battle & Co-op Controller ----
   let selectedP2pMode = "pvp";
@@ -1220,7 +1235,7 @@ async function boot() {
         const tInfo = BGM_TRACKS[audio.activeTrack >= 0 ? audio.activeTrack : desiredTrack] || BGM_TRACKS[0];
         el.zoneName.textContent = zInfo.zh;
         el.zoneWave.textContent = curWave >= 4 ? "✦ 秘境已破 · 南門歸返" : `第 ${curWave}/3 波 · 餘 ${remEnemies} 妖`;
-        el.zoneBgm.textContent = `♪ ${tInfo.name}`;
+        el.zoneBgm.textContent = `♪ ${tInfo}`;
       }
     }
 

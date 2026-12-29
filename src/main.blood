@@ -89,8 +89,8 @@ pub fn main() -> u8 {
         // 3. Verify procedural Xianxia audio synthesis
         let pcm = Vec.filled<f32>(22050, 0.0)
         let sfx_samples = synth_sfx(7, 22050.0, mut pcm)
-        let bgm_pcm = Vec.filled<f32>(22050 * 2, 0.0)
-        let bgm_samples = synth_bgm_loop(22050.0, mut bgm_pcm)
+        let bgm_pcm = Vec.filled<f32>(8000 * 280, 0.0)
+        let bgm_samples = synth_bgm_track(BGM_VALLEY, 8000.0, mut bgm_pcm)
 
         out.push_str("World struct bytes: ")
         out.push_u64(std.mem.size_of<World>())

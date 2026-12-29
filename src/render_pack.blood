@@ -1362,8 +1362,12 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[151] = w.dungeon_wave.to_f32()
     hud[152] = enemies_alive.to_f32()
     hud[153] = w.dungeons_cleared.to_f32()
-    let bgm_track: u32 = if w.trib.active != 0 || boss_active || w.zone == ZONE_SWORD_TOMB || w.zone == ZONE_PVP_ARENA {
+    let bgm_track: u32 = if w.trib.active != 0 || boss_active {
         BGM_BATTLE
+    } else if w.zone == ZONE_SWORD_TOMB {
+        BGM_TOMB
+    } else if w.zone == ZONE_PVP_ARENA {
+        BGM_DUEL
     } else if w.zone == ZONE_FROST_PALACE {
         BGM_FROST
     } else if w.zone == ZONE_DEMON_ABYSS {
