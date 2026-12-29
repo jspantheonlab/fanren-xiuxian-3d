@@ -1,0 +1,411 @@
+/// 《凡人修仙傳 · 黃楓血禁》 Official 24s 1080p60 Hybrid Donghua + Live Gameplay Promo Trailer
+/// Built on `anomalyco/bloodshot` (120 BPM BeatGrid, 6 VideoPlates, InkWater transitions,
+/// Noto Serif CJK TC calligraphy, OCIO AgX CinemaGrade, BS.1770-4 mastered soundtrack).
+///
+/// Stage coordinates: 960 x 540 pt @ Retina 2x -> 1920 x 1080 px @ 60 fps (1440 frames).
+/// Requires env var `FANREN_TRAILER_PLATES` pointing to the directory containing:
+///   - `title_opening.mp4`, `breakthrough_ascension.mp4`, `sovereign_climax.mp4`
+///   - `clip1_valley_flight.mp4`, `clip2_sword_combat.mp4`, `clip3_dungeons.mp4`
+///   - `bgm_valley_48k.wav`, `bgm_battle_48k.wav`
+namespace bloodshot.fanren_trailer
+
+priv const W: f32 = 960.0
+priv const H: f32 = 540.0
+priv const FONT_SERIF_TC: u8 = 16u8
+
+priv const GOLD: ui.Color = ui.Color.srgb(245u8, 210u8, 122u8, 1.0)
+priv const CREAM: ui.Color = ui.Color.srgb(255u8, 247u8, 224u8, 1.0)
+priv const JADE: ui.Color = ui.Color.srgb(74u8, 232u8, 184u8, 1.0)
+priv const SUB: ui.Color = ui.Color.srgb(212u8, 234u8, 228u8, 1.0)
+priv const INK_BAR: ui.Color = ui.Color.srgb(6u8, 10u8, 14u8, 0.86)
+priv const INK_DARK: ui.Color = ui.Color.srgb(8u8, 12u8, 16u8, 1.0)
+priv const GOLD_LINE: ui.Color = ui.Color.srgb(236u8, 196u8, 108u8, 0.72)
+
+priv fn clock() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(120.0) }
+
+priv fn smooth01(x: f32) -> f32 {
+    let c = ui.clamp01(x)
+    c * c * (3.0f32 - 2.0f32 * c)
+}
+
+priv fn with_alpha(c: ui.Color, a: f32) -> ui.Color {
+    ui.Color { a: c.a * ui.clamp01(a), ..c }
+}
+
+/// Soft zoom-pan rect (gentle Ken Burns cinema motion inside 960x540 frame).
+priv fn zoom_rect(u: f32, z0: f32, z1: f32, pan_x: f32) -> ui.Rect {
+    let z = z0 + (z1 - z0) * smooth01(u)
+    let rw = W * z
+    let rh = H * z
+    let ox = (W - rw) * 0.5f32 + pan_x * (u - 0.5f32)
+    let oy = (H - rh) * 0.5f32
+    ui.Rect.new(ox, oy, rw, rh)
+}
+
+/// Clean calligraphic feature title with smooth alpha fade (`top_left` avoids the live bottom HUD during combat).
+priv fn draw_title_card(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut st: bloodshot.Stage,
+    id: str,
+    title_zh: str,
+    sub_en: str,
+    t_ns: u64,
+    in_ns: u64,
+    out_ns: u64,
+    top_left: bool,
+) {
+    if t_ns < in_ns || t_ns >= out_ns { return }
+    let fade_in = bloodshot.ramp(t_ns, in_ns, bloodshot.ms(320))
+    let fade_out = 1.0f32 - bloodshot.ramp(t_ns, out_ns - bloodshot.ms(300), bloodshot.ms(300))
+    let a = smooth01(if fade_in < fade_out { fade_in } else { fade_out })
+    if a <= 0.01f32 { return }
+
+    let y0 = if top_left { 38.0f32 } else { H - 96.0f32 }
+    bloodshot.draw_text(mut v, mut st, "${id}_zh", title_zh, bloodshot.TextSpec {
+        x: 44.0, y: y0, size_pt: 27.0, face: FONT_SERIF_TC, ink: with_alpha(CREAM, a)
+    })
+    bloodshot.draw_text(mut v, mut st, "${id}_en", sub_en, bloodshot.TextSpec {
+        x: 45.0, y: y0 + 36.0f32, size_pt: 12.0, face: ui.FACE_MEDIUM, ink: with_alpha(JADE, a)
+    })
+}
+
+/// Brief InkWater bloom wipe bridging major editorial cuts on the BeatGrid.
+priv fn draw_ink_transition(mut st: bloodshot.Stage, t_ns: u64, cut_ns: u64, time_s: f32) {
+    let half = bloodshot.ms(190)
+    if t_ns + half < cut_ns || t_ns > cut_ns + half { return }
+    let d_ns = if t_ns < cut_ns { cut_ns - t_ns } else { t_ns - cut_ns }
+    let u = 1.0f32 - (d_ns.to_f32() / half.to_f32())
+    let peak = smooth01(u)
+    if peak <= 0.04f32 { return }
+    let w = bloodshot.gpu.InkWater {
+        emerge: peak * 0.85f32
+        drop_x: W * 0.5f32, drop_y: H * 0.5f32
+        wine_boost: 1.4f32, pulse_boost: 1.6f32, stir: 0.72f32, zoom: 1.15f32
+        ground: ui.Color.srgb(6u8, 12u8, 16u8, peak * 0.82f32)
+    }
+    st.ink_water(ui.Rect.new(0.0, 0.0, W, H), w, time_s)
+}
+
+@derive(Copy)
+pub struct TrailerRig {
+    priv opening: bloodshot.VideoPlate
+    priv valley: bloodshot.VideoPlate
+    priv combat: bloodshot.VideoPlate
+    priv dungeons: bloodshot.VideoPlate
+    priv breakthrough: bloodshot.VideoPlate
+    priv sovereign: bloodshot.VideoPlate
+    priv open_title_w: f32
+    priv open_sub_w: f32
+    priv end_title_w: f32
+    priv end_sub_w: f32
+    priv end_url_w: f32
+}
+
+impl bloodshot.Painter for TrailerRig {
+    fn draw(r: TrailerRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let g = clock()
+        let t_ns = sample.t_ns
+        let time_s = bloodshot.secs(t_ns)
+
+        let b0 = g.beat_ns(0)   // 0.0s: Path-Traced Opening (4.0s)
+        let b8 = g.beat_ns(8)   // 4.0s: Live Valley Sword-Flight (4.0s)
+        let b16 = g.beat_ns(16) // 8.0s: Live Zhuxian Sword Combat (4.0s)
+        let b24 = g.beat_ns(24) // 12.0s: Live 3 Secret-Realm Dungeons (3.5s)
+        let b31 = g.beat_ns(31) // 15.5s: Path-Traced Breakthrough Ascension (3.5s; climax at t=17.0s = beat 34!)
+        let b38 = g.beat_ns(38) // 19.0s: Path-Traced Sovereign Climax (3.0s)
+        let b44 = g.beat_ns(44) // 22.0s: Bloodshot InkWater End Card (2.0s)
+        let b48 = g.beat_ns(48) // 24.0s: End
+
+        let root_st = v.style(ui.Style { bg: .Some(INK_DARK) })
+        v.stack("trailer_root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.04, bloom_threshold: 1.28, bloom_intensity: 0.055
+                bloom_radius_px: 16.0, vignette: 0.18
+            })
+
+            // 1. Active Video Plate / InkWater End Card on exact BeatGrid cuts (strictly viewport-clipped!)
+            let full_clip = ui.Rect.new(0.0, 0.0, W, H)
+            if t_ns < b8 {
+                let u = (t_ns - b0).to_f32() / (b8 - b0).to_f32()
+                let fade = smooth01(bloodshot.ramp(t_ns, b0, bloodshot.ms(450)))
+                stage.video_clipped(r.opening, t_ns + bloodshot.ms(400), zoom_rect(u, 1.06, 1.00, 0.0), full_clip, fade, false)
+            } else if t_ns < b16 {
+                let u = (t_ns - b8).to_f32() / (b16 - b8).to_f32()
+                stage.video_clipped(r.valley, t_ns - b8, zoom_rect(u, 1.00, 1.05, -14.0), full_clip, 1.0, false)
+            } else if t_ns < b24 {
+                let u = (t_ns - b16).to_f32() / (b24 - b16).to_f32()
+                stage.video_clipped(r.combat, t_ns - b16, zoom_rect(u, 1.02, 1.00, 10.0), full_clip, 1.0, false)
+            } else if t_ns < b31 {
+                let u = (t_ns - b24).to_f32() / (b31 - b24).to_f32()
+                stage.video_clipped(r.dungeons, (t_ns - b24) + bloodshot.ms(250), zoom_rect(u, 1.00, 1.05, 0.0), full_clip, 1.0, false)
+            } else if t_ns < b38 {
+                // Align breakthrough climax (local 1.80s) directly with Beat 34 (17.0s = b31 + 1.50s)!
+                let u = (t_ns - b31).to_f32() / (b38 - b31).to_f32()
+                stage.video_clipped(r.breakthrough, (t_ns - b31) + bloodshot.ms(300), zoom_rect(u, 1.02, 1.00, 0.0), full_clip, 1.0, false)
+            } else if t_ns < b44 {
+                // Showcase the intense climax crown + twin crimson slashes (local 0.90s .. 3.90s)
+                let u = (t_ns - b38).to_f32() / (b44 - b38).to_f32()
+                stage.video_clipped(r.sovereign, (t_ns - b38) + bloodshot.ms(900), zoom_rect(u, 1.00, 1.04, 0.0), full_clip, 1.0, false)
+            } else {
+                // Final 2.0s End Card: Bloodshot InkWater bloom + subtle opening video ghost
+                let u = (t_ns - b44).to_f32() / (b48 - b44).to_f32()
+                let tail_fade = 1.0f32 - smooth01(bloodshot.ramp(t_ns, b48 - bloodshot.ms(380), bloodshot.ms(380)))
+                stage.video_clipped(r.opening, bloodshot.ms(2600) + (t_ns - b44), zoom_rect(u, 1.08, 1.12, 0.0), full_clip, 0.28f32 * tail_fade, false)
+                let water = bloodshot.gpu.InkWater {
+                    emerge: 0.72f32 + 0.24f32 * smooth01(u)
+                    drop_x: W * 0.5f32, drop_y: H * 0.46f32
+                    wine_boost: 1.15f32, pulse_boost: 1.35f32, stir: 0.32f32, zoom: 1.0f32
+                    ground: ui.Color.srgb(7u8, 13u8, 17u8, 0.78f32)
+                }
+                stage.ink_water(full_clip, water, time_s)
+            }
+
+            // 2. Subtle Cinema Letterbox Bars (top & bottom 24pt) for 2.15:1 Donghua framing
+            let _ = bloodshot.draw_panel(mut v, "lb_top", ui.Rect.new(0.0, 0.0, W, 24.0), bloodshot.PanelSpec { fill: INK_BAR })
+            let _ = bloodshot.draw_panel(mut v, "lb_bot", ui.Rect.new(0.0, H - 24.0, W, 24.0), bloodshot.PanelSpec { fill: INK_BAR })
+
+            // 3. InkWater transitions on major act boundaries
+            draw_ink_transition(mut stage, t_ns, b8, time_s)
+            draw_ink_transition(mut stage, t_ns, b16, time_s)
+            draw_ink_transition(mut stage, t_ns, b31, time_s)
+            draw_ink_transition(mut stage, t_ns, b44, time_s)
+
+            // 4. Opening Hero Title Lockup (beats 1..7)
+            if t_ns >= g.beat_ns(1) && t_ns < b8 {
+                let fin = smooth01(bloodshot.ramp(t_ns, g.beat_ns(1), bloodshot.ms(520)))
+                let fout = 1.0f32 - smooth01(bloodshot.ramp(t_ns, b8 - bloodshot.ms(320), bloodshot.ms(320)))
+                let a = if fin < fout { fin } else { fout }
+                if a > 0.01f32 {
+                    bloodshot.draw_text(mut v, mut stage, "open_zh", "凡人修仙傳", bloodshot.TextSpec {
+                        x: (W - r.open_title_w) * 0.5f32, y: H - 134.0, size_pt: 46.0, face: FONT_SERIF_TC, ink: with_alpha(GOLD, a)
+                    })
+                    bloodshot.draw_text(mut v, mut stage, "open_sub", "黃楓血禁 · 3D XIANXIA ACTION RPG IN BLOOD", bloodshot.TextSpec {
+                        x: (W - r.open_sub_w) * 0.5f32, y: H - 74.0, size_pt: 13.0, face: FONT_SERIF_TC, ink: with_alpha(CREAM, a)
+                    })
+                }
+            }
+
+            // 5. Calligraphic Feature Titles per Beat Segment (top-left on live-HUD combat clip!)
+            draw_title_card(mut v, mut stage, "s1", "御劍凌霄 · 黃楓仙谷", "SWORD-RIDING FLIGHT · ANIME VRM · AGX FILM LOOK", t_ns, b8 + bloodshot.ms(200), b16 - bloodshot.ms(180), false)
+            draw_title_card(mut v, mut stage, "s2", "青竹劍陣 · 辟邪神雷", "36-SWORD MANDALA ARRAY · ZHUXIAN COMBAT VFX", t_ns, b16 + bloodshot.ms(200), b24 - bloodshot.ms(180), true)
+            draw_title_card(mut v, mut stage, "s3", "三大秘境 · 天南論劍", "3 SECRET-REALM DUNGEONS · ZERO-BACKEND WEBRTC P2P", t_ns, b24 + bloodshot.ms(200), b31 - bloodshot.ms(180), false)
+            draw_title_card(mut v, mut stage, "s4", "破境渡劫 · 飛升大道", "PATH-TRACED DONGHUA CINEMATICS · 44.1 KHZ MASTERED AUDIO", t_ns, b31 + bloodshot.ms(250), b38 - bloodshot.ms(180), false)
+            draw_title_card(mut v, mut stage, "s5", "虛天古鼎 · 劍斬魔尊", "SCULPTED PBR ARTIFACTS · POWERED BY BLOOD WASM & BLOODSHOT", t_ns, b38 + bloodshot.ms(200), b44 - bloodshot.ms(180), false)
+
+            // 6. Final Calligraphic End Card (beats 44..48)
+            if t_ns >= b44 {
+                let fin = smooth01(bloodshot.ramp(t_ns, b44 + bloodshot.ms(120), bloodshot.ms(460)))
+                let fout = 1.0f32 - smooth01(bloodshot.ramp(t_ns, b48 - bloodshot.ms(320), bloodshot.ms(320)))
+                let a = if fin < fout { fin } else { fout }
+                if a > 0.01f32 {
+                    let _ = bloodshot.draw_panel(mut v, "end_rule_t", ui.Rect.new(W * 0.5f32 - 140.0, 178.0, 280.0, 1.5), bloodshot.PanelSpec {
+                        fill: with_alpha(GOLD_LINE, a * 0.85f32)
+                    })
+                    bloodshot.draw_text(mut v, mut stage, "end_zh", "凡人修仙傳 · 黃楓血禁", bloodshot.TextSpec {
+                        x: (W - r.end_title_w) * 0.5f32, y: 196.0, size_pt: 42.0, face: FONT_SERIF_TC, ink: with_alpha(GOLD, a)
+                    })
+                    bloodshot.draw_text(mut v, mut stage, "end_sub", "BUILT IN BLOOD WASM · WEBGL2 · BLOODSHOT STUDIO", bloodshot.TextSpec {
+                        x: (W - r.end_sub_w) * 0.5f32, y: 268.0, size_pt: 13.5, face: ui.FACE_MEDIUM, ink: with_alpha(CREAM, a * 0.95f32)
+                    })
+                    let _ = bloodshot.draw_panel(mut v, "end_pill", ui.Rect.new((W - r.end_url_w) * 0.5f32 - 22.0, 304.0, r.end_url_w + 44.0, 36.0), bloodshot.PanelSpec {
+                        radius: 18.0
+                        fill: with_alpha(ui.Color.srgb(18u8, 62u8, 56u8, 0.88), a)
+                        border: with_alpha(GOLD, a * 0.85f32)
+                        border_w: 1.2
+                    })
+                    bloodshot.draw_text(mut v, mut stage, "end_url", "PLAY FREE: jspantheonlab.github.io/fanren-xiuxian-3d", bloodshot.TextSpec {
+                        x: (W - r.end_url_w) * 0.5f32, y: 314.0, size_pt: 14.0, face: ui.FACE_MEDIUM, ink: with_alpha(CREAM, a)
+                    })
+                    let _ = bloodshot.draw_panel(mut v, "end_rule_b", ui.Rect.new(W * 0.5f32 - 140.0, 364.0, 280.0, 1.5), bloodshot.PanelSpec {
+                        fill: with_alpha(GOLD_LINE, a * 0.85f32)
+                    })
+                }
+            }
+        }
+    }
+}
+
+priv fn synth_trailer_soundtrack(plates_dir: str, out_wav: str) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    let sr = 48000u32
+    let total_frames: u64 = 24u64 * 48000u64
+    let mix = Vec.filled<f32>(total_frames * 2, 0.0f32)
+
+    // 1. Blend our studio-mastered 《雲谷清晨》 opening (0..8.6s) into 《破陣》 battle gallop (7.6..22.4s)
+    let valley = bloodshot.read_wav("$plates_dir/bgm_valley_48k.wav")?
+    let battle = bloodshot.read_wav("$plates_dir/bgm_battle_48k.wav")?
+
+    let v_frames = valley.samples.len() / 2
+    let b_frames = battle.samples.len() / 2
+    let b_start_src: u64 = 12u64 * 48000u64 // start right in the heroic Dizi+Erhu charge of 《破陣》!
+
+    for f in 0..total_frames {
+        let t = f.to_f32() / 48000.0f32
+        let l = 0.0f32
+        let r = 0.0f32
+
+        // Valley ethereal opening (0.0s .. 8.8s)
+        if t < 8.8f32 {
+            let fi = f % v_frames
+            let env_in = smooth01(t / 0.65f32)
+            let env_out = 1.0f32 - smooth01((t - 7.4f32) / 1.4f32)
+            let g = env_in * env_out * 0.72f32
+            l += valley.samples[fi * 2] * g
+            r += valley.samples[fi * 2 + 1] * g
+        }
+
+        // Battle heroic drive (7.5s .. 22.8s)
+        if t >= 7.5f32 && t < 22.8f32 {
+            let bf = (b_start_src + ((t - 7.5f32) * 48000.0f32).to_u64()) % b_frames
+            let env_in = smooth01((t - 7.5f32) / 0.55f32)
+            let env_out = 1.0f32 - smooth01((t - 21.4f32) / 1.4f32)
+            let g = env_in * env_out * 0.80f32
+            l += battle.samples[bf * 2] * g
+            r += battle.samples[bf * 2 + 1] * g
+        }
+
+        mix[f * 2] = l
+        mix[f * 2 + 1] = r
+    }
+
+    // 2. Layer beat-synced Bloodshot Ensemble cinematic hits, war drums, bronze gongs & immortal choir!
+    let ens = bloodshot.Ensemble.new_at_sr(24_000_000_000u64, sr)
+    // Beat 1 (0.5s): Ethereal opening title chime
+    ens.bronze(bloodshot.Swell { start_s: 0.48, crest_s: 0.56, end_s: 3.20, hz: 587.33, level_db: -14.0, pan: 0.0 })
+    // Beat 8 (4.0s): Valley Flight swoop
+    ens.drum(4.00, 56.0f32, 0.75f32, -8.5f32)
+    ens.bronze(bloodshot.Swell { start_s: 4.00, crest_s: 4.08, end_s: 6.20, hz: 440.00, level_db: -13.0, pan: -0.35 })
+    // Beat 16 (8.0s): Combat Drop! Heavy War Drum + Bronze Slash
+    ens.drum(7.98, 46.0f32, 0.95f32, -3.5f32)
+    ens.bronze(bloodshot.Swell { start_s: 8.00, crest_s: 8.06, end_s: 10.10, hz: 293.66, level_db: -9.5, pan: 0.0 })
+    ens.bronze(bloodshot.Swell { start_s: 8.04, crest_s: 8.10, end_s: 9.60, hz: 1174.66, level_db: -13.0, pan: 0.42 })
+    // Beat 24 (12.0s): Secret-Realm Dungeons warp hit
+    ens.drum(12.00, 50.0f32, 0.80f32, -5.0f32)
+    ens.bronze(bloodshot.Swell { start_s: 12.00, crest_s: 12.06, end_s: 13.80, hz: 880.00, level_db: -12.5, pan: -0.38 })
+    // Beat 31 (15.5s) -> Beat 34 (17.0s): Breakthrough Ascension Climax!
+    ens.bow(bloodshot.Swell { start_s: 15.50, crest_s: 17.05, end_s: 19.30, hz: 293.66, level_db: -10.5, pan: -0.25, slide_st: 2.0 })
+    ens.bow(bloodshot.Swell { start_s: 15.65, crest_s: 17.15, end_s: 19.30, hz: 440.00, level_db: -11.5, pan: 0.25 })
+    ens.drum(16.98, 44.0f32, 1.15f32, -3.0f32)
+    ens.bronze(bloodshot.Swell { start_s: 17.00, crest_s: 17.10, end_s: 19.50, hz: 293.66, level_db: -7.5, pan: 0.0 })
+    ens.bronze(bloodshot.Swell { start_s: 17.05, crest_s: 17.15, end_s: 19.50, hz: 587.33, level_db: -10.0, pan: 0.35 })
+    ens.sing_part(bloodshot.Swell { start_s: 17.02, crest_s: 17.90, end_s: 19.40, hz: 440.00, level_db: -12.5, pan: -0.30 }, .Alto, .O, .A)
+    ens.sing_part(bloodshot.Swell { start_s: 17.10, crest_s: 18.00, end_s: 19.45, hz: 587.33, level_db: -13.5, pan: 0.30 }, .Soprano, .U, .A)
+    // Beat 38 (19.0s) & Beat 41 (20.5s): Sovereign Climax brass & twin crimson slashes
+    ens.drum(19.00, 48.0f32, 0.85f32, -4.5f32)
+    ens.brass(bloodshot.Swell { start_s: 19.00, crest_s: 20.40, end_s: 22.00, hz: 110.00, level_db: -9.0, pan: 0.0, slide_st: 1.0 }, 5.0f32, 0.45f32)
+    ens.bronze(bloodshot.Swell { start_s: 20.20, crest_s: 20.26, end_s: 21.80, hz: 880.00, level_db: -11.0, pan: -0.45, slide_st: -1.2 })
+    // Beat 44 (22.0s): Monumental Final End-Card Temple Gong fading gracefully to 24.0s
+    ens.drum(21.98, 44.0f32, 1.35f32, -4.0f32)
+    ens.bronze(bloodshot.Swell { start_s: 22.00, crest_s: 22.12, end_s: 23.90, hz: 220.00, level_db: -8.0, pan: 0.0 })
+    ens.bronze(bloodshot.Swell { start_s: 22.08, crest_s: 22.20, end_s: 23.90, hz: 440.00, level_db: -11.5, pan: 0.28 })
+
+    let hits = ens.hall(2.1f32, -9.0f32)
+    let n = std.num.min<u64>(mix.len(), hits.samples.len())
+    for i in 0..n {
+        mix[i] = mix[i] + hits.samples[i] * 0.85f32
+    }
+
+    // Smooth final 220ms fade-out to true silence
+    let fade_frames: u64 = 10560u64
+    for k in 0..fade_frames {
+        let u = k.to_f64() / (fade_frames - 1).to_f64()
+        let g = (0.5 + 0.5 * std.f64.cos(std.f64.PI * u)).to_f32()
+        let idx = (total_frames - fade_frames + k) * 2
+        mix[idx] = mix[idx] * g
+        mix[idx + 1] = mix[idx + 1] * g
+    }
+
+    let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move mix }, -14.0f32, -1.5f32)
+    let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig.default())
+    std.sys.Stdio.eprintln("[bloodshot-trailer] Score QA: sr=${rep.sample_rate} frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 clips=${rep.clipped_samples} pass=${rep.passed}")
+    if !rep.passed {
+        fail bloodshot.err(bloodshot.ErrorKind.Audio, "trailer soundtrack failed BS.1770-4 QA gate")
+    }
+    bloodshot.write_wav_i16(out_wav, mastered)?
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+
+        let plates_dir = match std.sys.Env.var("FANREN_TRAILER_PLATES") {
+            .Some(d) => if d != "" { d } else { ".bloodshot-stage/trailer-plates" }
+            .None => ".bloodshot-stage/trailer-plates"
+        }
+
+        let s_open = bloodshot.VideoSource.open("$plates_dir/title_opening.mp4")?
+        defer s_open.close()
+        let s_val = bloodshot.VideoSource.open("$plates_dir/clip1_valley_flight.mp4")?
+        defer s_val.close()
+        let s_cmb = bloodshot.VideoSource.open("$plates_dir/clip2_sword_combat.mp4")?
+        defer s_cmb.close()
+        let s_dng = bloodshot.VideoSource.open("$plates_dir/clip3_dungeons.mp4")?
+        defer s_dng.close()
+        let s_brk = bloodshot.VideoSource.open("$plates_dir/breakthrough_ascension.mp4")?
+        defer s_brk.close()
+        let s_sov = bloodshot.VideoSource.open("$plates_dir/sovereign_climax.mp4")?
+        defer s_sov.close()
+
+        let g = clock()
+        let seq = bloodshot.Seq.new()
+        let _ = seq.beat("Opening")
+        seq.seek(g.beat_ns(8));  let _ = seq.beat("ValleyFlight")
+        seq.seek(g.beat_ns(16)); let _ = seq.beat("SwordCombat")
+        seq.seek(g.beat_ns(24)); let _ = seq.beat("SecretRealms")
+        seq.seek(g.beat_ns(31)); let _ = seq.beat("Breakthrough")
+        seq.seek(g.beat_ns(38)); let _ = seq.beat("Sovereign")
+        seq.seek(g.beat_ns(44)); let _ = seq.beat("EndCard")
+        seq.seek(g.beat_ns(48))
+
+        let font_path = "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc"
+        let fonts: Vec<bloodshot.FontSpec> = [bloodshot.FontSpec { slot: FONT_SERIF_TC, spec: font_path, weight: 3u8 }]
+
+        // Synthesize beat-synced BS.1770-4 trailer soundtrack when rendering video
+        let score_wav = "$plates_dir/trailer_score_master.wav"
+        let clips: Vec<bloodshot.AudioClip> = if opts.uses_audio() {
+            synth_trailer_soundtrack(plates_dir, score_wav)?
+            [bloodshot.AudioClip.single(score_wav)]
+        } else {
+            []
+        }
+
+        let rig = TrailerRig {
+            opening: s_open.plate()
+            valley: s_val.plate()
+            combat: s_cmb.plate()
+            dungeons: s_dng.plate()
+            breakthrough: s_brk.plate()
+            sovereign: s_sov.plate()
+            open_title_w: 230.0f32
+            open_sub_w: 296.0f32
+            end_title_w: 410.0f32
+            end_sub_w: 388.0f32
+            end_url_w: 368.0f32
+        }
+
+        let scene = bloodshot.Scene<TrailerRig> {
+            title: "Fanren Xiuxian 3D Official Trailer"
+            duration_ns: g.beat_ns(48)
+            spec: bloodshot.CanvasSpec.hd1080p60()
+            rig: move rig
+            tl: seq.compile_timeline()?
+            audio: clips
+            auto_glide: true
+            fonts
+            cuts: [g.beat_ns(8), g.beat_ns(16), g.beat_ns(24), g.beat_ns(31), g.beat_ns(38), g.beat_ns(44)]
+        }
+        bloodshot.run_scene_cli(scene, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("fanren_trailer error: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

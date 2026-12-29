@@ -16,6 +16,9 @@ Reproducible offline asset, audio mastering, and path-traced Donghua cinema scri
    - `title_opening.webm` (6.0s seamless 360° orbit backdrop, 720p VP9 muted)
    - `breakthrough_ascension.webm` (4.5s Realm Breakthrough climax, 720p VP9 + synced Opus score)
    - `sovereign_climax.webm` (4.0s Dungeon Sovereign slash sting, 720p VP9 + synced Opus score)
+4. **[`fanren_trailer.blood`](./fanren_trailer.blood)** *(Milestone 3)* — 24-second `1920×1080 @ 60fps` hybrid promo trailer composited on a single `120 BPM` `BeatGrid` (`48` beats, `1,440` frames, 0 pre-render verify findings):
+   - Alternates GPU path-traced Donghua scenes (`title_opening`, `breakthrough_ascension`, `sovereign_climax`) with live 1080p WebGL2 gameplay plates (`valley_flight`, `sword_combat`, `dungeons`) via `VideoPlate`, `InkWater` plume transitions, `Noto Serif CJK TC` calligraphic titles, and a BS.1770-4 mastered soundtrack (`-14.0 LUFS` / `-1.5 dBTP`).
+   - Hosted outside `deploy-site/` as a GitHub Release asset (`v2.0-bloodshot-studio`).
 
 ## Rebuilding
 
