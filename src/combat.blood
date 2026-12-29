@@ -1,14 +1,82 @@
 namespace fanren
 
+priv fn trigger_perfect_dodge(mut w: World) {
+    w.player.perfect_dodge_window = 0.0
+    w.player.perfect_dodge_cd = 1.4f32
+    w.player.invuln_timer = 0.78f32
+    w.slowmo_timer = 0.34f32
+    w.perfect_dodge_flash = 1.0f32
+    w.cam.shake = 0.38f32
+    w.sfx_mask |= SFX_PERFECT_DODGE
+    w.player.dodge_counters += 1
+    w.player.combo += 3
+    w.player.combo_timer = 4.2f32
+
+    let qi_gain = w.player.max_qi * 0.25f32
+    w.player.qi = clampf(w.player.qi + qi_gain, 0.0, w.player.max_qi)
+    push_combat_event(mut w, EV_DODGE, qi_gain, w.player.x, w.player.y + 2.2f32, w.player.z, 0)
+    set_notice(mut w, NOTICE_PERFECT_DODGE, w.player.dodge_counters)
+
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.8, 0.55)
+    spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.3f32, w.player.z, 10.5, 1.0, 0.90, 0.36, 0.34, 0.60)
+
+    // Automatic 3-sword golden counter-volley homing straight onto the nearest threat!
+    let target = find_best_target(w, 34.0)
+    let active_count = realm_sword_count(w.player.realm)
+    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    let launched: u64 = 0
+    for i in start_idx..active_count {
+        if launched >= 3 { break }
+        if w.swords[i].state == SWORD_ORBIT {
+            w.swords[i].state = SWORD_STRIKE
+            w.swords[i].target_idx = target
+            w.swords[i].timer = 0.0
+            let ang = w.player.yaw + (launched.to_f32() - 1.0f32) * 0.26f32
+            w.swords[i].vx = std.f32.sin(ang) * 34.0f32
+            w.swords[i].vy = 2.6f32
+            w.swords[i].vz = std.f32.cos(ang) * 34.0f32
+            launched += 1
+        }
+    }
+    let dir_x = std.f32.sin(w.player.yaw)
+    let dir_z = std.f32.cos(w.player.yaw)
+    spawn_skill_fx(
+        mut w, VFX_SWORD_ARC, FX_COL_GOLD,
+        w.player.x + dir_x * 1.2f32, w.player.y + 1.4f32, w.player.z + dir_z * 1.2f32,
+        dir_x * 26.0f32, 0.5f32, dir_z * 26.0f32,
+        w.player.yaw, 0.0, 1.15, 3.0, 0.38,
+    )
+}
+
 pub fn damage_player(mut w: World, amount: f32) {
-    if w.player.invuln_timer > 0.0f32 || w.state != STATE_PLAYING { return }
+    if w.state != STATE_PLAYING { return }
+    // Perfect-Dodge Counter (神行反擊) triggers when dashing cleanly through an incoming strike!
+    if w.player.perfect_dodge_window > 0.0f32 && w.player.perfect_dodge_cd <= 0.0f32 {
+        trigger_perfect_dodge(mut w)
+        return
+    }
+    if w.player.invuln_timer > 0.0f32 { return }
     let actual = if w.player.shield_timer > 0.0f32 { amount * 0.30f32 } else { amount }
     w.player.hp -= actual
     w.player.hit_flash = 0.30
     w.player.invuln_timer = 0.42
     w.cam.shake = clampf(w.cam.shake + 0.38f32, 0.0, 1.0)
     w.sfx_mask |= SFX_HURT
+    push_combat_event(mut w, EV_HURT, actual, w.player.x, w.player.y + 2.0f32, w.player.z, 0)
     spawn_burst(mut w, 10, 0, w.player.x, w.player.y + 1.2f32, w.player.z, 5.5, 1.0, 0.22, 0.20, 0.26, 0.45)
+
+    // Vajra Shield Forge reflection thorns pulse when struck while shielded!
+    if w.player.shield_timer > 0.0f32 && w.player.shield_tier > 0 {
+        let thorns = 16.0f32 * w.player.shield_tier.to_f32() * realm_atk_mult(w.player.realm)
+        for i in 0..MAX_ENEMIES {
+            if w.enemies[i].alive == 0 { continue }
+            let d = v3_dist_xz(w.player.x, w.player.z, w.enemies[i].x, w.enemies[i].z)
+            if d < 6.0f32 {
+                damage_enemy_core(mut w, i, thorns, 0.0, 0.0, true, false, false, false)
+            }
+        }
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_VAJRA, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 5.8, 0.36)
+    }
 
     if w.player.hp <= 0.0f32 {
         w.player.hp = 0.0
@@ -17,10 +85,39 @@ pub fn damage_player(mut w: World, amount: f32) {
     }
 }
 
-pub fn damage_enemy_net(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32, sync_coop: bool) {
+priv fn damage_enemy_core(
+    mut w: World,
+    idx: u64,
+    base_amount: f32,
+    knock_x: f32,
+    knock_z: f32,
+    sync_coop: bool,
+    can_crit: bool,
+    force_crit: bool,
+    can_relic: bool,
+) {
     if idx >= MAX_ENEMIES || w.enemies[idx].alive == 0 { return }
+    let is_crit = force_crit || (can_crit && rng_range(mut w.rng, 0.0, 1.0) < effective_crit_chance(w))
+    let crit_mult = if is_crit { 1.65f32 + w.player.sword_tier.to_f32() * 0.04f32 } else { 1.0f32 }
+    let amount = base_amount * crit_mult
+    let ex = w.enemies[idx].x
+    let ey = w.enemies[idx].y
+    let ez = w.enemies[idx].z
+
+    // Permanent Relic 1: 乾藍冰焰 (Qianslan Ice Flame) — applies frost slow & triggers Crit Frost Shatter!
+    if can_relic && (w.player.relics & RELIC_ICE_FLAME) != 0 {
+        let was_frosted = w.enemy_frost[idx] > 0.05f32
+        w.enemy_frost[idx] = 3.6f32
+        if is_crit && was_frosted {
+            let shatter = amount * 0.35f32
+            amount += shatter
+            push_combat_event(mut w, EV_FROST, shatter, ex, ey + 2.35f32, ez, 0)
+            spawn_burst(mut w, 12, 1, ex, ey + 1.4f32, ez, 8.8, 0.44, 0.94, 1.0, 0.30, 0.46)
+        }
+    }
+
     w.enemies[idx].hp -= amount
-    w.enemies[idx].hit_flash = 0.18
+    w.enemies[idx].hit_flash = if is_crit { 0.24f32 } else { 0.18f32 }
     if sync_coop && w.remote.connected != 0 && w.remote.pvp_mode == 0 {
         w.coop_out_idx = idx.to_i32()
         w.coop_out_dmg += amount
@@ -28,16 +125,45 @@ pub fn damage_enemy_net(mut w: World, idx: u64, amount: f32, knock_x: f32, knock
     let kb_scale = if is_boss_kind(w.enemies[idx].kind.to_u32()) { 0.12f32 } else { 1.0f32 }
     w.enemies[idx].vx += knock_x * kb_scale
     w.enemies[idx].vz += knock_z * kb_scale
-    w.sfx_mask |= SFX_HIT
+
+    if is_crit {
+        w.player.crits_landed += 1
+        w.sfx_mask |= SFX_CRIT
+        w.cam.shake = clampf(w.cam.shake + 0.14f32, 0.0, 1.0)
+        push_combat_event(mut w, EV_CRIT, amount, ex, ey + 2.0f32, ez, 0)
+        spawn_burst(mut w, 12, 1, ex, ey + 1.35f32, ez, 9.2, 1.0, 0.88, 0.32, 0.28, 0.44)
+    } else {
+        w.sfx_mask |= SFX_HIT
+        push_combat_event(mut w, EV_DMG, amount, ex, ey + 1.85f32, ez, 0)
+        spawn_burst(mut w, 7, 1, ex, ey + 1.2f32, ez, 7.0, 0.36, 1.0, 0.78, 0.22, 0.38)
+    }
 
     w.player.combo += 1
     w.player.combo_timer = 3.8f32
 
-    spawn_burst(mut w, 7, 1, w.enemies[idx].x, w.enemies[idx].y + 1.2f32, w.enemies[idx].z, 7.0, 0.36, 1.0, 0.78, 0.22, 0.38)
+    // Permanent Relic 3: 辟邪神雷珠 (Thunder Orb) — Crits arc Chain Lightning to up to 2 nearby enemies!
+    if can_relic && is_crit && (w.player.relics & RELIC_THUNDER_ORB) != 0 {
+        let chains: u32 = 0
+        let chain_dmg = amount * 0.45f32
+        for j in 0..MAX_ENEMIES {
+            if j == idx || w.enemies[j].alive == 0 || chains >= 2 { continue }
+            let d = v3_dist_xz(ex, ez, w.enemies[j].x, w.enemies[j].z)
+            if d < 14.5f32 {
+                let jx = w.enemies[j].x
+                let jy = w.enemies[j].y
+                let jz = w.enemies[j].z
+                spawn_bolt(mut w, 0, jx, jy, jz, 16.0, 0.34)
+                push_combat_event(mut w, EV_CHAIN, chain_dmg, jx, jy + 2.15f32, jz, 0)
+                damage_enemy_core(mut w, j, chain_dmg, 0.0, 0.0, sync_coop, false, false, false)
+                chains += 1
+            }
+        }
+    }
 
     if w.enemies[idx].hp <= 0.0f32 {
         w.enemies[idx].alive = 0
         w.enemies[idx].hp = 0.0
+        w.enemy_frost[idx] = 0.0
         let is_boss = is_boss_kind(w.enemies[idx].kind.to_u32())
         w.enemies[idx].respawn_timer = if w.zone != ZONE_OVERWORLD { 9999.0f32 } else if is_boss { 45.0f32 } else { 18.0f32 }
         w.player.enemies_slain += 1
@@ -51,19 +177,27 @@ pub fn damage_enemy_net(mut w: World, idx: u64, amount: f32, knock_x: f32, knock
             42.0f32
         }
         gain_xp(mut w, xp_reward)
-        w.player.spirit_stones += if is_boss { 40 } else { 4 }
+        let stones_drop: u32 = if is_boss { 40 } else { 4 }
+        w.player.spirit_stones += stones_drop
         w.player.score += if is_boss { 1500 } else { 120 + w.player.combo * 10 }
+        push_combat_event(mut w, EV_STONES, stones_drop.to_f32(), ex, ey + 1.55f32, ez, 0)
 
-        spawn_burst(mut w, if is_boss { 36 } else { 16 }, 0, w.enemies[idx].x, w.enemies[idx].y + 1.4f32, w.enemies[idx].z, 10.5, 0.98, 0.26, 0.22, 0.38, 0.85)
+        spawn_burst(mut w, if is_boss { 36 } else { 16 }, 0, ex, ey + 1.4f32, ez, 10.5, 0.98, 0.26, 0.22, 0.38, 0.85)
         if is_boss {
             w.player.bosses_slain += 1
             w.enemies[idx].tier += 1
+            w.boss_phase = 1
+            clear_danger_zones(mut w)
             w.cam.shake = 0.90
             w.sfx_mask |= SFX_BREAKTHROUGH
             set_notice(mut w, NOTICE_BOSS_SLAIN, w.player.bosses_slain)
         }
         update_quest_stage(mut w)
     }
+}
+
+pub fn damage_enemy_net(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32, sync_coop: bool) {
+    damage_enemy_core(mut w, idx, amount, knock_x, knock_z, sync_coop, true, false, true)
 }
 
 pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32) {
@@ -108,8 +242,9 @@ pub fn find_best_target(w: World, max_dist: f32) -> i32 {
         if dist > max_dist { continue }
         let inv = if dist > 0.01f32 { 1.0f32 / dist } else { 1.0f32 }
         let dot = (dx * fwd_x + dz * fwd_z) * inv
-        // Lower score is better; favor enemies in front of view
-        let score = dist * (1.35f32 - 0.55f32 * dot)
+        // Lower score is better; strongly favor enemies under the FPS crosshair cone
+        let cone_bonus = if dot > 0.80f32 { 0.72f32 } else { 1.0f32 }
+        let score = dist * (1.45f32 - 0.72f32 * dot) * cone_bonus
         if score < best_score {
             best_score = score
             best_idx = i.to_i32()
@@ -124,7 +259,8 @@ pub fn find_best_target(w: World, max_dist: f32) -> i32 {
         if dist <= max_dist {
             let inv = if dist > 0.01f32 { 1.0f32 / dist } else { 1.0f32 }
             let dot = (dx * fwd_x + dz * fwd_z) * inv
-            let score = dist * (1.20f32 - 0.55f32 * dot)
+            let cone_bonus = if dot > 0.80f32 { 0.72f32 } else { 1.0f32 }
+            let score = dist * (1.30f32 - 0.72f32 * dot) * cone_bonus
             if score < best_score {
                 best_idx = REMOTE_TARGET_IDX
             }
@@ -133,7 +269,32 @@ pub fn find_best_target(w: World, max_dist: f32) -> i32 {
     best_idx
 }
 
+priv fn trigger_cast_pose(mut w: World, skill: u32, dur: f32) {
+    w.player.cast_skill = skill
+    w.player.cast_timer = dur
+    w.player.cast_dur = dur
+}
+
+priv fn aura_fx_col(w: World) -> u8 {
+    match w.player.aura_style {
+        1 => FX_COL_GOLD,
+        2 => FX_COL_THUNDER,
+        3 => FX_COL_CRIMSON,
+        _ => if w.player.realm >= 7 { FX_COL_GOLD } else { FX_COL_CYAN },
+    }
+}
+
+priv fn aura_trail_rgb(w: World) -> (f32, f32, f32) {
+    match w.player.aura_style {
+        1 => (1.0f32, 0.88f32, 0.34f32),
+        2 => (0.36f32, 0.92f32, 1.0f32),
+        3 => (1.0f32, 0.28f32, 0.28f32),
+        _ => (0.28f32, 1.0f32, 0.76f32),
+    }
+}
+
 /// Launches 1-3 orbiting Azure Bamboo Flying Swords toward target enemy or forward direction!
+/// Inspired by 《誅仙 Online》 青雲門 御劍訣 / 七劫斬龍訣: sweeping crescent sword-qi waves & alternating sword-finger gestures.
 pub fn cast_flying_sword_strike(mut w: World) {
     if w.player.attack_cd > 0.0f32 { return }
     let active_count = realm_sword_count(w.player.realm)
@@ -154,7 +315,7 @@ pub fn cast_flying_sword_strike(mut w: World) {
             let side_x = std.f32.cos(w.cam.yaw)
             let side_z = -std.f32.sin(w.cam.yaw)
             w.swords[i].vx = fwd_x * 28.0f32 + side_x * spread
-            w.swords[i].vy = 3.5f32
+            w.swords[i].vy = clampf(-std.f32.sin(w.cam.pitch) * 24.0f32 + 2.4f32, -14.0, 16.0)
             w.swords[i].vz = fwd_z * 28.0f32 + side_z * spread
             launched += 1
         }
@@ -162,7 +323,12 @@ pub fn cast_flying_sword_strike(mut w: World) {
     if launched > 0 {
         w.player.attack_cd = if w.player.realm >= 4 { 0.16f32 } else { 0.22f32 }
         w.player.meditating = 0
+        w.player.attack_seq += 1
         w.sfx_mask |= SFX_SWORD
+        // Don't interrupt grand signature skill stances (Thunder/Array/Bottle/Shield) with basic sword ticks
+        if w.player.cast_timer <= 0.04f32 || w.player.cast_skill == CAST_SWORD {
+            trigger_cast_pose(mut w, CAST_SWORD, 0.34)
+        }
         // Face toward attack direction
         if target == REMOTE_TARGET_IDX {
             w.player.yaw = std.f32.atan2(w.remote.x - w.player.x, w.remote.z - w.player.z)
@@ -172,10 +338,22 @@ pub fn cast_flying_sword_strike(mut w: World) {
         } else {
             w.player.yaw = std.f32.atan2(-std.f32.sin(w.cam.yaw), -std.f32.cos(w.cam.yaw))
         }
+        // Launch a sweeping sword-qi blade wave tinted to the equipped Sword Aura palette!
+        let dir_x = std.f32.sin(w.player.yaw)
+        let dir_z = std.f32.cos(w.player.yaw)
+        let tilt = if w.player.attack_seq % 2 == 0 { 0.44f32 } else { -0.44f32 }
+        let fx_col = aura_fx_col(w)
+        spawn_skill_fx(
+            mut w, VFX_SWORD_ARC, fx_col,
+            w.player.x + dir_x * 1.15f32, w.player.y + 1.48f32, w.player.z + dir_z * 1.15f32,
+            dir_x * 23.0f32, 0.4f32, dir_z * 23.0f32,
+            w.player.yaw, tilt, 0.95, 2.55, 0.36,
+        )
     }
 }
 
-/// Skill 1: 大庚劍陣 (Great Geng Sword Formation) — giant spinning sword formation AoE!
+/// Skill 1: 大庚劍陣 (Great Geng Sword Formation — 《誅仙》萬劍歸宗 style!)
+/// Summons dual counter-rotating ground & overhead sky Bagua seals, giant ethereal plunging blades & golden pillars!
 pub fn cast_sword_array(mut w: World) {
     if w.player.array_cd > 0.0f32 { return }
     let cost = 24.0f32
@@ -202,11 +380,13 @@ pub fn cast_sword_array(mut w: World) {
     } else {
         w.player.z - std.f32.cos(w.cam.yaw) * 9.5f32
     }
-    let cy = if w.zone == ZONE_OVERWORLD { terrain_height(cx, cz) } else { DUNGEON_FLOOR_Y }
+    let cy = zone_surface_height(w.zone, cx, cz)
 
+    w.player.yaw = std.f32.atan2(cx - w.player.x, cz - w.player.z)
+    trigger_cast_pose(mut w, CAST_ARRAY, 0.78)
     w.array = SwordArray { active: 1, x: cx, y: cy, z: cz, radius: 8.2, timer: 4.5, tick_timer: 0.05 }
     w.sfx_mask |= SFX_ARRAY
-    w.cam.shake = 0.42
+    w.cam.shake = 0.48
     set_notice(mut w, NOTICE_ARRAY_CAST, 0)
 
     let active_count = realm_sword_count(w.player.realm)
@@ -215,10 +395,15 @@ pub fn cast_sword_array(mut w: World) {
         w.swords[i].state = SWORD_ARRAY
         w.swords[i].timer = 0.0
     }
-    spawn_burst(mut w, 26, 1, cx, cy + 1.0f32, cz, 10.5, 0.98, 0.88, 0.34, 0.34, 0.85)
+    // Grand opening golden Bagua shockwave + sleek rising central sword-pillar burst!
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, cx, cy + 0.16f32, cz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.4, 9.8, 0.72)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, cx, cy, cz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.45, 11.8, 0.85)
+    spawn_burst(mut w, 28, 1, cx, cy + 1.0f32, cz, 11.5, 0.98, 0.88, 0.34, 0.34, 0.85)
 }
 
-/// Skill 2: 辟邪神雷 (Evil-Warding Golden Lightning) — chains sacred golden thunder across nearby demons!
+/// Skill 2: 辟邪神雷 (Evil-Warding Thunder — 《誅仙》青雲門鎮派神技「神劍御雷真訣」!)
+/// Levitates Han Li in heaven-pointing sword-seal, darkens the sky with storm flash, opens a celestial sky Bagua vortex,
+/// and drops a colossal ethereal Azure-Gold Spirit Sword surrounded by heavenly thunder pillars & shockwaves!
 pub fn cast_evil_warding_thunder(mut w: World) {
     if w.player.thunder_cd > 0.0f32 { return }
     let cost = 28.0f32
@@ -230,11 +415,33 @@ pub fn cast_evil_warding_thunder(mut w: World) {
     w.player.thunder_cd = 5.0f32
     w.player.meditating = 0
     w.sfx_mask |= SFX_THUNDER
-    w.cam.shake = 0.55
+    w.cam.shake = 0.72
+    w.thunder_flash = 1.0f32
+    trigger_cast_pose(mut w, CAST_THUNDER, 1.05)
     set_notice(mut w, NOTICE_THUNDER_CAST, 0)
 
+    let primary_target = find_best_target(w, 28.0)
+    let has_primary = false
+    let px_t = w.player.x - std.f32.sin(w.cam.yaw) * 11.0f32
+    let pz_t = w.player.z - std.f32.cos(w.cam.yaw) * 11.0f32
+
+    if primary_target == REMOTE_TARGET_IDX {
+        px_t = w.remote.x
+        pz_t = w.remote.z
+        has_primary = true
+    } else if primary_target >= 0 {
+        let pe = w.enemies[primary_target.to_u64()]
+        px_t = pe.x
+        pz_t = pe.z
+        has_primary = true
+    }
+    w.player.yaw = std.f32.atan2(px_t - w.player.x, pz_t - w.player.z)
+
+    // Heroic channeling shock-ring beneath Han Li as he pulls lightning from the heavens!
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 5.4, 0.70)
+
     let hits: u32 = 0
-    let dmg = 78.0f32 * realm_atk_mult(w.player.realm)
+    let dmg = 78.0f32 * effective_atk_mult(w)
     for i in 0..MAX_ENEMIES {
         if w.enemies[i].alive == 0 || hits >= 5 { continue }
         let d = v3_dist_xz(w.player.x, w.player.z, w.enemies[i].x, w.enemies[i].z)
@@ -242,8 +449,15 @@ pub fn cast_evil_warding_thunder(mut w: World) {
             let ex = w.enemies[i].x
             let ey = w.enemies[i].y
             let ez = w.enemies[i].z
-            spawn_bolt(mut w, 0, ex, ey, ez, 24.0, 0.48)
-            spawn_burst(mut w, 18, 1, ex, ey + 1.5f32, ez, 11.5, 1.0, 0.90, 0.32, 0.32, 0.55)
+            if !has_primary {
+                px_t = ex
+                pz_t = ez
+                has_primary = true
+            }
+            spawn_bolt(mut w, 0, ex, ey, ez, 24.0, 0.62)
+            spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_THUNDER, ex, ey, ez, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 22.0, 0.62)
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, ex, ey + 0.14f32, ez, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.8, 0.55)
+            spawn_burst(mut w, 18, 1, ex, ey + 1.5f32, ez, 11.5, 0.52, 0.94, 1.0, 0.34, 0.60)
             let dir = v3_norm(vec3(ex - w.player.x, 0.0, ez - w.player.z))
             damage_enemy(mut w, i, dmg, dir.x * 7.5f32, dir.z * 7.5f32)
             hits += 1
@@ -256,23 +470,29 @@ pub fn cast_evil_warding_thunder(mut w: World) {
             let rx = w.remote.x
             let ry = w.remote.y
             let rz = w.remote.z
-            spawn_bolt(mut w, 0, rx, ry, rz, 26.0, 0.48)
-            spawn_burst(mut w, 20, 1, rx, ry + 1.5f32, rz, 12.0, 1.0, 0.90, 0.34, 0.34, 0.55)
+            spawn_bolt(mut w, 0, rx, ry, rz, 26.0, 0.62)
+            spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_THUNDER, rx, ry, rz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 23.0, 0.62)
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, rx, ry + 0.14f32, rz, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 5.2, 0.58)
+            spawn_burst(mut w, 20, 1, rx, ry + 1.5f32, rz, 12.0, 1.0, 0.90, 0.34, 0.34, 0.58)
             queue_pvp_hit(mut w, 68.0f32, 2, rx, rz)
             hits += 1
         }
     }
-    // If no enemy in range, strike a dramatic golden bolt ahead of the hero
+    // Signature 神劍御雷真訣 centerpiece: giant descending Divine Spirit Sword + Overhead Thunder Vortex + triple ring bolts!
+    let g_y = zone_surface_height(w.zone, px_t, pz_t)
+    spawn_skill_fx(mut w, VFX_SKY_SWORD, FX_COL_THUNDER, px_t, g_y, pz_t, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 4.8, 14.2, 1.35)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_THUNDER, px_t, g_y, pz_t, 0.0, 0.0, 0.0, 0.0, 0.0, 1.35, 15.2, 0.82)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, px_t, g_y + 0.16f32, pz_t, 0.0, 0.0, 0.0, 0.0, 0.0, 1.2, 10.5, 0.92)
+    spawn_bolt(mut w, 0, px_t - 2.6f32, g_y, pz_t + 1.4f32, 16.5, 0.62)
+    spawn_bolt(mut w, 0, px_t + 2.6f32, g_y, pz_t - 1.4f32, 16.5, 0.62)
     if hits == 0 {
-        let tx = w.player.x - std.f32.sin(w.cam.yaw) * 11.0f32
-        let tz = w.player.z - std.f32.cos(w.cam.yaw) * 11.0f32
-        let ty = if w.zone == ZONE_OVERWORLD { terrain_height(tx, tz) } else { DUNGEON_FLOOR_Y }
-        spawn_bolt(mut w, 0, tx, ty, tz, 24.0, 0.48)
-        spawn_burst(mut w, 20, 1, tx, ty + 1.2f32, tz, 11.0, 1.0, 0.90, 0.34, 0.34, 0.55)
+        spawn_bolt(mut w, 0, px_t, g_y, pz_t, 17.5, 0.68)
+        spawn_burst(mut w, 24, 1, px_t, g_y + 1.2f32, pz_t, 12.5, 0.54, 0.94, 1.0, 0.36, 0.65)
     }
 }
 
-/// Skill 3: 掌天瓶 · 催熟靈液 (Palm Heaven Bottle) — restores HP/Qi and matures all nearby Spirit Herbs for 2x XP!
+/// Skill 3: 掌天瓶 · 催熟靈液 (Palm Heaven Bottle — 《誅仙》法寶催動 · 青蓮化靈!)
+/// Lifts the glowing Palm Heaven Bottle overhead, blooms an expanding emerald lotus aura dome & awakens herbs with jade pillars!
 pub fn cast_palm_heaven_bottle(mut w: World) {
     if w.player.bottle_cd > 0.0f32 { return }
     if w.player.bottle_charge < 35.0f32 {
@@ -280,12 +500,21 @@ pub fn cast_palm_heaven_bottle(mut w: World) {
         return
     }
     w.player.bottle_charge = clampf(w.player.bottle_charge - 45.0f32, 0.0, 100.0)
-    w.player.bottle_cd = 7.0f32
-    w.player.hp = clampf(w.player.hp + w.player.max_hp * 0.48f32, 0.0, w.player.max_hp)
+    w.player.bottle_cd = clampf(7.0f32 - w.player.bottle_tier.to_f32() * 0.8f32, 3.0, 7.0)
+    let hp_heal = w.player.max_hp * (0.48f32 + w.player.bottle_tier.to_f32() * 0.04f32)
+    w.player.hp = clampf(w.player.hp + hp_heal, 0.0, w.player.max_hp)
     w.player.qi = clampf(w.player.qi + w.player.max_qi * 0.55f32, 0.0, w.player.max_qi)
+    push_combat_event(mut w, EV_HEAL, hp_heal, w.player.x, w.player.y + 1.9f32, w.player.z, 0)
+    w.player.meditating = 0
     w.sfx_mask |= SFX_BOTTLE
+    trigger_cast_pose(mut w, CAST_BOTTLE, 0.90)
 
-    // Instantly regrow & mature nearby herbs into Millennium Spirit Herbs (2x yield!)
+    // Radiant expanding emerald lotus wave + spiraling jade spirit pillar around Han Li!
+    spawn_skill_fx(mut w, VFX_LOTUS_WAVE, FX_COL_EMERALD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 1.1, 13.0, 1.05)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_EMERALD, w.player.x, w.player.y, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.9, 10.5, 0.95)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_EMERALD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 9.2, 0.85)
+
+    // Instantly regrow & mature nearby herbs into Millennium Spirit Herbs (2x yield!) with emerald bloom pillars
     let matured_count: u32 = 0
     for i in 0..MAX_HERBS {
         let d = v3_dist_xz(w.player.x, w.player.z, w.herbs[i].x, w.herbs[i].z)
@@ -294,14 +523,18 @@ pub fn cast_palm_heaven_bottle(mut w: World) {
             w.herbs[i].matured = 1
             w.herbs[i].respawn_timer = 0.0
             matured_count += 1
+            if matured_count <= 6 {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_EMERALD, w.herbs[i].x, w.herbs[i].y, w.herbs[i].z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.72, 6.2, 0.85)
+            }
             spawn_burst(mut w, 8, 0, w.herbs[i].x, w.herbs[i].y + 0.8f32, w.herbs[i].z, 4.2, 0.20, 1.0, 0.56, 0.30, 0.85)
         }
     }
-    spawn_burst(mut w, 26, 0, w.player.x, w.player.y + 1.3f32, w.player.z, 7.2, 0.22, 1.0, 0.62, 0.36, 0.95)
+    spawn_burst(mut w, 28, 0, w.player.x, w.player.y + 1.3f32, w.player.z, 7.6, 0.22, 1.0, 0.62, 0.36, 0.95)
     set_notice(mut w, NOTICE_BOTTLE_MATURE, matured_count)
 }
 
-/// Skill 4: 梵聖金光護體 (Vajra Golden Barrier) — damage reduction dome + shockwave pushback!
+/// Skill 4: 梵聖金光護體 (Vajra Golden Barrier — 《誅仙》真元護體 / 乾坤青光戒!)
+/// Multi-layered Fresnel dome + gyroscopic rotating golden rings + ground lotus seal + radial shockwave knockback!
 pub fn cast_vajra_shield(mut w: World) {
     if w.player.shield_cd > 0.0f32 { return }
     let cost = 20.0f32
@@ -310,10 +543,27 @@ pub fn cast_vajra_shield(mut w: World) {
         return
     }
     w.player.qi -= cost
-    w.player.shield_timer = 6.0f32
-    w.player.shield_cd = 10.0f32
+    w.player.shield_timer = 6.0f32 + w.player.shield_tier.to_f32() * 1.0f32
+    w.player.shield_cd = clampf(10.0f32 - w.player.shield_tier.to_f32() * 0.8f32, 5.5, 10.0)
+    w.player.meditating = 0
     w.sfx_mask |= SFX_SHIELD
-    spawn_burst(mut w, 22, 0, w.player.x, w.player.y + 1.2f32, w.player.z, 8.0, 1.0, 0.84, 0.28, 0.32, 0.65)
+    w.cam.shake = 0.28
+    trigger_cast_pose(mut w, CAST_SHIELD, 0.68)
+
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_VAJRA, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 7.4, 0.62)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_VAJRA, w.player.x, w.player.y, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, 8.8, 0.60)
+    // Radial golden Qi pushback knocking nearby enemies cleanly back!
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let dx = w.enemies[i].x - w.player.x
+        let dz = w.enemies[i].z - w.player.z
+        let d = std.f32.sqrt(dx * dx + dz * dz)
+        if d < 6.0f32 && d > 0.01f32 && !is_boss_kind(w.enemies[i].kind.to_u32()) {
+            w.enemies[i].vx += (dx / d) * 11.5f32
+            w.enemies[i].vz += (dz / d) * 11.5f32
+        }
+    }
+    spawn_burst(mut w, 24, 0, w.player.x, w.player.y + 1.2f32, w.player.z, 8.5, 1.0, 0.84, 0.28, 0.34, 0.68)
 }
 
 /// Steps all orbiting, striking, returning, riding, and formation-array Azure Bamboo Flying Swords.
@@ -333,7 +583,7 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
         w.array.tick_timer -= dt
         if w.array.tick_timer <= 0.0f32 {
             w.array.tick_timer = 0.38f32
-            let dmg = 26.0f32 * realm_atk_mult(w.player.realm)
+            let dmg = 26.0f32 * effective_atk_mult(w)
             for e in 0..MAX_ENEMIES {
                 if w.enemies[e].alive == 0 { continue }
                 let d = v3_dist_xz(w.array.x, w.array.z, w.enemies[e].x, w.enemies[e].z)
@@ -347,7 +597,11 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                     queue_pvp_hit(mut w, 24.0f32, 1, w.remote.x, w.remote.z)
                 }
             }
-            spawn_burst(mut w, 8, 1, w.array.x + rng_range(mut w.rng, -4.5, 4.5), w.array.y + 2.0f32, w.array.z + rng_range(mut w.rng, -4.5, 4.5), 6.0, 0.30, 1.0, 0.72, 0.26, 0.45)
+            let sx_p = w.array.x + rng_range(mut w.rng, -5.2, 5.2)
+            let sz_p = w.array.z + rng_range(mut w.rng, -5.2, 5.2)
+            spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, sx_p, w.array.y, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.85, 11.2, 0.44)
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CYAN, sx_p, w.array.y + 0.14f32, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.45, 3.2, 0.38)
+            spawn_burst(mut w, 10, 1, sx_p, w.array.y + 2.0f32, sz_p, 7.0, 0.30, 1.0, 0.72, 0.28, 0.48)
         }
         if w.array.timer <= 0.0f32 {
             w.array.active = 0
@@ -432,12 +686,13 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
             w.swords[i].y += w.swords[i].vy * dt
             w.swords[i].z += w.swords[i].vz * dt
 
-            // Emit glowing emerald-gold sword trail
+            // Emit glowing Sword Aura trail matching equipped cosmetic palette!
             if w.tick % 2 == 0 {
+                let (tr, tg, tb) = aura_trail_rgb(w)
                 spawn_particle(
                     mut w, 1, w.swords[i].x, w.swords[i].y, w.swords[i].z,
                     -w.swords[i].vx * 0.08f32, 0.4f32, -w.swords[i].vz * 0.08f32,
-                    0.28, 1.0, 0.76, 0.24, 0.28,
+                    tr, tg, tb, 0.24, 0.28,
                 )
             }
 
@@ -457,9 +712,22 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                     vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
                 )
                 if d < hit_r {
-                    let dmg = 28.0f32 * realm_atk_mult(w.player.realm)
+                    let dmg = 28.0f32 * effective_atk_mult(w)
                     let kd = v3_norm(vec3(w.swords[i].vx, 0.0, w.swords[i].vz))
-                    damage_enemy(mut w, e, dmg, kd.x * 5.0f32, kd.z * 5.0f32)
+                    let hit_yaw = std.f32.atan2(kd.x, kd.z)
+                    spawn_skill_fx(
+                        mut w, VFX_SWORD_ARC, aura_fx_col(w),
+                        w.enemies[e].x, w.enemies[e].y + 1.25f32, w.enemies[e].z,
+                        0.0, 0.0, 0.0, hit_yaw, if (w.tick % 2) == 0 { 0.75f32 } else { -0.75f32 },
+                        0.85, 2.25, 0.24,
+                    )
+                    spawn_skill_fx(
+                        mut w, VFX_SHOCK_RING, FX_COL_GOLD,
+                        w.enemies[e].x, w.enemies[e].y + 0.14f32, w.enemies[e].z,
+                        0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 2.4, 0.28,
+                    )
+                    let counter_crit = w.perfect_dodge_flash > 0.05f32
+                    damage_enemy_core(mut w, e, dmg, kd.x * 5.0f32, kd.z * 5.0f32, true, true, counter_crit, true)
                     break true
                 }
             } else {
@@ -496,14 +764,22 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                 w.swords[i].z += w.swords[i].vz * dt
             }
         } else if st == SWORD_ARRAY {
-            // Great Geng Sword Formation: swords orbit high around formation center and plunge!
-            let ang = w.time * 3.8f32 + (i.to_f32() / active_count.to_f32()) * TAU
-            let rad = w.array.radius * (0.45f32 + 0.55f32 * std.f32.sin(w.time * 2.5f32 + i.to_f32()).abs())
-            let plunge = 2.0f32 + 4.8f32 * (0.5f32 + 0.5f32 * std.f32.sin(w.time * 6.0f32 + i.to_f32() * 1.1f32))
+            // 《誅仙》萬劍歸宗: swords hover high beneath the Sky Seal then SLAM downward in crisp staggered waves!
+            let ang = w.time * 3.4f32 + (i.to_f32() / active_count.to_f32()) * TAU
+            let cycle = (w.time * 2.1f32 + i.to_f32() * 0.37f32) % 1.0f32
+            let rad = w.array.radius * (0.28f32 + 0.68f32 * ((i * 7 % 11).to_f32() / 10.0f32))
+            let plunge = if cycle < 0.45f32 {
+                lerpf(8.8f32, 9.6f32, cycle / 0.45f32)
+            } else if cycle < 0.72f32 {
+                let u = (cycle - 0.45f32) / 0.27f32
+                lerpf(9.6f32, 0.85f32, u * u)
+            } else {
+                lerpf(0.85f32, 8.8f32, (cycle - 0.72f32) / 0.28f32)
+            }
             let tx = w.array.x + std.f32.cos(ang) * rad
             let ty = w.array.y + plunge
             let tz = w.array.z + std.f32.sin(ang) * rad
-            let follow = clampf(dt * 12.0f32, 0.0, 1.0)
+            let follow = clampf(dt * 18.0f32, 0.0, 1.0)
             w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
             w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
             w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
@@ -522,6 +798,118 @@ priv fn spawn_enemy_proj(mut w: World, kind: u32, x: f32, y: f32, z: f32, vx: f3
                 active: 1, friendly: 0, kind, x, y, z, vx, vy, vz, damage: dmg, radius: rad, life: 4.0,
             }
             return
+        }
+    }
+}
+
+/// Advances boss telegraphed ground AoE warning rings and triggers Frost Nova / Meteor / Thunder detonations!
+priv fn step_danger_zones(mut w: World, dt: f32) {
+    for i in 0..MAX_DANGER_ZONES {
+        if w.danger_zones[i].active == 0 { continue }
+        w.danger_zones[i].timer -= dt
+        if w.danger_zones[i].timer <= 0.0f32 {
+            let dz = w.danger_zones[i]
+            w.danger_zones[i].active = 0
+            let dk = dz.kind.to_u32()
+            if dk == DZ_FROST_NOVA {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_THUNDER, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.42f32, 13.5, 0.62)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, dz.radius * 1.15f32, 0.52)
+                spawn_burst(mut w, 24, 1, dz.x, dz.y + 1.4f32, dz.z, 10.5, 0.44, 0.94, 1.0, 0.36, 0.65)
+                w.sfx_mask |= SFX_ARRAY
+            } else if dk == DZ_METEOR {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_CRIMSON, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.48f32, 16.0, 0.65)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CRIMSON, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, dz.radius * 1.2f32, 0.58)
+                spawn_burst(mut w, 28, 0, dz.x, dz.y + 1.6f32, dz.z, 12.0, 1.0, 0.30, 0.18, 0.40, 0.72)
+                w.sfx_mask |= SFX_THUNDER
+            } else {
+                spawn_bolt(mut w, 0, dz.x, dz.y, dz.z, 30.0, 0.56)
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.38f32, 18.0, 0.58)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, dz.radius * 1.15f32, 0.54)
+                spawn_burst(mut w, 24, 1, dz.x, dz.y + 1.5f32, dz.z, 11.5, 1.0, 0.88, 0.34, 0.36, 0.62)
+                w.sfx_mask |= SFX_THUNDER
+            }
+            w.cam.shake = clampf(w.cam.shake + 0.34f32, 0.0, 1.0)
+            let d = v3_dist_xz(w.player.x, w.player.z, dz.x, dz.z)
+            if d < dz.radius && (w.player.y - dz.y).abs() < 4.5f32 {
+                damage_player(mut w, dz.damage)
+            }
+        }
+    }
+}
+
+priv fn check_boss_phase2_and_aoe(mut w: World, idx: u64, kind: u32, dt: f32) {
+    let e = w.enemies[idx]
+    let px = w.player.x
+    let pz = w.player.z
+    // Trigger dramatic Phase 2 Enrage at 50% HP!
+    if w.boss_phase < 2 && e.hp <= e.max_hp * 0.50f32 {
+        w.boss_phase = 2
+        w.boss_special_cd = 0.85f32
+        w.sfx_mask |= SFX_BOSS_ROAR
+        w.cam.shake = 0.85f32
+        let b_ui = if kind == ENEMY_BOSS_FROST {
+            2u32
+        } else if kind == ENEMY_BOSS_ABYSS {
+            3u32
+        } else if kind == ENEMY_BOSS_THUNDER {
+            4u32
+        } else {
+            1u32
+        }
+        set_notice(mut w, NOTICE_BOSS_PHASE2, b_ui)
+        push_combat_event(mut w, EV_PHASE2, 2.0, e.x, e.y + 3.2f32, e.z, b_ui)
+        let p2_col = if kind == ENEMY_BOSS_FROST {
+            FX_COL_THUNDER
+        } else if kind == ENEMY_BOSS_THUNDER {
+            FX_COL_GOLD
+        } else {
+            FX_COL_CRIMSON
+        }
+        let gy = zone_surface_height(w.zone, e.x, e.z)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, p2_col, e.x, gy + 0.18f32, e.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 16.0, 0.95)
+        spawn_skill_fx(mut w, VFX_PILLAR, p2_col, e.x, gy, e.z, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 20.0, 1.0)
+        spawn_burst(mut w, 34, 1, e.x, e.y + 2.0f32, e.z, 12.5, 1.0, 0.44, 0.28, 0.42, 0.90)
+    }
+
+    w.boss_special_cd -= dt
+    if w.boss_special_cd > 0.0f32 { return }
+    let p2 = w.boss_phase >= 2
+    w.boss_special_cd = if p2 { 3.25f32 } else { 4.85f32 }
+
+    if kind == ENEMY_BOSS_FROST {
+        if p2 {
+            // Phase 2: Frost Nova around Xuan Gu + 3 triangulating Ice Spikes around Han Li!
+            spawn_danger_zone(mut w, DZ_FROST_NOVA, e.x, e.z, 7.2, 1.35, 30.0)
+            for k in 0..3u64 {
+                let a = w.time + k.to_f32() * (TAU / 3.0f32)
+                spawn_danger_zone(mut w, DZ_FROST_NOVA, px + std.f32.cos(a) * 4.2f32, pz + std.f32.sin(a) * 4.2f32, 3.8, 1.25f32 + k.to_f32() * 0.14f32, 26.0)
+            }
+        } else {
+            spawn_danger_zone(mut w, DZ_FROST_NOVA, px, pz, 4.6, 1.25, 24.0)
+        }
+    } else if kind == ENEMY_BOSS_ABYSS {
+        if p2 {
+            // Phase 2: Abyssal Meteor Rain — 4 staggered crimson meteor impact zones!
+            for k in 0..4u64 {
+                let ox = if k == 0 { 0.0f32 } else { rng_range(mut w.rng, -8.0, 8.0) }
+                let oz = if k == 0 { 0.0f32 } else { rng_range(mut w.rng, -8.0, 8.0) }
+                spawn_danger_zone(mut w, DZ_METEOR, px + ox, pz + oz, 4.5, 1.05f32 + k.to_f32() * 0.18f32, 32.0)
+            }
+        } else {
+            spawn_danger_zone(mut w, DZ_METEOR, px, pz, 4.4, 1.20, 26.0)
+            spawn_danger_zone(mut w, DZ_METEOR, px + rng_range(mut w.rng, -5.5, 5.5), pz + rng_range(mut w.rng, -5.5, 5.5), 4.0, 1.48, 24.0)
+        }
+    } else {
+        // Thunder Dragon / Overworld Ink-Blood Dragon: Dive-Beam Thunder / Blood-Flame line sweep!
+        let dz_kind = if kind == ENEMY_BOSS_THUNDER { DZ_THUNDER_SLAM } else { DZ_METEOR }
+        if p2 {
+            let dir = v3_norm(vec3(px - e.x, 0.0, pz - e.z))
+            for k in 0..3u64 {
+                let step = (k.to_f32() - 1.0f32) * 5.6f32
+                spawn_danger_zone(mut w, dz_kind, px + dir.x * step, pz + dir.z * step, 4.8, 1.05f32 + k.to_f32() * 0.22f32, 34.0)
+            }
+        } else {
+            spawn_danger_zone(mut w, dz_kind, px, pz, 4.8, 1.25, 28.0)
         }
     }
 }
@@ -560,16 +948,32 @@ pub fn step_enemies(mut w: World, dt: f32) {
                 w.enemies[i].vx = 0.0
                 w.enemies[i].vz = 0.0
                 w.enemies[i].hit_flash = 0.0
+                w.enemies[i].atk_state = ATK_IDLE
+                w.enemies[i].atk_cd = 1.2f32
+                w.enemies[i].walk_phase = 0.0
+                w.enemy_frost[i] = 0.0
+                if kind == ENEMY_DRAGON_BOSS {
+                    w.boss_phase = 1
+                    w.boss_special_cd = 3.2
+                }
             }
             continue
         }
 
         w.enemies[i].phase += dt
+        if w.enemy_frost[i] > 0.0f32 {
+            w.enemy_frost[i] = clampf(w.enemy_frost[i] - dt, 0.0, 10.0)
+        }
         if w.enemies[i].hit_flash > 0.0f32 {
             w.enemies[i].hit_flash = clampf(w.enemies[i].hit_flash - dt, 0.0, 1.0)
         }
+        let (atk_wind, atk_cd_base, atk_follow) = enemy_atk_timing(kind)
+        let atk_cd_full = if is_boss_kind(kind) && w.boss_phase >= 2 { atk_cd_base * 0.74f32 } else { atk_cd_base }
         if w.enemies[i].atk_cd > 0.0f32 {
             w.enemies[i].atk_cd -= dt
+        }
+        if w.enemies[i].atk_state == ATK_FOLLOW && (atk_cd_full - w.enemies[i].atk_cd) >= atk_follow {
+            w.enemies[i].atk_state = ATK_IDLE
         }
 
         let dx = px - w.enemies[i].x
@@ -588,11 +992,11 @@ pub fn step_enemies(mut w: World, dt: f32) {
             // Majestic high-soaring serpentine dragon flight
             let engaged = is_thunder || dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
             let base_cx = if is_thunder { 0.0f32 } else { BLOOD_RIDGE_X - 4.0f32 }
-            let base_cz = if is_thunder { -3.0f32 } else { BLOOD_RIDGE_Z }
-            let base_y = if is_thunder { DUNGEON_FLOOR_Y + 7.2f32 } else { BLOOD_RIDGE_Y + 7.6f32 }
-            let orbit_cx = if engaged { lerpf(base_cx, px, 0.30f32) } else { base_cx }
-            let orbit_cz = if engaged { lerpf(base_cz, pz, 0.30f32) } else { base_cz }
-            let orbit_r = if is_thunder { 13.5f32 } else if engaged { 12.5f32 } else { 8.5f32 }
+            let base_cz = if is_thunder { -12.0f32 } else { BLOOD_RIDGE_Z }
+            let base_y = if is_thunder { zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z) + 7.6f32 } else { BLOOD_RIDGE_Y + 7.6f32 }
+            let orbit_cx = if engaged { lerpf(base_cx, px, 0.35f32) } else { base_cx }
+            let orbit_cz = if engaged { lerpf(base_cz, pz, 0.35f32) } else { base_cz }
+            let orbit_r = if is_thunder { 22.0f32 } else if engaged { 12.5f32 } else { 8.5f32 }
             let ang = w.enemies[i].phase * (if is_thunder { 0.82f32 } else { 0.68f32 })
             let tx = orbit_cx + std.f32.cos(ang) * orbit_r
             let tz = orbit_cz + std.f32.sin(ang) * orbit_r
@@ -604,41 +1008,60 @@ pub fn step_enemies(mut w: World, dt: f32) {
             let nz = lerpf(w.enemies[i].z, tz, follow)
             let mvx = nx - w.enemies[i].x
             let mvz = nz - w.enemies[i].z
-            if mvx * mvx + mvz * mvz > 0.0001f32 {
+            if w.enemies[i].atk_state == ATK_WINDUP && dist_xz > 0.1f32 {
+                // Turn dragon head menacingly toward Han Li during breath wind-up!
+                w.enemies[i].yaw = std.f32.atan2(dx, dz)
+            } else if mvx * mvx + mvz * mvz > 0.0001f32 {
                 w.enemies[i].yaw = std.f32.atan2(mvx, mvz)
             }
             w.enemies[i].x = nx
             w.enemies[i].y = ny
             w.enemies[i].z = nz
 
-            // Breath crimson blood-flame (or 5-way Primordial Thunder breath + sky bolt!) when engaged
-            if engaged && w.enemies[i].atk_cd <= 0.0f32 && w.state == STATE_PLAYING {
-                w.enemies[i].atk_cd = if is_thunder { 1.85f32 } else { 2.15f32 }
-                let to_p = v3_norm(vec3(dx, dy, dz))
-                let shots: u64 = if is_thunder { 5 } else { 3 }
-                let half_s = (shots - 1).to_f32() * 0.5f32
-                for k in 0..shots {
-                    let spread = (k.to_f32() - half_s) * 0.19f32
-                    let cs = std.f32.cos(spread)
-                    let sn = std.f32.sin(spread)
-                    let spd = if is_thunder { 18.5f32 } else { 16.5f32 }
-                    let vx = (to_p.x * cs - to_p.z * sn) * spd
-                    let vz = (to_p.x * sn + to_p.z * cs) * spd
-                    let vy = to_p.y * spd
-                    spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, if is_thunder { 28.0f32 } else { 24.0f32 }, 0.72)
-                }
-                if is_thunder {
-                    // Primordial Thunder Dragon also calls down a dramatic lightning bolt near the battlefield!
-                    let bx = px + rng_range(mut w.rng, -6.5, 6.5)
-                    let bz = pz + rng_range(mut w.rng, -6.5, 6.5)
-                    spawn_bolt(mut w, 0, bx, DUNGEON_FLOOR_Y, bz, 30.0, 0.45)
-                    if v3_dist_xz(px, pz, bx, bz) < 2.6f32 {
-                        damage_player(mut w, 22.0)
+            // Breath wind-up -> crimson blood-flame or 5-way Primordial Thunder breath + sky bolt!
+            if engaged && w.state == STATE_PLAYING {
+                check_boss_phase2_and_aoe(mut w, i, kind, dt)
+                if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                    w.enemies[i].atk_state = ATK_WINDUP
+                    w.enemies[i].atk_cd = atk_wind
+                } else if w.enemies[i].atk_state == ATK_WINDUP {
+                    if w.tick % 3 == 0 {
+                        spawn_particle(
+                            mut w, 0, w.enemies[i].x + std.f32.sin(w.enemies[i].yaw) * 1.4f32, w.enemies[i].y,
+                            w.enemies[i].z + std.f32.cos(w.enemies[i].yaw) * 1.4f32,
+                            0.0, 1.2, 0.0,
+                            1.0, if is_thunder { 0.85f32 } else { 0.24f32 }, if is_thunder { 0.34f32 } else { 0.14f32 }, 0.38, 0.26,
+                        )
                     }
-                    w.sfx_mask |= SFX_THUNDER
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        let to_p = v3_norm(vec3(dx, dy, dz))
+                        let shots: u64 = if is_thunder { 5 } else { 3 }
+                        let half_s = (shots - 1).to_f32() * 0.5f32
+                        for k in 0..shots {
+                            let spread = (k.to_f32() - half_s) * 0.19f32
+                            let cs = std.f32.cos(spread)
+                            let sn = std.f32.sin(spread)
+                            let spd = if is_thunder { 18.5f32 } else { 16.5f32 }
+                            let vx = (to_p.x * cs - to_p.z * sn) * spd
+                            let vz = (to_p.x * sn + to_p.z * cs) * spd
+                            let vy = to_p.y * spd
+                            spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, if is_thunder { 28.0f32 } else { 24.0f32 }, 0.72)
+                        }
+                        if is_thunder {
+                            let bx = px + rng_range(mut w.rng, -6.5, 6.5)
+                            let bz = pz + rng_range(mut w.rng, -6.5, 6.5)
+                            spawn_bolt(mut w, 0, bx, zone_surface_height(w.zone, bx, bz), bz, 30.0, 0.45)
+                            if v3_dist_xz(px, pz, bx, bz) < 2.6f32 {
+                                damage_player(mut w, 22.0)
+                            }
+                            w.sfx_mask |= SFX_THUNDER
+                        }
+                        w.sfx_mask |= SFX_BOSS_ROAR
+                        spawn_burst(mut w, 14, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 8.0, 1.0, if is_thunder { 0.82f32 } else { 0.22f32 }, if is_thunder { 0.32f32 } else { 0.14f32 }, 0.44, 0.55)
+                    }
                 }
-                w.sfx_mask |= SFX_BOSS_ROAR
-                spawn_burst(mut w, 14, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 8.0, if is_thunder { 1.0f32 } else { 1.0f32 }, if is_thunder { 0.82f32 } else { 0.22f32 }, if is_thunder { 0.32f32 } else { 0.14f32 }, 0.44, 0.55)
             }
             continue
         }
@@ -649,51 +1072,78 @@ pub fn step_enemies(mut w: World, dt: f32) {
             let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
             let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
             w.enemies[i].yaw = std.f32.atan2(dir_x, dir_z)
-            // Graceful orbiting strafe at mid-range
+            // Graceful orbiting strafe at mid-range (slows briefly while telegraphing spell cast)
             let orbit_sign = if is_frost { 1.0f32 } else { -1.0f32 }
-            let desired_rad = if dist_xz > 13.5f32 { 5.2f32 } else if dist_xz < 7.0f32 { -3.8f32 } else { 0.0f32 }
-            let strafe = 4.6f32 * orbit_sign
+            let cast_slow = if w.enemies[i].atk_state == ATK_WINDUP { 0.32f32 } else { 1.0f32 }
+            let desired_rad = (if dist_xz > 13.5f32 { 5.2f32 } else if dist_xz < 7.0f32 { -3.8f32 } else { 0.0f32 }) * cast_slow
+            let strafe = 4.6f32 * orbit_sign * cast_slow
             w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_rad - dir_z * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
             w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_rad + dir_x * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
             w.enemies[i].x += w.enemies[i].vx * dt
             w.enemies[i].z += w.enemies[i].vz * dt
+            let bspd = std.f32.sqrt(w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz)
+            w.enemies[i].walk_phase += dt * (1.2f32 + bspd * 1.45f32)
             let br = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
-            if br > DUNGEON_RADIUS - 4.0f32 {
-                let s = (DUNGEON_RADIUS - 4.0f32) / br
+            let b_max = zone_playable_radius(w.zone) - 4.5f32
+            if br > b_max {
+                let s = b_max / br
                 w.enemies[i].x *= s
                 w.enemies[i].z *= s
             }
-            let hover = (if is_frost { 2.4f32 } else { 0.85f32 }) + std.f32.sin(w.enemies[i].phase * 2.4f32) * 0.45f32
-            w.enemies[i].y = lerpf(w.enemies[i].y, DUNGEON_FLOOR_Y + hover, clampf(dt * 7.0f32, 0.0, 1.0))
+            let hover = (if is_frost { 1.85f32 } else { 0.55f32 }) + std.f32.sin(w.enemies[i].phase * 2.4f32) * 0.32f32
+            let bg = zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z)
+            w.enemies[i].y = lerpf(w.enemies[i].y, bg + hover, clampf(dt * 7.0f32, 0.0, 1.0))
 
-            if w.enemies[i].atk_cd <= 0.0f32 && w.state == STATE_PLAYING {
-                w.enemies[i].atk_cd = if is_frost { 2.05f32 } else { 1.85f32 }
-                let aim = v3_norm(vec3(dx, dy, dz))
-                let shots: u64 = if is_frost { 5 } else { 7 }
-                let half_s = (shots - 1).to_f32() * 0.5f32
-                for k in 0..shots {
-                    let spread = (k.to_f32() - half_s) * (if is_frost { 0.22f32 } else { 0.28f32 })
-                    let cs = std.f32.cos(spread)
-                    let sn = std.f32.sin(spread)
-                    let spd = if is_frost { 14.5f32 } else { 15.5f32 }
-                    spawn_enemy_proj(
-                        mut w, 1, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
-                        (aim.x * cs - aim.z * sn) * spd, aim.y * spd, (aim.x * sn + aim.z * cs) * spd,
-                        if is_frost { 19.0f32 } else { 23.0f32 }, 0.55,
-                    )
+            if w.state == STATE_PLAYING {
+                check_boss_phase2_and_aoe(mut w, i, kind, dt)
+                if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                    w.enemies[i].atk_state = ATK_WINDUP
+                    w.enemies[i].atk_cd = atk_wind
+                } else if w.enemies[i].atk_state == ATK_WINDUP {
+                    if w.tick % 3 == 0 {
+                        spawn_particle(
+                            mut w, 1, w.enemies[i].x + dir_x * 0.7f32, w.enemies[i].y + 1.85f32, w.enemies[i].z + dir_z * 0.7f32,
+                            0.0, 1.4, 0.0,
+                            if is_frost { 0.36f32 } else { 1.0f32 }, if is_frost { 0.92f32 } else { 0.22f32 }, if is_frost { 1.0f32 } else { 0.32f32 }, 0.32, 0.28,
+                        )
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        let aim = v3_norm(vec3(dx, dy, dz))
+                        let shots: u64 = if is_frost { 5 } else { 7 }
+                        let half_s = (shots - 1).to_f32() * 0.5f32
+                        for k in 0..shots {
+                            let spread = (k.to_f32() - half_s) * (if is_frost { 0.22f32 } else { 0.28f32 })
+                            let cs = std.f32.cos(spread)
+                            let sn = std.f32.sin(spread)
+                            let spd = if is_frost { 14.5f32 } else { 15.5f32 }
+                            spawn_enemy_proj(
+                                mut w, 1, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
+                                (aim.x * cs - aim.z * sn) * spd, aim.y * spd, (aim.x * sn + aim.z * cs) * spd,
+                                if is_frost { 19.0f32 } else { 23.0f32 }, 0.55,
+                            )
+                        }
+                        w.sfx_mask |= SFX_BOSS_ROAR
+                        spawn_burst(
+                            mut w, 14, 0, w.enemies[i].x, w.enemies[i].y + 1.6f32, w.enemies[i].z, 7.2,
+                            if is_frost { 0.34f32 } else { 0.96f32 }, if is_frost { 0.90f32 } else { 0.16f32 }, if is_frost { 1.0f32 } else { 0.28f32 },
+                            0.34, 0.55,
+                        )
+                    }
                 }
-                w.sfx_mask |= SFX_BOSS_ROAR
-                spawn_burst(
-                    mut w, 14, 0, w.enemies[i].x, w.enemies[i].y + 1.6f32, w.enemies[i].z, 7.2,
-                    if is_frost { 0.34f32 } else { 0.96f32 }, if is_frost { 0.90f32 } else { 0.16f32 }, if is_frost { 1.0f32 } else { 0.28f32 },
-                    0.34, 0.55,
-                )
             }
             continue
         }
 
-        // Standard valley & forbidden-ground enemies
-        let aggro_r = if kind == ENEMY_BLOOD_CULT { 26.0f32 } else { 22.0f32 }
+        // Standard valley & forbidden-ground enemies (wider engagement in enlarged 60m dungeons!)
+        let aggro_r = if w.zone != ZONE_OVERWORLD {
+            42.0f32
+        } else if kind == ENEMY_BLOOD_CULT {
+            26.0f32
+        } else {
+            22.0f32
+        }
         if dist_xz < aggro_r && w.state == STATE_PLAYING {
             let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
             let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
@@ -701,41 +1151,94 @@ pub fn step_enemies(mut w: World, dt: f32) {
 
             if kind == ENEMY_MANTIS {
                 let speed = 5.4f32
-                if dist_xz > 2.2f32 {
+                if w.enemies[i].atk_state == ATK_WINDUP {
+                    // Brace legs & rear scythes up before lunging slash!
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, 0.0, clampf(dt * 9.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, 0.0, clampf(dt * 9.0f32, 0.0, 1.0))
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 0, w.enemies[i].x + dir_x * 0.9f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.9f32, 0.0, 1.0, 0.0, 1.0, 0.42, 0.16, 0.22, 0.22)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        // Snappy lunge forward with serrated twin-scythe cross-slash!
+                        w.enemies[i].vx = dir_x * 5.6f32
+                        w.enemies[i].vz = dir_z * 5.6f32
+                        spawn_burst(mut w, 10, 0, w.enemies[i].x + dir_x * 1.15f32, w.enemies[i].y + 1.2f32, w.enemies[i].z + dir_z * 1.15f32, 5.5, 1.0, 0.44, 0.16, 0.24, 0.30)
+                        if dist_xz < 3.4f32 && (py - w.enemies[i].y).abs() < 2.6f32 {
+                            damage_player(mut w, 15.0 + w.player.realm.to_f32() * 2.5f32)
+                        }
+                    }
+                } else if dist_xz > 2.4f32 {
                     w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 6.0f32, 0.0, 1.0))
                     w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 6.0f32, 0.0, 1.0))
-                } else if w.enemies[i].atk_cd <= 0.0f32 {
-                    w.enemies[i].atk_cd = 1.45f32
-                    if (py - w.enemies[i].y).abs() < 2.6f32 {
-                        damage_player(mut w, 15.0 + w.player.realm.to_f32() * 2.5f32)
+                } else {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, 0.0, clampf(dt * 8.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, 0.0, clampf(dt * 8.0f32, 0.0, 1.0))
+                    if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_WINDUP
+                        w.enemies[i].atk_cd = atk_wind
                     }
                 }
             } else if kind == ENEMY_BLOOD_CULT {
-                // Keeps mid-range distance and hurls crimson blood-orbs
-                let desired_spd = if dist_xz > 13.0f32 { 4.0f32 } else if dist_xz < 7.5f32 { -2.8f32 } else { 0.0f32 }
-                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_spd, clampf(dt * 4.5f32, 0.0, 1.0))
-                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_spd, clampf(dt * 4.5f32, 0.0, 1.0))
-                if w.enemies[i].atk_cd <= 0.0f32 && dist_xz < 24.0f32 {
-                    w.enemies[i].atk_cd = 2.35f32
-                    let aim = v3_norm(vec3(dx, dy, dz))
-                    spawn_enemy_proj(
-                        mut w, 0, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
-                        aim.x * 13.5f32, aim.y * 13.5f32, aim.z * 13.5f32, 16.0, 0.45,
-                    )
+                // Grounded stalking sorcerer: paces at mid-range, hoists Soul Banner & hurls crimson blood-orbs!
+                let cast_hold = if w.enemies[i].atk_state == ATK_WINDUP { 0.15f32 } else { 1.0f32 }
+                let desired_spd = (if dist_xz > 13.0f32 { 4.2f32 } else if dist_xz < 7.5f32 { -2.8f32 } else { 0.0f32 }) * cast_hold
+                let strafe_s = if dist_xz >= 7.5f32 && dist_xz <= 13.0f32 { (if i % 2 == 0 { 1.8f32 } else { -1.8f32 }) * cast_hold } else { 0.0f32 }
+                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_spd - dir_z * strafe_s, clampf(dt * 4.5f32, 0.0, 1.0))
+                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_spd + dir_x * strafe_s, clampf(dt * 4.5f32, 0.0, 1.0))
+                if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 && dist_xz < 24.0f32 {
+                    w.enemies[i].atk_state = ATK_WINDUP
+                    w.enemies[i].atk_cd = atk_wind
+                } else if w.enemies[i].atk_state == ATK_WINDUP {
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 0, w.enemies[i].x + dir_x * 0.55f32, w.enemies[i].y + 1.55f32, w.enemies[i].z + dir_z * 0.55f32, 0.0, 1.1, 0.0, 1.0, 0.22, 0.18, 0.24, 0.26)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        let aim = v3_norm(vec3(dx, dy, dz))
+                        spawn_enemy_proj(
+                            mut w, 0, w.enemies[i].x + dir_x * 0.6f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.6f32,
+                            aim.x * 13.5f32, aim.y * 13.5f32, aim.z * 13.5f32, 16.0, 0.45,
+                        )
+                        spawn_burst(mut w, 8, 0, w.enemies[i].x + dir_x * 0.65f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.65f32, 4.5, 1.0, 0.24, 0.16, 0.22, 0.30)
+                    }
                 }
             } else {
-                // Wraith drifts directly toward player in 3D
-                let speed = 4.2f32
-                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 4.0f32, 0.0, 1.0))
-                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 4.0f32, 0.0, 1.0))
-                if dist_xz < 2.3f32 && (py - w.enemies[i].y).abs() < 2.8f32 && w.enemies[i].atk_cd <= 0.0f32 {
-                    w.enemies[i].atk_cd = 1.6f32
-                    damage_player(mut w, 13.0)
-                    w.player.qi = clampf(w.player.qi - 8.0f32, 0.0, w.player.max_qi)
+                // Drowned-Bride Wraith: eerie gliding stride -> arched wind-up -> twin-claw spectral lunge!
+                let speed = 4.3f32
+                if w.enemies[i].atk_state == ATK_WINDUP {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, -dir_x * 1.1f32, clampf(dt * 7.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, -dir_z * 1.1f32, clampf(dt * 7.0f32, 0.0, 1.0))
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 1, w.enemies[i].x + dir_x * 0.5f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.5f32, 0.0, 0.9, 0.0, 0.38, 0.96, 0.94, 0.22, 0.24)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        w.enemies[i].vx = dir_x * 6.2f32
+                        w.enemies[i].vz = dir_z * 6.2f32
+                        spawn_burst(mut w, 10, 1, w.enemies[i].x + dir_x * 0.9f32, w.enemies[i].y + 1.25f32, w.enemies[i].z + dir_z * 0.9f32, 5.2, 0.36, 0.96, 0.94, 0.24, 0.34)
+                        if dist_xz < 3.4f32 && (py - w.enemies[i].y).abs() < 2.8f32 {
+                            damage_player(mut w, 13.0)
+                            w.player.qi = clampf(w.player.qi - 8.0f32, 0.0, w.player.max_qi)
+                        }
+                    }
+                } else {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 4.2f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 4.2f32, 0.0, 1.0))
+                    if dist_xz < 2.5f32 && (py - w.enemies[i].y).abs() < 2.8f32 && w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_WINDUP
+                        w.enemies[i].atk_cd = atk_wind
+                    }
                 }
             }
         } else {
             // Gentle patrol circling around home point
+            if w.enemies[i].atk_state == ATK_WINDUP {
+                w.enemies[i].atk_state = ATK_IDLE
+            }
             let p_ang = w.enemies[i].phase * 0.65f32
             let tx = w.enemies[i].home_x + std.f32.cos(p_ang) * 4.5f32
             let tz = w.enemies[i].home_z + std.f32.sin(p_ang) * 4.5f32
@@ -748,8 +1251,16 @@ pub fn step_enemies(mut w: World, dt: f32) {
             }
         }
 
-        w.enemies[i].x += w.enemies[i].vx * dt
-        w.enemies[i].z += w.enemies[i].vz * dt
+        // Advance walk cycle proportionally to actual horizontal locomotion speed (prevents foot sliding!)
+        let espd = std.f32.sqrt(w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz)
+        let stride_rate = if kind == ENEMY_MANTIS { 2.55f32 } else if kind == ENEMY_BLOOD_CULT { 1.85f32 } else { 1.50f32 }
+        if espd > 0.15f32 {
+            w.enemies[i].walk_phase += dt * (2.0f32 + espd * stride_rate)
+        }
+
+        let move_slow = if w.enemy_frost[i] > 0.05f32 { 0.65f32 } else { 1.0f32 }
+        w.enemies[i].x += w.enemies[i].vx * dt * move_slow
+        w.enemies[i].z += w.enemies[i].vz * dt * move_slow
         // Sacred Taiji Spirit Altar Sanctuary Ward (Overworld only!)
         if w.zone == ZONE_OVERWORLD {
             let d_sanct = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, ALTAR_X, ALTAR_Z)
@@ -760,23 +1271,139 @@ pub fn step_enemies(mut w: World, dt: f32) {
                 w.enemies[i].z = nz * 12.2f32
             }
         }
-        // Keep inside playable valley or dungeon sanctuary
-        let max_r = if w.zone == ZONE_OVERWORLD { PLAYABLE_RADIUS - 4.0f32 } else { DUNGEON_RADIUS - 2.5f32 }
+        // Keep inside playable valley or enlarged dungeon sanctuary
+        let max_r = zone_playable_radius(w.zone) - 3.0f32
         let r = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
         if r > max_r {
             let s = max_r / r
             w.enemies[i].x *= s
             w.enemies[i].z *= s
         }
-        let ground = if w.zone == ZONE_OVERWORLD { terrain_height(w.enemies[i].x, w.enemies[i].z) } else { DUNGEON_FLOOR_Y }
+        let ground = zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z)
         let hover = if kind == ENEMY_WRAITH {
-            2.1f32 + std.f32.sin(w.enemies[i].phase * 2.5f32) * 0.45f32
-        } else if kind == ENEMY_BLOOD_CULT {
-            0.55f32 + std.f32.sin(w.enemies[i].phase * 2.0f32) * 0.22f32
+            0.35f32 + std.f32.sin(w.enemies[i].phase * 2.5f32) * 0.16f32
         } else {
+            // Regular Blood-Cult Sorcerer & Demon Mantis walk grounded on the terrain!
             0.0f32
         }
         w.enemies[i].y = lerpf(w.enemies[i].y, ground + hover, clampf(dt * 8.0f32, 0.0, 1.0))
+    }
+}
+
+/// Advances 銀月 (Silver Moon) ethereal companion orbiting Han Li & launching homing moon-silver wisps!
+priv fn step_silver_moon(mut w: World, dt: f32) {
+    if w.player.silver_unlocked == 0 { return }
+    let right_x = std.f32.cos(w.player.yaw)
+    let right_z = -std.f32.sin(w.player.yaw)
+    let back_x = -std.f32.sin(w.player.yaw)
+    let back_z = -std.f32.cos(w.player.yaw)
+    let bob = std.f32.sin(w.time * 3.1f32) * 0.22f32
+    let tx = w.player.x + right_x * 1.38f32 + back_x * 0.48f32 + std.f32.cos(w.time * 1.9f32) * 0.22f32
+    let ty = w.player.y + 2.12f32 + bob
+    let tz = w.player.z + right_z * 1.38f32 + back_z * 0.48f32 + std.f32.sin(w.time * 1.9f32) * 0.22f32
+    let follow = clampf(dt * 8.5f32, 0.0, 1.0)
+    w.silver_x = lerpf(w.silver_x, tx, follow)
+    w.silver_y = lerpf(w.silver_y, ty, follow)
+    w.silver_z = lerpf(w.silver_z, tz, follow)
+
+    if w.tick % 6 == 0 {
+        spawn_particle(
+            mut w, 0,
+            w.silver_x + rng_range(mut w.rng, -0.18, 0.18), w.silver_y - 0.1f32, w.silver_z + rng_range(mut w.rng, -0.18, 0.18),
+            rng_range(mut w.rng, -0.35, 0.35), rng_range(mut w.rng, 0.4, 1.1), rng_range(mut w.rng, -0.35, 0.35),
+            0.78, 0.94, 1.0, 0.16, 0.55,
+        )
+    }
+
+    if w.state != STATE_PLAYING || w.zone == ZONE_PVP_ARENA || w.interact_kind == INTERACT_NANGONG || w.interact_kind == INTERACT_ELDER { return }
+    if w.silver_cd > 0.0f32 {
+        w.silver_cd = clampf(w.silver_cd - dt, 0.0, 10.0)
+        return
+    }
+    // Find nearest living enemy within 26m for Silver Moon's homing lunar wisp!
+    let best_i: i32 = -1
+    let best_d = 26.0f32
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let d = v3_dist_xz(w.silver_x, w.silver_z, w.enemies[i].x, w.enemies[i].z)
+        if d < best_d {
+            best_d = d
+            best_i = i.to_i32()
+        }
+    }
+    if best_i >= 0 {
+        let e = w.enemies[best_i.to_u64()]
+        let dir = v3_norm(vec3(e.x - w.silver_x, (e.y + 1.25f32) - w.silver_y, e.z - w.silver_z))
+        for p in 0..MAX_PROJS {
+            if w.projs[p].active == 0 {
+                let dmg = 22.0f32 * effective_atk_mult(w)
+                w.projs[p] = Projectile {
+                    active: 1,
+                    friendly: 1,
+                    kind: 2,
+                    x: w.silver_x,
+                    y: w.silver_y,
+                    z: w.silver_z,
+                    vx: dir.x * 26.0f32,
+                    vy: dir.y * 26.0f32,
+                    vz: dir.z * 26.0f32,
+                    damage: dmg,
+                    radius: 0.45,
+                    life: 2.2,
+                }
+                w.silver_cd = 2.25f32
+                spawn_burst(mut w, 8, 1, w.silver_x, w.silver_y, w.silver_z, 5.2, 0.78, 0.94, 1.0, 0.22, 0.36)
+                break
+            }
+        }
+    }
+}
+
+/// Steps Overworld dynamic day/night/weather cycle, NPC/Chest proximity detection, and cosmetic unlocks!
+priv fn step_overworld_life(mut w: World, dt: f32) {
+    // Advance smooth 140s Day/Dusk/Night cycle (Dawn -> Noon -> Maple Dusk -> Moonlit Night)
+    w.day_time = (w.day_time + dt / 140.0f32) % 1.0f32
+    let target_rain = if w.sky_preset == SKY_RAIN {
+        1.0f32
+    } else if w.sky_preset != SKY_AUTO {
+        0.0f32
+    } else if w.day_time > 0.42f32 && w.day_time < 0.50f32 {
+        1.0f32
+    } else {
+        0.0f32
+    }
+    w.weather_rain = lerpf(w.weather_rain, target_rain, clampf(dt * 1.6f32, 0.0, 1.0))
+
+    if w.tick % 15 == 0 {
+        sync_milestone2_unlocks(mut w)
+    }
+
+    // Proximity interaction detection in Overworld (nearest unopened Chest > Nangong Wan > Sect Elder)
+    w.interact_kind = INTERACT_NONE
+    w.interact_id = 0
+    if w.zone != ZONE_OVERWORLD { return }
+
+    let best_d = 4.2f32
+    for i in 0..MAX_CHESTS {
+        if (w.chests_opened & (1u32 << i.to_u32())) != 0 { continue }
+        let (cx, cy, cz) = chest_pos(i)
+        let d = v3_dist(vec3(w.player.x, w.player.y + 0.8f32, w.player.z), vec3(cx, cy + 0.5f32, cz))
+        if d < best_d {
+            best_d = d
+            w.interact_kind = INTERACT_CHEST
+            w.interact_id = i.to_u32()
+        }
+    }
+    if w.interact_kind == INTERACT_NONE {
+        let dn = v3_dist_xz(w.player.x, w.player.z, NPC_NANGONG_X, NPC_NANGONG_Z)
+        let de = v3_dist_xz(w.player.x, w.player.z, NPC_ELDER_X, NPC_ELDER_Z)
+        if dn < 4.8f32 && dn <= de {
+            w.interact_kind = INTERACT_NANGONG
+            w.interact_id = 1
+        } else if de < 4.8f32 {
+            w.interact_kind = INTERACT_ELDER
+            w.interact_id = 2
+        }
     }
 }
 
@@ -788,22 +1415,71 @@ pub fn step_projectiles(mut w: World, dt: f32) {
             w.projs[i].active = 0
             continue
         }
+        // Friendly Silver Moon homing spirit wisp steers cleanly toward the nearest living enemy!
+        if w.projs[i].friendly != 0 {
+            let best_e: i32 = -1
+            let best_d = 28.0f32
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist(
+                    vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.25f32, w.enemies[e].z),
+                )
+                if d < best_d {
+                    best_d = d
+                    best_e = e.to_i32()
+                }
+            }
+            if best_e >= 0 {
+                let target = w.enemies[best_e.to_u64()]
+                let want = v3_norm(vec3(target.x - w.projs[i].x, (target.y + 1.25f32) - w.projs[i].y, target.z - w.projs[i].z))
+                let st = clampf(dt * 10.0f32, 0.0, 1.0)
+                w.projs[i].vx = lerpf(w.projs[i].vx, want.x * 28.0f32, st)
+                w.projs[i].vy = lerpf(w.projs[i].vy, want.y * 28.0f32, st)
+                w.projs[i].vz = lerpf(w.projs[i].vz, want.z * 28.0f32, st)
+            }
+        }
         w.projs[i].x += w.projs[i].vx * dt
         w.projs[i].y += w.projs[i].vy * dt
         w.projs[i].z += w.projs[i].vz * dt
 
         if w.tick % 2 == 0 {
+            let is_fr = w.projs[i].friendly != 0
             spawn_particle(
-                mut w, 0, w.projs[i].x, w.projs[i].y, w.projs[i].z,
-                0.0, 0.4f32, 0.0, 1.0, 0.22, 0.16, w.projs[i].radius * 0.55f32, 0.26,
+                mut w, if is_fr { 1 } else { 0 }, w.projs[i].x, w.projs[i].y, w.projs[i].z,
+                0.0, 0.4f32, 0.0,
+                if is_fr { 0.78f32 } else { 1.0f32 },
+                if is_fr { 0.94f32 } else { 0.22f32 },
+                if is_fr { 1.0f32 } else { 0.16f32 },
+                w.projs[i].radius * 0.55f32, 0.26,
             )
         }
 
         // Ground hit
-        let th = if w.zone == ZONE_OVERWORLD { terrain_height(w.projs[i].x, w.projs[i].z) } else { DUNGEON_FLOOR_Y }
+        let th = zone_surface_height(w.zone, w.projs[i].x, w.projs[i].z)
         if w.projs[i].y < th + 0.15f32 {
             w.projs[i].active = 0
             spawn_burst(mut w, 6, 0, w.projs[i].x, th + 0.3f32, w.projs[i].z, 4.0, 1.0, 0.24, 0.16, 0.24, 0.35)
+            continue
+        }
+
+        // Friendly Silver Moon wisp hit vs enemies
+        if w.projs[i].friendly != 0 {
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist(
+                    vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
+                )
+                if d < 2.2f32 {
+                    w.projs[i].active = 0
+                    let dmg = w.projs[i].damage
+                    push_combat_event(mut w, EV_SILVER, dmg, w.enemies[e].x, w.enemies[e].y + 2.2f32, w.enemies[e].z, 0)
+                    spawn_burst(mut w, 12, 1, w.enemies[e].x, w.enemies[e].y + 1.3f32, w.enemies[e].z, 7.2, 0.78, 0.94, 1.0, 0.26, 0.42)
+                    damage_enemy_core(mut w, e, dmg, 0.0, 0.0, true, false, false, true)
+                    break
+                }
+            }
             continue
         }
 
@@ -828,6 +1504,17 @@ pub fn step_particles_and_bolts(mut w: World, dt: f32) {
         if w.bolts[i].life <= 0.0f32 {
             w.bolts[i].active = 0
         }
+    }
+    for i in 0..MAX_SKILL_FX {
+        if w.skill_fx[i].active == 0 { continue }
+        w.skill_fx[i].life -= dt
+        if w.skill_fx[i].life <= 0.0f32 {
+            w.skill_fx[i].active = 0
+            continue
+        }
+        w.skill_fx[i].x += w.skill_fx[i].vx * dt
+        w.skill_fx[i].y += w.skill_fx[i].vy * dt
+        w.skill_fx[i].z += w.skill_fx[i].vz * dt
     }
     for i in 0..MAX_PARTICLES {
         if w.particles[i].active == 0 { continue }
@@ -920,8 +1607,16 @@ priv fn step_dungeon_and_portals(mut w: World, dt: f32) {
             // Wave 3 Dungeon Sovereign Boss defeated -> SECRET REALM CLEARED!
             w.dungeon_wave = 4
             w.dungeon_wave_timer = 0.0f32
+            clear_danger_zones(mut w)
             let bit = 1u32 << (w.zone - 1)
             w.dungeons_cleared |= bit
+            let new_relic = (w.player.relics & bit) == 0
+            if new_relic {
+                w.player.relics |= bit
+                if bit == RELIC_CAULDRON {
+                    w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics)
+                }
+            }
             let xp_bonus = if w.zone == ZONE_FROST_PALACE { 320.0f32 } else if w.zone == ZONE_DEMON_ABYSS { 520.0f32 } else { 850.0f32 }
             let stone_bonus = if w.zone == ZONE_FROST_PALACE { 50u32 } else if w.zone == ZONE_DEMON_ABYSS { 80u32 } else { 150u32 }
             gain_xp(mut w, xp_bonus)
@@ -932,20 +1627,27 @@ priv fn step_dungeon_and_portals(mut w: World, dt: f32) {
             w.player.bottle_charge = 100.0
             w.sfx_mask |= SFX_DUNGEON_CLEAR
             w.cam.shake = 0.78
-            set_notice(mut w, NOTICE_DUNGEON_CLEAR, w.zone)
+            set_notice(mut w, if new_relic { NOTICE_RELIC_UNLOCK } else { NOTICE_DUNGEON_CLEAR }, w.zone)
+            push_combat_event(mut w, EV_STONES, stone_bonus.to_f32(), w.player.x, w.player.y + 2.2f32, w.player.z, 0)
             spawn_burst(mut w, 38, 0, 0.0, DUNGEON_FLOOR_Y + 2.0f32, 0.0, 12.5, 1.0, 0.88, 0.34, 0.42, 1.2)
 
-            // Spawn 4 glowing Matured Golden Celestial Fruits (天靈果) around the sanctuary center as clear treasure!
-            for k in 0..4u64 {
-                let a = (k.to_f32() / 4.0f32) * TAU + 0.78f32
-                let idx = 6 + k
+            // Spawn 6 glowing Matured Golden Celestial Fruits (天靈果) across Central Court & Northern Boss Dais!
+            for k in 0..6u64 {
+                let (fx, fz) = if k < 4 {
+                    let a = (k.to_f32() / 4.0f32) * TAU + 0.78f32
+                    (std.f32.cos(a) * 6.5f32, std.f32.sin(a) * 6.5f32)
+                } else {
+                    (if k == 4 { -5.5f32 } else { 5.5f32 }, BOSS_DAIS_Z + 4.5f32)
+                }
+                let fy = zone_surface_height(w.zone, fx, fz)
+                let idx = 12 + k
                 w.herbs[idx] = SpiritHerb {
                     active: 1,
                     kind: 2,
                     matured: 1,
-                    x: std.f32.cos(a) * 5.2f32,
-                    y: DUNGEON_FLOOR_Y,
-                    z: std.f32.sin(a) * 5.2f32,
+                    x: fx,
+                    y: fy,
+                    z: fz,
                     respawn_timer: 9999.0,
                     phase: k.to_f32() * 1.4f32,
                 }
@@ -985,6 +1687,11 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     if w.state == STATE_TITLE {
         if (pressed & IN_START_GAME) != 0 || (pressed & IN_ATTACK) != 0 || (pressed & IN_JUMP) != 0 {
             w.state = STATE_PLAYING
+            // Reset camera straight behind Han Li facing the Taiji Altar & Ancient Pagoda
+            w.cam.yaw = 0.0
+            w.cam.pitch = 0.22
+            w.cam.dist = 16.8
+            return
         }
         // Cinematic low-angle hero panorama showcasing the hero, Taiji Altar, Pagoda, Floating Peaks & Blood Moon!
         w.cam.yaw += dt * 0.14f32
@@ -1012,15 +1719,23 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         return
     }
 
-    // Camera orbit updates (allow smooth zoom from tight human portrait up to panoramic vista)
+    // Camera orbit updates (smooth zoom from tight portrait up to wide panoramic Xianxia vista)
     w.cam.yaw = wrap_angle(w.cam.yaw + cam_dyaw)
-    w.cam.pitch = clampf(w.cam.pitch + cam_dpitch, -0.35, 1.12)
-    w.cam.dist = clampf(w.cam.dist + cam_dzoom, 1.35, 24.0)
+    w.cam.pitch = clampf(w.cam.pitch + cam_dpitch, -0.55, 1.18)
+    w.cam.dist = clampf(w.cam.dist + cam_dzoom, 1.35, 34.0)
     if w.cam.shake > 0.0f32 {
         w.cam.shake = clampf(w.cam.shake - dt * 2.1f32, 0.0, 1.0)
     }
 
-    // Cooldowns & timers
+    // Cooldowns & timers (honor brief Perfect-Dodge time-dilation!)
+    if w.slowmo_timer > 0.0f32 {
+        w.slowmo_timer = clampf(w.slowmo_timer - dt, 0.0, 2.0)
+    }
+    if w.perfect_dodge_flash > 0.0f32 {
+        w.perfect_dodge_flash = clampf(w.perfect_dodge_flash - dt * 1.45f32, 0.0, 1.0)
+    }
+    let world_dt = if w.slowmo_timer > 0.0f32 { dt * 0.35f32 } else { dt }
+
     if w.player.attack_cd > 0.0f32 { w.player.attack_cd = clampf(w.player.attack_cd - dt, 0.0, 10.0) }
     if w.player.array_cd > 0.0f32 { w.player.array_cd = clampf(w.player.array_cd - dt, 0.0, 20.0) }
     if w.player.thunder_cd > 0.0f32 { w.player.thunder_cd = clampf(w.player.thunder_cd - dt, 0.0, 20.0) }
@@ -1030,18 +1745,36 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     if w.player.dash_cd > 0.0f32 { w.player.dash_cd = clampf(w.player.dash_cd - dt, 0.0, 10.0) }
     if w.player.dash_timer > 0.0f32 { w.player.dash_timer = clampf(w.player.dash_timer - dt, 0.0, 10.0) }
     if w.player.invuln_timer > 0.0f32 { w.player.invuln_timer = clampf(w.player.invuln_timer - dt, 0.0, 10.0) }
+    if w.player.perfect_dodge_window > 0.0f32 { w.player.perfect_dodge_window = clampf(w.player.perfect_dodge_window - dt, 0.0, 2.0) }
+    if w.player.perfect_dodge_cd > 0.0f32 { w.player.perfect_dodge_cd = clampf(w.player.perfect_dodge_cd - dt, 0.0, 5.0) }
+    if w.player.pill_cd > 0.0f32 { w.player.pill_cd = clampf(w.player.pill_cd - dt, 0.0, 5.0) }
+    if w.player.fury_timer > 0.0f32 { w.player.fury_timer = clampf(w.player.fury_timer - dt, 0.0, 60.0) }
     if w.player.hit_flash > 0.0f32 { w.player.hit_flash = clampf(w.player.hit_flash - dt, 0.0, 1.0) }
+    if w.player.cast_timer > 0.0f32 {
+        w.player.cast_timer = clampf(w.player.cast_timer - dt, 0.0, 10.0)
+        if w.player.cast_timer <= 0.0f32 {
+            w.player.cast_skill = CAST_NONE
+        }
+    }
+    if w.thunder_flash > 0.0f32 {
+        w.thunder_flash = clampf(w.thunder_flash - dt * 0.85f32, 0.0, 1.0)
+    }
     if w.player.combo_timer > 0.0f32 {
         w.player.combo_timer -= dt
         if w.player.combo_timer <= 0.0f32 { w.player.combo = 0 }
     }
 
-    // Passive Qi & Palm Heaven Bottle lunar-essence recharge
+    // Passive Qi & Palm Heaven Bottle lunar-essence recharge (including Enlarged Dungeon East/West Wing Spirit Sanctuaries!)
     let altar_dist = v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z)
-    let on_altar = (w.zone == ZONE_OVERWORLD && altar_dist < 9.0f32) || (w.zone != ZONE_OVERWORLD && w.dungeon_wave == 4 && altar_dist < 12.0f32)
-    let qi_regen = (if on_altar { 10.0f32 } else { 5.2f32 }) * (1.0f32 + w.player.realm.to_f32() * 0.14f32)
+    let on_wing_sanct = w.zone >= 1 && w.zone <= 3 && v3_dist_xz(w.player.x.abs(), w.player.z, WING_SANCT_X, WING_SANCT_Z) < 9.5f32
+    let on_altar = (w.zone == ZONE_OVERWORLD && altar_dist < 9.0f32) || (w.zone != ZONE_OVERWORLD && w.dungeon_wave == 4 && altar_dist < 14.0f32) || on_wing_sanct
+    let qi_regen = (if on_altar { 10.5f32 } else { 5.2f32 }) * (1.0f32 + w.player.realm.to_f32() * 0.14f32)
     w.player.qi = clampf(w.player.qi + qi_regen * dt, 0.0, w.player.max_qi)
-    w.player.bottle_charge = clampf(w.player.bottle_charge + dt * 2.8f32, 0.0, 100.0)
+    if on_wing_sanct {
+        w.player.hp = clampf(w.player.hp + 7.5f32 * dt, 0.0, w.player.max_hp)
+    }
+    let bottle_rate = 2.8f32 * (1.0f32 + w.player.bottle_tier.to_f32() * 0.25f32)
+    w.player.bottle_charge = clampf(w.player.bottle_charge + dt * bottle_rate, 0.0, 100.0)
 
     // Toggle Sword Flight (御劍飛行)
     if (pressed & IN_TOGGLE_FLIGHT) != 0 {
@@ -1092,18 +1825,23 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         w.player.meditating = 0
     }
 
-    // Dash / Blink (神行步)
+    // Dash / Blink (神行步) with generous Perfect-Dodge i-frame counter window!
     if (pressed & IN_DASH) != 0 && w.player.dash_cd <= 0.0f32 {
         w.player.dash_cd = 1.35f32
         w.player.dash_timer = 0.22f32
-        w.player.invuln_timer = 0.32f32
+        w.player.invuln_timer = 0.34f32
+        w.player.perfect_dodge_window = 0.34f32
         w.player.meditating = 0
         let dx = if mlen > 0.01f32 { mx } else { std.f32.sin(w.player.yaw) }
         let dz = if mlen > 0.01f32 { mz } else { std.f32.cos(w.player.yaw) }
+        let dash_yaw = std.f32.atan2(dx, dz)
         w.player.vx = dx * 28.0f32
         w.player.vz = dz * 28.0f32
         w.sfx_mask |= SFX_FLIGHT
-        spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 7.5, 0.30, 0.96, 0.84, 0.25, 0.38)
+        // 《誅仙》逍遙遊 wind-vortex rings & horizontal crescent wake left behind takeoff!
+        spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_CYAN, w.player.x, w.player.y + 1.15f32, w.player.z, 0.0, 0.0, 0.0, dash_yaw, 0.0, 0.85, 2.35, 0.42)
+        spawn_skill_fx(mut w, VFX_SWORD_ARC, FX_COL_CYAN, w.player.x + dx * 0.8f32, w.player.y + 1.05f32, w.player.z + dz * 0.8f32, dx * 8.0f32, 0.0, dz * 8.0f32, dash_yaw, 0.0, 1.2, 2.6, 0.32)
+        spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 8.2, 0.30, 0.96, 0.84, 0.26, 0.42)
     }
 
     // Combat & Artifact actions (held cleanly until PvP 3-2-1 countdown finishes!)
@@ -1114,6 +1852,13 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         if (pressed & IN_SKILL_THUNDER) != 0 { cast_evil_warding_thunder(mut w) }
         if (pressed & IN_SKILL_BOTTLE) != 0 { cast_palm_heaven_bottle(mut w) }
         if (pressed & IN_SKILL_SHIELD) != 0 { cast_vajra_shield(mut w) }
+    }
+    // Quick Alchemy Pill hotkeys ([5] 回春丹, [6] 築基丹, [7] 狂暴丹) & Interact ([G] Chest)
+    if (pressed & IN_PILL_HEAL) != 0 { let _ = use_pill(mut w, 0) }
+    if (pressed & IN_PILL_BREAK) != 0 { let _ = use_pill(mut w, 1) }
+    if (pressed & IN_PILL_FURY) != 0 { let _ = use_pill(mut w, 2) }
+    if (pressed & IN_INTERACT) != 0 && w.interact_kind == INTERACT_CHEST {
+        let _ = interact_world(mut w)
     }
 
     // Apply Meditation Cultivation (打坐吐納)
@@ -1175,14 +1920,17 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         let desired_yaw = std.f32.atan2(mx, mz)
         w.player.yaw = lerp_angle(w.player.yaw, desired_yaw, clampf(dt * 12.0f32, 0.0, 1.0))
         w.player.walk_phase += dt * (if w.player.flying != 0 { 2.5f32 } else { 9.5f32 })
+    } else if w.player.flying != 0 {
+        let aim_yaw = std.f32.atan2(fwd_x, fwd_z)
+        w.player.yaw = lerp_angle(w.player.yaw, aim_yaw, clampf(dt * 8.0f32, 0.0, 1.0))
     }
 
     w.player.x += w.player.vx * dt
     w.player.y += w.player.vy * dt
     w.player.z += w.player.vz * dt
 
-    // Clamp to playable Xianxia mountain valley or Secret-Realm Dungeon sanctuary
-    let play_r = if w.zone == ZONE_OVERWORLD { PLAYABLE_RADIUS } else { DUNGEON_RADIUS }
+    // Clamp to playable Xianxia mountain valley, Enlarged 60m Dungeon Citadel, or 33m PvP Arena
+    let play_r = zone_playable_radius(w.zone)
     let pr = std.f32.sqrt(w.player.x * w.player.x + w.player.z * w.player.z)
     if pr > play_r {
         let s = play_r / pr
@@ -1217,15 +1965,15 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
             }
         }
     } else if w.zone == ZONE_FROST_PALACE || w.zone == ZONE_SWORD_TOMB {
-        if w.player.y < DUNGEON_FLOOR_Y + 14.0f32 {
+        if w.player.y < 5.40f32 + 16.0f32 {
             let dx = w.player.x
-            let dz = w.player.z - (-23.5f32)
+            let dz = w.player.z - (-51.5f32)
             let d = std.f32.sqrt(dx * dx + dz * dz)
-            if d < 5.6f32 {
+            if d < 6.4f32 {
                 let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
                 let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
-                w.player.x = nx * 5.6f32
-                w.player.z = -23.5f32 + nz * 5.6f32
+                w.player.x = nx * 6.4f32
+                w.player.z = -51.5f32 + nz * 6.4f32
             }
         }
     }
@@ -1252,7 +2000,7 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     if w.tick % 4 == 0 {
         let lx = w.player.x + rng_range(mut w.rng, -24.0, 24.0)
         let lz = w.player.z + rng_range(mut w.rng, -24.0, 24.0)
-        let ly = (if w.zone == ZONE_OVERWORLD { terrain_height(lx, lz) } else { DUNGEON_FLOOR_Y }) + rng_range(mut w.rng, 1.8, 10.5)
+        let ly = zone_surface_height(w.zone, lx, lz) + rng_range(mut w.rng, 1.8, 10.5)
         if w.zone == ZONE_FROST_PALACE {
             spawn_particle(
                 mut w, 0, lx, ly, lz,
@@ -1272,16 +2020,43 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
                 1.0, 0.86, 0.36, rng_range(mut w.rng, 0.11, 0.20), rng_range(mut w.rng, 2.4, 4.2),
             )
         } else {
-            let is_ember = (w.tick % 8) == 0
-            let lr = if is_ember { 1.0f32 } else { 0.96f32 }
-            let lg = if is_ember { rng_range(mut w.rng, 0.36, 0.62) } else { rng_range(mut w.rng, 0.62, 0.82) }
-            let lb = if is_ember { 0.10f32 } else { 0.14f32 }
-            spawn_particle(
-                mut w, if is_ember { 0 } else { 2 },
-                lx, ly, lz,
-                rng_range(mut w.rng, 0.8, 2.2), if is_ember { rng_range(mut w.rng, 0.6, 1.8) } else { rng_range(mut w.rng, -0.8, -0.35) }, rng_range(mut w.rng, 0.2, 1.2),
-                lr, lg, lb, if is_ember { rng_range(mut w.rng, 0.10, 0.18) } else { rng_range(mut w.rng, 0.16, 0.26) }, rng_range(mut w.rng, 3.0, 5.5),
-            )
+            let day_p = effective_day_phase(w)
+            let is_night = day_p >= 0.76f32 || day_p < 0.04f32
+            if w.weather_rain > 0.25f32 {
+                // Misty Spirit Rain (靈雨): slanting silver-jade raindrop streaks across Yellow Maple Valley!
+                for _ in 0..3u64 {
+                    let rx = w.player.x + rng_range(mut w.rng, -20.0, 20.0)
+                    let rz = w.player.z + rng_range(mut w.rng, -20.0, 20.0)
+                    let ry = terrain_height(rx, rz) + rng_range(mut w.rng, 7.0, 16.0)
+                    spawn_particle(
+                        mut w, 1, rx, ry, rz,
+                        2.8, -22.0, 1.4,
+                        0.66, 0.90, 1.0, 0.14, 0.75,
+                    )
+                }
+            } else if is_night {
+                // Moonlit Night (霜月): drifting glowing jade-gold spirit fireflies (螢火靈光)!
+                let is_jade = (w.tick % 8) == 0
+                spawn_particle(
+                    mut w, 0, lx, terrain_height(lx, lz) + rng_range(mut w.rng, 0.8, 5.2), lz,
+                    rng_range(mut w.rng, -0.7, 0.7), rng_range(mut w.rng, 0.2, 0.9), rng_range(mut w.rng, -0.7, 0.7),
+                    if is_jade { 0.42f32 } else { 1.0f32 },
+                    if is_jade { 1.0f32 } else { 0.92f32 },
+                    if is_jade { 0.80f32 } else { 0.44f32 },
+                    rng_range(mut w.rng, 0.12, 0.22), rng_range(mut w.rng, 3.4, 5.6),
+                )
+            } else {
+                let is_ember = (w.tick % 8) == 0
+                let lr = if is_ember { 1.0f32 } else { 0.96f32 }
+                let lg = if is_ember { rng_range(mut w.rng, 0.36, 0.62) } else { rng_range(mut w.rng, 0.62, 0.82) }
+                let lb = if is_ember { 0.10f32 } else { 0.14f32 }
+                spawn_particle(
+                    mut w, if is_ember { 0 } else { 2 },
+                    lx, ly, lz,
+                    rng_range(mut w.rng, 0.8, 2.2), if is_ember { rng_range(mut w.rng, 0.6, 1.8) } else { rng_range(mut w.rng, -0.8, -0.35) }, rng_range(mut w.rng, 0.2, 1.2),
+                    lr, lg, lb, if is_ember { rng_range(mut w.rng, 0.10, 0.18) } else { rng_range(mut w.rng, 0.16, 0.26) }, rng_range(mut w.rng, 3.0, 5.5),
+                )
+            }
         }
     }
     // Iconic streaking cyan-blue & molten-amber sky cultivator sword-light comets arcing across the stormy battlefield (ref_00_07_0!)
@@ -1315,25 +2090,37 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         )
     }
 
-    // Step all subsystems
+    // Step all subsystems (enemies, projectiles & danger zones use world_dt for crisp Perfect-Dodge slow-mo!)
+    step_overworld_life(mut w, dt)
     step_dungeon_and_portals(mut w, dt)
     step_herbs(mut w, dt)
-    step_tribulation(mut w, dt)
+    step_tribulation(mut w, world_dt)
     step_flying_swords(mut w, dt)
-    step_enemies(mut w, dt)
-    step_projectiles(mut w, dt)
+    step_silver_moon(mut w, dt)
+    step_enemies(mut w, world_dt)
+    step_danger_zones(mut w, world_dt)
+    step_projectiles(mut w, world_dt)
     step_particles_and_bolts(mut w, dt)
+    w.aim_target = find_best_target(w, 38.0)
 
-    // Smooth third-person Xianxia follow camera: scales target height smoothly from face portrait (close) to Pagoda/Sky vista (far)
-    let zoom_t = smoothstep(1.35, 9.5, w.cam.dist)
+    // Crisp FPS-responsive zoomed-out Xianxia camera: smoothly tracks hero pivot while rotating tightly with mouse aim!
+    let zoom_t = smoothstep(1.35, 16.0, w.cam.dist)
     let seat_off = if w.player.meditating != 0 { -0.44f32 * (1.0f32 - zoom_t) } else { 0.0f32 }
-    let ideal_look_x = w.player.x
-    let ideal_look_y = w.player.y + lerpf(1.64f32, 2.55f32, zoom_t) + seat_off
-    let ideal_look_z = w.player.z
+    let aim_lead = lerpf(0.0f32, 1.45f32, zoom_t)
+    let up_pitch_lift = if w.cam.pitch < 0.0f32 { -std.f32.sin(w.cam.pitch) * w.cam.dist * 0.65f32 } else { 0.0f32 }
+    let ideal_look_x = w.player.x - std.f32.sin(w.cam.yaw) * aim_lead
+    let ideal_look_y = w.player.y + lerpf(1.64f32, 2.95f32, zoom_t) + seat_off + up_pitch_lift
+    let ideal_look_z = w.player.z - std.f32.cos(w.cam.yaw) * aim_lead
+
+    let pf = clampf(dt * 14.0f32, 0.0, 1.0)
+    w.cam.look_x = lerpf(w.cam.look_x, ideal_look_x, pf)
+    w.cam.look_y = lerpf(w.cam.look_y, ideal_look_y, pf)
+    w.cam.look_z = lerpf(w.cam.look_z, ideal_look_z, pf)
+
     let horiz = std.f32.cos(w.cam.pitch) * w.cam.dist
-    let ideal_x = ideal_look_x + std.f32.sin(w.cam.yaw) * horiz
-    let ideal_z = ideal_look_z + std.f32.cos(w.cam.yaw) * horiz
-    let ideal_y_raw = ideal_look_y + std.f32.sin(w.cam.pitch) * w.cam.dist + lerpf(0.02f32, 0.55f32, zoom_t)
+    let ideal_x = w.cam.look_x + std.f32.sin(w.cam.yaw) * horiz
+    let ideal_z = w.cam.look_z + std.f32.cos(w.cam.yaw) * horiz
+    let ideal_y_raw = w.cam.look_y + std.f32.sin(w.cam.pitch) * w.cam.dist + lerpf(0.02f32, 0.65f32, zoom_t)
     // Keep camera smoothly outside the solid Song Pagoda stone base (Overworld)
     if w.zone == ZONE_OVERWORLD {
         let cpdx = ideal_x - PAGODA_X
@@ -1346,15 +2133,12 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
             ideal_z = PAGODA_Z + nz * 7.2f32
         }
     }
-    let cam_ground = if w.zone == ZONE_OVERWORLD { terrain_height(ideal_x, ideal_z) } else { DUNGEON_FLOOR_Y }
-    let cam_floor = cam_ground + lerpf(0.75f32, 1.4f32, zoom_t)
+    let cam_ground = zone_surface_height(w.zone, ideal_x, ideal_z)
+    let cam_floor = cam_ground + lerpf(0.75f32, 1.65f32, zoom_t)
     let ideal_y = if ideal_y_raw < cam_floor { cam_floor } else { ideal_y_raw }
 
-    let cf = clampf(dt * 9.0f32, 0.0, 1.0)
+    let cf = clampf(dt * 24.0f32, 0.0, 1.0)
     w.cam.cur_x = lerpf(w.cam.cur_x, ideal_x, cf)
     w.cam.cur_y = lerpf(w.cam.cur_y, ideal_y, cf)
     w.cam.cur_z = lerpf(w.cam.cur_z, ideal_z, cf)
-    w.cam.look_x = lerpf(w.cam.look_x, ideal_look_x, cf)
-    w.cam.look_y = lerpf(w.cam.look_y, ideal_look_y, cf)
-    w.cam.look_z = lerpf(w.cam.look_z, ideal_look_z, cf)
 }

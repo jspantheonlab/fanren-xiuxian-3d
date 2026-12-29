@@ -34,6 +34,28 @@ pub fn realm_max_hp(realm: u32) -> f32 {
     }
 }
 
+/// Effective max HP incorporating the permanent 虛天鼎 (Xu Tian Cauldron) +25% bonus!
+pub fn effective_max_hp(realm: u32, relics: u32) -> f32 {
+    let base = realm_max_hp(realm)
+    if (relics & RELIC_CAULDRON) != 0 { base * 1.25f32 } else { base }
+}
+
+/// Effective player attack multiplier combining Realm, 青竹蜂雲劍 Forge Tier, and 狂暴丹 Fury Aura!
+pub fn effective_atk_mult(w: World) -> f32 {
+    let base = realm_atk_mult(w.player.realm)
+    let forge = 1.0f32 + w.player.sword_tier.to_f32() * 0.16f32
+    let fury = if w.player.fury_timer > 0.0f32 { 1.35f32 } else { 1.0f32 }
+    base * forge * fury
+}
+
+/// Effective crit probability combining base 15%, Sword Forge (+4%/tier), Fury Pill (+25%), and 10+ Combo (+10%).
+pub fn effective_crit_chance(w: World) -> f32 {
+    let mut_c = 0.15f32 + w.player.sword_tier.to_f32() * 0.04f32
+    let c2 = if w.player.fury_timer > 0.0f32 { mut_c + 0.25f32 } else { mut_c }
+    let c3 = if w.player.combo >= 10 { c2 + 0.10f32 } else { c2 }
+    clampf(c3, 0.05, 0.85)
+}
+
 /// Base max Qi (靈力) for each realm.
 pub fn realm_max_qi(realm: u32) -> f32 {
     match realm {
@@ -95,11 +117,12 @@ pub fn complete_breakthrough(mut w: World) {
     w.player.realm += 1
     w.player.xp = 0.0
     w.player.xp_need = realm_xp_need(w.player.realm)
-    w.player.max_hp = realm_max_hp(w.player.realm)
+    w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics)
     w.player.max_qi = realm_max_qi(w.player.realm)
     w.player.hp = w.player.max_hp
     w.player.qi = w.player.max_qi
     w.player.invuln_timer = 2.0
+    w.player.trib_ward = 0
     w.player.score += 400u32 * w.player.realm
     w.cam.shake = 0.85
     w.sfx_mask |= SFX_BREAKTHROUGH
@@ -186,7 +209,7 @@ pub fn step_tribulation(mut w: World, dt: f32) {
             // STRIKE! Nine-Heavens Tribulation Lightning!
             let tx = w.trib.warn_x
             let tz = w.trib.warn_z
-            let ty = if w.zone == ZONE_OVERWORLD { terrain_height(tx, tz) } else { DUNGEON_FLOOR_Y }
+            let ty = zone_surface_height(w.zone, tx, tz)
             spawn_bolt(mut w, 1, tx, ty, tz, 34.0, 0.55)
             spawn_burst(mut w, 26, 1, tx, ty + 1.2f32, tz, 13.0, 0.84, 0.52, 1.0, 0.38, 0.72)
             spawn_burst(mut w, 14, 0, tx, ty + 0.6f32, tz, 8.5, 1.0, 0.92, 0.55, 0.35, 0.55)
@@ -196,10 +219,11 @@ pub fn step_tribulation(mut w: World, dt: f32) {
 
             // Check if player was caught inside the lightning radius
             let d = v3_dist_xz(w.player.x, w.player.z, tx, tz)
-            if d < 3.4f32 && w.player.invuln_timer <= 0.0f32 {
+            if d < 3.4f32 {
                 let raw_dmg = 34.0f32 + w.trib.target_realm.to_f32() * 9.0f32
-                let dmg = if w.player.shield_timer > 0.0f32 { raw_dmg * 0.28f32 } else { raw_dmg }
-                damage_player(mut w, dmg)
+                let ward_m = if w.player.trib_ward != 0 { 0.50f32 } else { 1.0f32 }
+                let orb_m = if (w.player.relics & RELIC_THUNDER_ORB) != 0 { 0.50f32 } else { 1.0f32 }
+                damage_player(mut w, raw_dmg * ward_m * orb_m)
             }
 
             w.trib.warn_active = 0
@@ -239,17 +263,24 @@ pub fn step_herbs(mut w: World, dt: f32) {
                 _ => 28.0f32, // Jade Marrow Mushroom
             }
             let mult = if w.herbs[i].matured != 0 { 2.0f32 } else { 1.0f32 }
-            let xp_gain = base_xp * mult
+            let bottle_yield = 1.0f32 + w.player.bottle_tier.to_f32() * 0.20f32
+            let xp_gain = base_xp * mult * bottle_yield
             gain_xp(mut w, xp_gain)
-            w.player.qi = clampf(w.player.qi + 22.0f32 * mult, 0.0, w.player.max_qi)
-            w.player.hp = clampf(w.player.hp + 14.0f32 * mult, 0.0, w.player.max_hp)
-            w.player.bottle_charge = clampf(w.player.bottle_charge + 18.0f32, 0.0, 100.0)
-            w.player.spirit_stones += if w.herbs[i].kind == 2 { 5 } else { 2 }
+            let qi_gain = 22.0f32 * mult
+            let hp_gain = 14.0f32 * mult
+            w.player.qi = clampf(w.player.qi + qi_gain, 0.0, w.player.max_qi)
+            w.player.hp = clampf(w.player.hp + hp_gain, 0.0, w.player.max_hp)
+            w.player.bottle_charge = clampf(w.player.bottle_charge + 18.0f32 + w.player.bottle_tier.to_f32() * 3.0f32, 0.0, 100.0)
+            let stones_gain: u32 = if w.herbs[i].kind == 2 { 5 } else { 2 }
+            w.player.spirit_stones += stones_gain
             w.player.herbs_collected += 1
+            w.player.herb_stock += if w.herbs[i].kind == 2 { 2 } else { 1 }
             w.herbs[i].active = 0
             w.herbs[i].respawn_timer = 26.0f32
             w.sfx_mask |= SFX_HERB
             set_notice(mut w, NOTICE_HERB_HARVEST, xp_gain.to_u32())
+            push_combat_event(mut w, EV_HEAL, hp_gain, w.player.x, w.player.y + 1.8f32, w.player.z, 0)
+            push_combat_event(mut w, EV_STONES, stones_gain.to_f32(), w.herbs[i].x, w.herbs[i].y + 1.2f32, w.herbs[i].z, 0)
 
             let cr = if w.herbs[i].kind == 2 { 1.0f32 } else if w.herbs[i].kind == 1 { 0.85f32 } else { 0.25f32 }
             let cg = if w.herbs[i].kind == 2 { 0.88f32 } else if w.herbs[i].kind == 1 { 0.40f32 } else { 0.98f32 }
@@ -273,4 +304,359 @@ pub fn update_quest_stage(mut w: World) {
     } else {
         w.quest_stage = 0 // Harvest Spirit Herbs & test Azure Bamboo Swords against Blood Forbidden demons!
     }
+}
+
+/// Crafts one Alchemy Elixir (`pill_id`: 0=回春丹, 1=築基丹, 2=狂暴丹) using Spirit Stones & Spirit Herbs.
+/// Owning the 虛天鼎 (Xu Tian Cauldron) doubles pill output per craft!
+pub fn craft_pill(mut w: World, pill_id: u32) -> u32 {
+    let (stone_cost, herb_cost): (u32, u32) = match pill_id {
+        0 => (8u32, 1u32),
+        1 => (15u32, 2u32),
+        2 => (18u32, 2u32),
+        _ => return 0u32,
+    }
+    if w.player.spirit_stones < stone_cost || w.player.herb_stock < herb_cost {
+        return 0u32
+    }
+    w.player.spirit_stones -= stone_cost
+    w.player.herb_stock -= herb_cost
+    let qty: u32 = if (w.player.relics & RELIC_CAULDRON) != 0 { 2 } else { 1 }
+    match pill_id {
+        0 => { w.player.pill_heal += qty },
+        1 => { w.player.pill_break += qty },
+        _ => { w.player.pill_fury += qty },
+    }
+    w.sfx_mask |= SFX_ALCHEMY
+    set_notice(mut w, NOTICE_ALCHEMY_OK, pill_id * 10 + qty)
+    spawn_burst(mut w, 16, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 6.2, 0.34, 1.0, 0.72, 0.28, 0.65)
+    1u32
+}
+
+/// Consumes an Alchemy Elixir (`pill_id`: 0=回春丹, 1=築基丹, 2=狂暴丹).
+pub fn use_pill(mut w: World, pill_id: u32) -> u32 {
+    if w.state != STATE_PLAYING || w.player.pill_cd > 0.0f32 { return 0u32 }
+    let has_cauldron = (w.player.relics & RELIC_CAULDRON) != 0
+    if pill_id == 0 {
+        if w.player.pill_heal == 0 { return 0u32 }
+        w.player.pill_heal -= 1
+        w.player.pill_cd = 1.0f32
+        let heal_pct = if has_cauldron { 0.72f32 } else { 0.55f32 }
+        let hp_add = w.player.max_hp * heal_pct
+        let qi_add = w.player.max_qi * 0.50f32
+        w.player.hp = clampf(w.player.hp + hp_add, 0.0, w.player.max_hp)
+        w.player.qi = clampf(w.player.qi + qi_add, 0.0, w.player.max_qi)
+        w.sfx_mask |= SFX_BOTTLE
+        set_notice(mut w, NOTICE_PILL_USED, 0)
+        push_combat_event(mut w, EV_HEAL, hp_add, w.player.x, w.player.y + 1.9f32, w.player.z, 0)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_EMERALD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 5.6, 0.65)
+        spawn_burst(mut w, 20, 0, w.player.x, w.player.y + 1.3f32, w.player.z, 6.8, 0.24, 1.0, 0.62, 0.30, 0.75)
+        1u32
+    } else if pill_id == 1 {
+        if w.player.pill_break == 0 { return 0u32 }
+        w.player.pill_break -= 1
+        w.player.pill_cd = 1.0f32
+        let xp_pct = if has_cauldron { 0.60f32 } else { 0.45f32 }
+        let xp_add = w.player.xp_need * xp_pct
+        gain_xp(mut w, xp_add)
+        w.player.trib_ward = 1
+        w.sfx_mask |= SFX_ALCHEMY
+        set_notice(mut w, NOTICE_PILL_USED, 1)
+        push_combat_event(mut w, EV_QI, xp_add, w.player.x, w.player.y + 2.0f32, w.player.z, 1)
+        spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, w.player.x, w.player.y, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 10.0, 0.75)
+        spawn_burst(mut w, 22, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 7.5, 1.0, 0.88, 0.34, 0.32, 0.80)
+        1u32
+    } else if pill_id == 2 {
+        if w.player.pill_fury == 0 { return 0u32 }
+        w.player.pill_fury -= 1
+        w.player.pill_cd = 1.0f32
+        w.player.fury_timer = if has_cauldron { 38.0f32 } else { 30.0f32 }
+        w.sfx_mask |= SFX_ALCHEMY
+        w.cam.shake = 0.25
+        set_notice(mut w, NOTICE_PILL_USED, 2)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CRIMSON, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 7.2, 0.62)
+        spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_CRIMSON, w.player.x, w.player.y, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.7, 9.8, 0.68)
+        spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.4f32, w.player.z, 8.8, 1.0, 0.38, 0.24, 0.32, 0.72)
+        1u32
+    } else {
+        0u32
+    }
+}
+
+/// Permanently upgrades one core Artifact Forge slot (`slot`: 0=青竹蜂雲劍, 1=掌天瓶, 2=梵聖金光護體), max tier 5.
+pub fn upgrade_artifact(mut w: World, slot: u32) -> u32 {
+    let cur_tier = match slot {
+        0 => w.player.sword_tier,
+        1 => w.player.bottle_tier,
+        2 => w.player.shield_tier,
+        _ => return 0u32,
+    }
+    if cur_tier >= 5 { return 0u32 }
+    let cost = 18u32 + cur_tier * 22u32
+    if w.player.spirit_stones < cost { return 0u32 }
+    w.player.spirit_stones -= cost
+    let new_tier = cur_tier + 1
+    match slot {
+        0 => { w.player.sword_tier = new_tier },
+        1 => { w.player.bottle_tier = new_tier },
+        _ => { w.player.shield_tier = new_tier },
+    }
+    w.sfx_mask |= SFX_ALCHEMY
+    w.cam.shake = 0.28
+    set_notice(mut w, NOTICE_FORGE_OK, slot * 10 + new_tier)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.2, 0.65)
+    spawn_burst(mut w, 24, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 8.2, 1.0, 0.88, 0.36, 0.32, 0.78)
+    1u32
+}
+
+/// Synchronizes automatic unlocks for Sword Aura Palettes & Silver Moon companion!
+pub fn sync_milestone2_unlocks(mut w: World) {
+    let want: u32 = 1u32
+        | (if w.player.realm >= 3 { 2u32 } else { 0u32 })
+        | (if (w.player.relics & RELIC_ICE_FLAME) != 0 || (w.dungeons_cleared & 1) != 0 { 4u32 } else { 0u32 })
+        | (if (w.player.relics & RELIC_CAULDRON) != 0 || (w.dungeons_cleared & 2) != 0 || w.player.bosses_slain >= 1 { 8u32 } else { 0u32 })
+    let newly = want & (~w.player.auras_unlocked)
+    if newly != 0 {
+        w.player.auras_unlocked |= newly
+        let unlocked_id: u32 = if (newly & 8u32) != 0 {
+            3u32
+        } else if (newly & 4u32) != 0 {
+            2u32
+        } else {
+            1u32
+        }
+        w.sfx_mask |= SFX_ALCHEMY
+        if w.notice_code == NOTICE_NONE {
+            set_notice(mut w, NOTICE_AURA_UNLOCK, unlocked_id)
+        }
+    }
+    if w.player.silver_unlocked == 0 && w.player.realm >= 2 {
+        w.player.silver_unlocked = 1
+        w.silver_x = w.player.x + 1.4f32
+        w.silver_y = w.player.y + 2.1f32
+        w.silver_z = w.player.z
+        w.sfx_mask |= SFX_ALCHEMY
+        set_notice(mut w, NOTICE_SILVER_UNLOCK, 0)
+        spawn_burst(mut w, 24, 0, w.silver_x, w.silver_y, w.silver_z, 7.5, 0.80, 0.94, 1.0, 0.30, 0.85)
+    }
+}
+
+/// Equips an unlocked Sword Aura Palette (`0..3`). Returns `1` on success.
+pub fn set_aura_style(mut w: World, style: u32) -> u32 {
+    if style > 3 { return 0u32 }
+    sync_milestone2_unlocks(mut w)
+    if (w.player.auras_unlocked & (1u32 << style)) == 0 { return 0u32 }
+    w.player.aura_style = style
+    w.sfx_mask |= SFX_ALCHEMY
+    spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 1.5f32, w.player.z, 6.8, 0.96, 0.92, 0.72, 0.26, 0.52)
+    1u32
+}
+
+/// Sets Overworld Sky / Weather preset (`0=Auto`, `1=Dawn`, `2=Noon`, `3=Dusk`, `4=Night`, `5=Rain`).
+pub fn set_sky_preset(mut w: World, preset: u32) -> u32 {
+    let p = if preset > SKY_RAIN { SKY_AUTO } else { preset }
+    w.sky_preset = p
+    if p == SKY_RAIN {
+        w.weather_rain = 1.0f32
+    } else if p != SKY_AUTO {
+        w.weather_rain = 0.0f32
+    }
+    1u32
+}
+
+/// Claims progressive 《凡人修仙傳》 side-quest gifts from 南宮婉 (Nangong Wan) at the Taiji Spirit Altar!
+/// Stage 0 -> 1: Starter Masked-Moon Gift (+25 Stones, +2 Herbs, +1 回春丹).
+/// Stage 1 -> 2 (requires >=2 slain, >=2 herbs, or Realm >=1): Awakens 銀月 companion (+35 Stones, +1 築基丹).
+/// Stage 2 -> 3 (requires Realm >=3, Boss slain, or any Dungeon cleared): Immortal Pact (+80 Stones, +2 狂暴丹, +1 築基丹).
+pub fn claim_nangong_gift(mut w: World) -> u32 {
+    let st = w.player.nangong_stage
+    if st == 0 {
+        w.player.nangong_stage = 1
+        w.player.spirit_stones += 25
+        w.player.herb_stock += 2
+        w.player.pill_heal += 1
+        w.player.score += 250
+        w.sfx_mask |= SFX_NPC
+        set_notice(mut w, NOTICE_NANGONG_GIFT, 1)
+        push_combat_event(mut w, EV_STONES, 25.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
+        spawn_burst(mut w, 20, 0, NPC_NANGONG_X, terrain_height(NPC_NANGONG_X, NPC_NANGONG_Z) + 1.5f32, NPC_NANGONG_Z, 6.5, 1.0, 0.72, 0.82, 0.30, 0.85)
+        1u32
+    } else if st == 1 {
+        if w.player.enemies_slain < 2 && w.player.herbs_collected < 2 && w.player.realm < 1 {
+            return 0u32
+        }
+        w.player.nangong_stage = 2
+        w.player.silver_unlocked = 1
+        w.silver_x = w.player.x + 1.4f32
+        w.silver_y = w.player.y + 2.1f32
+        w.silver_z = w.player.z
+        w.player.spirit_stones += 35
+        w.player.pill_break += 1
+        w.player.score += 450
+        w.sfx_mask |= SFX_ALCHEMY
+        set_notice(mut w, NOTICE_SILVER_UNLOCK, 0)
+        push_combat_event(mut w, EV_STONES, 35.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 6.2, 0.68)
+        spawn_burst(mut w, 28, 0, w.silver_x, w.silver_y, w.silver_z, 8.2, 0.82, 0.94, 1.0, 0.34, 0.95)
+        1u32
+    } else if st == 2 {
+        if w.player.realm < 3 && w.player.bosses_slain == 0 && w.dungeons_cleared == 0 {
+            return 0u32
+        }
+        w.player.nangong_stage = 3
+        w.player.spirit_stones += 80
+        w.player.pill_fury += 2
+        w.player.pill_break += 1
+        w.player.score += 900
+        w.sfx_mask |= SFX_DUNGEON_CLEAR
+        set_notice(mut w, NOTICE_NANGONG_GIFT, 3)
+        push_combat_event(mut w, EV_STONES, 80.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
+        spawn_skill_fx(mut w, VFX_LOTUS_WAVE, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 8.5, 0.85)
+        1u32
+    } else {
+        0u32
+    }
+}
+
+/// Opens Spirit Treasure Chest `idx` (`0..7`) if unopened, awarding Spirit Stones, Herbs & a Pill!
+pub fn open_spirit_chest(mut w: World, idx: u64) -> u32 {
+    if idx >= MAX_CHESTS { return 0u32 }
+    let bit = 1u32 << idx.to_u32()
+    if (w.chests_opened & bit) != 0 { return 0u32 }
+    w.chests_opened |= bit
+    let is_peak = idx >= 4
+    let stones: u32 = if is_peak { 45 } else { 25 }
+    let herbs: u32 = if is_peak { 3 } else { 2 }
+    let xp_bonus: f32 = if is_peak { 95.0f32 } else { 55.0f32 }
+    w.player.spirit_stones += stones
+    w.player.herb_stock += herbs
+    if is_peak {
+        if idx % 2 == 0 { w.player.pill_fury += 1 } else { w.player.pill_break += 1 }
+    } else {
+        w.player.pill_heal += 1
+    }
+    gain_xp(mut w, xp_bonus)
+    w.player.score += stones * 15
+    w.sfx_mask |= SFX_CHEST
+    w.cam.shake = 0.25
+    set_notice(mut w, NOTICE_CHEST_OPEN, stones)
+    let (cx, cy, cz) = chest_pos(idx)
+    push_combat_event(mut w, EV_STONES, stones.to_f32(), cx, cy + 1.4f32, cz, 0)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, cx, cy + 0.16f32, cz, 0.0, 0.0, 0.0, 0.0, 0.0, 0.6, 5.2, 0.65)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, cx, cy, cz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 9.5, 0.72)
+    spawn_burst(mut w, 28, 0, cx, cy + 0.9f32, cz, 8.8, 1.0, 0.88, 0.34, 0.34, 0.90)
+    1u32
+}
+
+/// Triggers interaction with the active nearby NPC or Spirit Treasure Chest.
+/// Returns `INTERACT_CHEST (3)` if a chest was opened, `1` for Nangong Wan, `2` for Elder, or `0` if none in range.
+pub fn interact_world(mut w: World) -> u32 {
+    if w.zone != ZONE_OVERWORLD { return INTERACT_NONE }
+    if w.interact_kind == INTERACT_CHEST {
+        if open_spirit_chest(mut w, w.interact_id.to_u64()) != 0 {
+            w.interact_kind = INTERACT_NONE
+            return INTERACT_CHEST
+        }
+        return INTERACT_NONE
+    }
+    if w.interact_kind == INTERACT_NANGONG || w.interact_kind == INTERACT_ELDER {
+        w.sfx_mask |= SFX_NPC
+        return w.interact_kind
+    }
+    INTERACT_NONE
+}
+
+/// Exports versioned cultivation progression into `out[0..32]` for persistent localStorage auto-save.
+pub fn export_save(w: World, mut out: [f32]) -> u32 {
+    if out.len() < SAVE_FLOATS { return 0u32 }
+    out[0] = 2.0f32 // save schema version 2 (backwards-compatible superset of v1)
+    out[1] = w.player.realm.to_f32()
+    out[2] = w.player.xp
+    out[3] = w.player.hp
+    out[4] = w.player.qi
+    out[5] = w.player.spirit_stones.to_f32()
+    out[6] = w.player.herb_stock.to_f32()
+    out[7] = w.player.herbs_collected.to_f32()
+    out[8] = w.player.enemies_slain.to_f32()
+    out[9] = w.player.bosses_slain.to_f32()
+    out[10] = w.player.score.to_f32()
+    out[11] = w.player.bottle_charge
+    out[12] = w.dungeons_cleared.to_f32()
+    out[13] = w.player.relics.to_f32()
+    out[14] = w.player.sword_tier.to_f32()
+    out[15] = w.player.bottle_tier.to_f32()
+    out[16] = w.player.shield_tier.to_f32()
+    out[17] = w.player.pill_heal.to_f32()
+    out[18] = w.player.pill_break.to_f32()
+    out[19] = w.player.pill_fury.to_f32()
+    out[20] = w.player.trib_ward.to_f32()
+    out[21] = w.player.dodge_counters.to_f32()
+    out[22] = w.player.crits_landed.to_f32()
+    out[23] = w.quest_stage.to_f32()
+    out[24] = w.chests_opened.to_f32()
+    out[25] = w.player.silver_unlocked.to_f32()
+    out[26] = w.player.nangong_stage.to_f32()
+    out[27] = w.player.aura_style.to_f32()
+    out[28] = w.player.auras_unlocked.to_f32()
+    out[29] = w.sky_preset.to_f32()
+    out[30] = w.day_time
+    out[31] = 0.0f32
+    SAVE_FLOATS.to_u32()
+}
+
+/// Restores saved cultivation progression from v1 (`24` floats) or v2 (`32` floats). Returns `1` on valid restore.
+pub fn import_save(mut w: World, data: [f32]) -> u32 {
+    if data.len() < 24 { return 0u32 }
+    let ver = data[0]
+    let is_v1 = (ver - 1.0f32).abs() <= 0.1f32
+    let is_v2 = (ver - 2.0f32).abs() <= 0.1f32
+    if !is_v1 && !is_v2 { return 0u32 }
+    let r_raw = if data[1] < 0.0f32 { 0u32 } else { data[1].to_u32() }
+    let realm = if r_raw > MAX_REALM { MAX_REALM } else { r_raw }
+    let relics = (if data[13] < 0.0f32 { 0u32 } else { data[13].to_u32() }) & 7u32
+    let cleared = (if data[12] < 0.0f32 { 0u32 } else { data[12].to_u32() }) & 7u32
+
+    w.player.realm = realm
+    w.player.relics = relics
+    w.dungeons_cleared = cleared
+    w.player.xp_need = realm_xp_need(realm)
+    w.player.xp = clampf(data[2], 0.0, w.player.xp_need)
+    w.player.max_hp = effective_max_hp(realm, relics)
+    w.player.max_qi = realm_max_qi(realm)
+    let restored_hp = if data[3] > 5.0f32 { data[3] } else { w.player.max_hp }
+    w.player.hp = clampf(restored_hp, 1.0, w.player.max_hp)
+    w.player.qi = clampf(data[4], 0.0, w.player.max_qi)
+    w.player.spirit_stones = if data[5] < 0.0f32 { 0u32 } else { data[5].to_u32() }
+    w.player.herb_stock = if data[6] < 0.0f32 { 0u32 } else { data[6].to_u32() }
+    w.player.herbs_collected = if data[7] < 0.0f32 { 0u32 } else { data[7].to_u32() }
+    w.player.enemies_slain = if data[8] < 0.0f32 { 0u32 } else { data[8].to_u32() }
+    w.player.bosses_slain = if data[9] < 0.0f32 { 0u32 } else { data[9].to_u32() }
+    w.player.score = if data[10] < 0.0f32 { 0u32 } else { data[10].to_u32() }
+    w.player.bottle_charge = clampf(data[11], 0.0, 100.0)
+    let st = if data[14] < 0.0f32 { 0u32 } else { data[14].to_u32() }
+    let bt = if data[15] < 0.0f32 { 0u32 } else { data[15].to_u32() }
+    let sh = if data[16] < 0.0f32 { 0u32 } else { data[16].to_u32() }
+    w.player.sword_tier = if st > 5 { 5 } else { st }
+    w.player.bottle_tier = if bt > 5 { 5 } else { bt }
+    w.player.shield_tier = if sh > 5 { 5 } else { sh }
+    w.player.pill_heal = if data[17] < 0.0f32 { 0u32 } else { data[17].to_u32() }
+    w.player.pill_break = if data[18] < 0.0f32 { 0u32 } else { data[18].to_u32() }
+    w.player.pill_fury = if data[19] < 0.0f32 { 0u32 } else { data[19].to_u32() }
+    w.player.trib_ward = if data[20] > 0.5f32 { 1 } else { 0 }
+    w.player.dodge_counters = if data[21] < 0.0f32 { 0u32 } else { data[21].to_u32() }
+    w.player.crits_landed = if data[22] < 0.0f32 { 0u32 } else { data[22].to_u32() }
+    if is_v2 && data.len() >= 31 {
+        w.chests_opened = (if data[24] < 0.0f32 { 0u32 } else { data[24].to_u32() }) & 255u32
+        w.player.silver_unlocked = if data[25] > 0.5f32 { 1 } else { 0 }
+        let ng = if data[26] < 0.0f32 { 0u32 } else { data[26].to_u32() }
+        w.player.nangong_stage = if ng > 3 { 3 } else { ng }
+        let au = if data[27] < 0.0f32 { 0u32 } else { data[27].to_u32() }
+        w.player.aura_style = if au > 3 { 0 } else { au }
+        w.player.auras_unlocked = ((if data[28] < 0.0f32 { 1u32 } else { data[28].to_u32() }) & 15u32) | 1u32
+        let sp = if data[29] < 0.0f32 { 0u32 } else { data[29].to_u32() }
+        w.sky_preset = if sp > SKY_RAIN { SKY_AUTO } else { sp }
+        w.day_time = clampf(data[30], 0.0, 1.0)
+    }
+    sync_milestone2_unlocks(mut w)
+    update_quest_stage(mut w)
+    1u32
 }

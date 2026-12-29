@@ -46,7 +46,14 @@ pub const MESH_ACC_SOUL_BANNER: u32 = 41
 pub const MESH_ACC_BLOOD_FLAME: u32 = 42
 pub const MESH_DUNGEON_ARENA: u32 = 43
 pub const MESH_RIVAL: u32 = 44
-pub const MESH_COUNT: u32 = 45
+pub const MESH_SWORD_ARC: u32 = 45
+pub const MESH_SPIRIT_PILLAR: u32 = 46
+pub const MESH_LOTUS_HALO: u32 = 47
+pub const MESH_DUNGEON_GRAND: u32 = 48
+pub const MESH_SPIRIT_CHEST: u32 = 49
+pub const MESH_NPC_NANGONG: u32 = 50
+pub const MESH_NPC_ELDER: u32 = 51
+pub const MESH_COUNT: u32 = 52
 
 pub const VERT_FLOATS: u64 = 12
 
@@ -868,6 +875,152 @@ priv fn build_lightning_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices:
     }
 }
 
+/// Sweeping 3D Crescent Sword-Qi Blade Wave (誅仙 七劫斬龍訣 / 青竹劍氣月牙), facing +Z.
+priv fn build_sword_arc_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let segs: u64 = 22
+    let half_arc = 1.24f32
+    for i in 0..segs {
+        let u0 = i.to_f32() / segs.to_f32()
+        let u1 = (i + 1).to_f32() / segs.to_f32()
+        let a0 = lerpf(-half_arc, half_arc, u0)
+        let a1 = lerpf(-half_arc, half_arc, u1)
+        let t0 = std.f32.sin(u0 * PI)
+        let t1 = std.f32.sin(u1 * PI)
+        let w0 = 0.03f32 + 0.44f32 * t0 * t0
+        let w1 = 0.03f32 + 0.44f32 * t1 * t1
+        let h0 = 0.012f32 + 0.085f32 * t0
+        let h1 = 0.012f32 + 0.085f32 * t1
+
+        let s0 = std.f32.sin(a0)
+        let c0 = std.f32.cos(a0)
+        let s1 = std.f32.sin(a1)
+        let c1 = std.f32.cos(a1)
+
+        let r_out0 = 1.0f32 + 0.08f32 * t0
+        let r_out1 = 1.0f32 + 0.08f32 * t1
+        let r_mid0 = r_out0 - w0 * 0.42f32
+        let r_mid1 = r_out1 - w1 * 0.42f32
+        let r_in0 = r_out0 - w0
+        let r_in1 = r_out1 - w1
+
+        let out0 = vec3(s0 * r_out0, 0.0, c0 * r_out0)
+        let out1 = vec3(s1 * r_out1, 0.0, c1 * r_out1)
+        let top0 = vec3(s0 * r_mid0, h0, c0 * r_mid0)
+        let top1 = vec3(s1 * r_mid1, h1, c1 * r_mid1)
+        let bot0 = vec3(s0 * r_mid0, -h0, c0 * r_mid0)
+        let bot1 = vec3(s1 * r_mid1, -h1, c1 * r_mid1)
+        let in0 = vec3(s0 * r_in0, 0.0, c0 * r_in0)
+        let in1 = vec3(s1 * r_in1, 0.0, c1 * r_in1)
+
+        // Bright razor-sharp leading blade bevels (top & bottom)
+        add_flat_quad(mut cur, mut verts, mut indices, out0, out1, top1, top0, 1.0, 1.0, 0.96, 1.0)
+        add_flat_quad(mut cur, mut verts, mut indices, out0, bot0, bot1, out1, 1.0, 0.98, 0.92, 1.0)
+        // Translucent luminous energy tail behind the leading ridge
+        add_flat_quad(mut cur, mut verts, mut indices, top0, top1, in1, in0, 0.72, 0.96, 1.0, 0.95)
+        add_flat_quad(mut cur, mut verts, mut indices, bot0, in0, in1, bot1, 0.68, 0.92, 1.0, 0.95)
+    }
+}
+
+/// Rising Xianxia Qi Pillar wrapped in twin helical spirit ribbons (神劍御雷光柱 / 掌天瓶青蓮柱), y in [0, 1].
+priv fn build_spirit_pillar_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let segs: u64 = 16
+    let rings: u64 = 10
+    for r in 0..rings {
+        let t0 = r.to_f32() / rings.to_f32()
+        let t1 = (r + 1).to_f32() / rings.to_f32()
+        let b0 = 1.0f32 - t0
+        let b1 = 1.0f32 - t1
+        let rad0 = 0.34f32 + 0.56f32 * b0 * b0 + 0.28f32 * t0 * t0
+        let rad1 = 0.34f32 + 0.56f32 * b1 * b1 + 0.28f32 * t1 * t1
+        let bright = 0.82f32 + 0.18f32 * std.f32.sin(t0 * PI)
+        for s in 0..segs {
+            let a0 = (s.to_f32() / segs.to_f32()) * TAU
+            let a1 = ((s + 1).to_f32() / segs.to_f32()) * TAU
+            let p0 = vec3(std.f32.cos(a0) * rad0, t0, std.f32.sin(a0) * rad0)
+            let p1 = vec3(std.f32.cos(a1) * rad0, t0, std.f32.sin(a1) * rad0)
+            let p2 = vec3(std.f32.cos(a1) * rad1, t1, std.f32.sin(a1) * rad1)
+            let p3 = vec3(std.f32.cos(a0) * rad1, t1, std.f32.sin(a0) * rad1)
+            add_flat_quad(mut cur, mut verts, mut indices, p0, p3, p2, p1, bright, 0.98, 1.0, 1.0)
+        }
+    }
+    // Twin helical Qi ribbons spiraling upward around the pillar core
+    let h_steps: u64 = 24
+    for arm in 0..2u64 {
+        let a_off = arm.to_f32() * PI
+        for i in 0..h_steps {
+            let t0 = 0.02f32 + (i.to_f32() / h_steps.to_f32()) * 0.94f32
+            let t1 = 0.02f32 + ((i + 1).to_f32() / h_steps.to_f32()) * 0.94f32
+            let ang0 = a_off + t0 * TAU * 1.45f32
+            let ang1 = a_off + t1 * TAU * 1.45f32
+            let b0 = 1.0f32 - t0
+            let b1 = 1.0f32 - t1
+            let rad0 = 0.54f32 + 0.54f32 * b0 * b0 + 0.26f32 * t0 * t0
+            let rad1 = 0.54f32 + 0.54f32 * b1 * b1 + 0.26f32 * t1 * t1
+            let w = 0.042f32 * (0.4f32 + 0.6f32 * std.f32.sin(t0 * PI))
+            let p0 = vec3(std.f32.cos(ang0) * rad0, t0 - w, std.f32.sin(ang0) * rad0)
+            let p1 = vec3(std.f32.cos(ang1) * rad1, t1 - w, std.f32.sin(ang1) * rad1)
+            let p2 = vec3(std.f32.cos(ang1) * rad1, t1 + w, std.f32.sin(ang1) * rad1)
+            let p3 = vec3(std.f32.cos(ang0) * rad0, t0 + w, std.f32.sin(ang0) * rad0)
+            add_flat_quad(mut cur, mut verts, mut indices, p0, p3, p2, p1, 1.0, 0.96, 0.78, 1.0)
+        }
+    }
+}
+
+/// Sculpted 3D Eight-Petal Immortal Lotus & Celestial Crown Seal (太極玄清蓮台 / 天威雷陣), radius ~ 1.0.
+priv fn build_lotus_halo_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let white = paint(1.0, 1.0, 1.0, 1.0)
+    let warm = paint(1.0, 0.94, 0.72, 1.0)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.36, 0.46, 0.0, TAU, 32, warm)
+    add_arc(mut cur, mut verts, mut indices, 0.0, 0.0, 0.04, 0.88, 0.94, 0.0, TAU, 48, white)
+    // 8 upturned sculpted 3D lotus petals (4 segments along petal curve, convex shell)
+    for k in 0..8u64 {
+        let a = (k.to_f32() / 8.0f32) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let tx = -sa
+        let tz = ca
+        let rs: [f32; 5] = [0.38, 0.56, 0.78, 0.98, 1.12]
+        let ys: [f32; 5] = [0.05, 0.14, 0.28, 0.45, 0.62]
+        let ws: [f32; 5] = [0.12, 0.23, 0.25, 0.16, 0.0]
+        for s in 0..4u64 {
+            let r0 = rs[s]
+            let r1 = rs[s + 1]
+            let y0 = ys[s]
+            let y1 = ys[s + 1]
+            let w0 = ws[s]
+            let w1 = ws[s + 1]
+            let c0 = vec3(ca * r0, y0 - 0.04f32, sa * r0)
+            let c1 = vec3(ca * r1, y1 - (if s == 3 { 0.0f32 } else { 0.03f32 }), sa * r1)
+            let l0 = vec3(ca * r0 - tx * w0, y0, sa * r0 - tz * w0)
+            let r_0 = vec3(ca * r0 + tx * w0, y0, sa * r0 + tz * w0)
+            if s < 3 {
+                let l1 = vec3(ca * r1 - tx * w1, y1, sa * r1 - tz * w1)
+                let r_1 = vec3(ca * r1 + tx * w1, y1, sa * r1 + tz * w1)
+                add_flat_quad(mut cur, mut verts, mut indices, c0, l0, l1, c1, 0.94, 1.0, 0.98, 1.0)
+                add_flat_quad(mut cur, mut verts, mut indices, c0, c1, r_1, r_0, 0.94, 1.0, 0.98, 1.0)
+            } else {
+                add_flat_tri(mut cur, mut verts, mut indices, c0, l0, c1, 1.0, 0.98, 0.86, 1.0)
+                add_flat_tri(mut cur, mut verts, mut indices, c0, c1, r_0, 1.0, 0.98, 0.86, 1.0)
+            }
+        }
+        // Rising ethereal rune-crystal spire between petals
+        let am = a + PI / 8.0f32
+        let cm = std.f32.cos(am)
+        let sm = std.f32.sin(am)
+        let mt_x = -sm
+        let mt_z = cm
+        let base_c = vec3(cm * 0.94f32, 0.05, sm * 0.94f32)
+        let tip = vec3(cm * 1.04f32, 0.68, sm * 1.04f32)
+        let mid_l = vec3(cm * 0.96f32 - mt_x * 0.06f32, 0.24, sm * 0.96f32 - mt_z * 0.06f32)
+        let mid_r = vec3(cm * 0.96f32 + mt_x * 0.06f32, 0.24, sm * 0.96f32 + mt_z * 0.06f32)
+        let mid_o = vec3(cm * 1.02f32, 0.24, sm * 1.02f32)
+        add_flat_tri(mut cur, mut verts, mut indices, base_c, mid_l, mid_o, 1.0, 0.95, 0.74, 1.0)
+        add_flat_tri(mut cur, mut verts, mut indices, base_c, mid_o, mid_r, 1.0, 0.95, 0.74, 1.0)
+        add_flat_tri(mut cur, mut verts, mut indices, mid_l, tip, mid_o, 1.0, 1.0, 0.92, 1.0)
+        add_flat_tri(mut cur, mut verts, mut indices, mid_o, tip, mid_r, 1.0, 1.0, 0.92, 1.0)
+    }
+}
+
 /// Master procedural mesh builder: writes interleaved 10-float vertices and u32 indices.
 pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_counts: [u32]) -> u32 {
     let cur = MeshCursor {
@@ -922,6 +1075,13 @@ pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_co
         42 => build_acc_blood_flame_mesh(mut cur, mut verts, mut indices),
         43 => build_dungeon_arena_mesh(mut cur, mut verts, mut indices),
         44 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
+        45 => build_sword_arc_mesh(mut cur, mut verts, mut indices),
+        46 => build_spirit_pillar_mesh(mut cur, mut verts, mut indices),
+        47 => build_lotus_halo_mesh(mut cur, mut verts, mut indices),
+        48 => build_dungeon_grand_mesh(mut cur, mut verts, mut indices),
+        49 => build_spirit_chest_mesh(mut cur, mut verts, mut indices),
+        50 => build_wraith_mesh(mut cur, mut verts, mut indices),
+        51 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
         _ => return 0u32,
     }
     if out_counts.len() >= 2 {

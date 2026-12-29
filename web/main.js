@@ -19,6 +19,51 @@ const IN_TOGGLE_MEDITATE = 8192;
 const IN_BREAKTHROUGH = 16384;
 const IN_START_GAME = 32768;
 const IN_RESTART = 65536;
+const IN_PILL_HEAL = 131072;
+const IN_PILL_BREAK = 262144;
+const IN_PILL_FURY = 524288;
+const IN_INTERACT = 1048576;
+
+const SAVE_STORAGE_KEY = "fanren_xiuxian_save_v1";
+const PILL_NAMES = ["回春丹", "築基丹", "狂暴丹"];
+const FORGE_NAMES = ["青竹蜂雲劍", "掌天瓶", "梵聖金光護體"];
+const RELIC_NAMES = { 1: "乾藍冰焰", 2: "虛天鼎", 3: "辟邪神雷珠" };
+const AURA_NAMES = ["青竹蜂雲", "大庚金鋒", "乾藍冰焰", "梵聖血焰"];
+const NANGONG_STAGES = [
+  {
+    quote: "「韓師弟，血色禁地煞氣愈發濃烈。我於太極靈台候你多時，這份掩月宗丹藥與靈石你且收下，切莫逞強。」",
+    req: "仙緣條件：初次結識即可領取",
+    reward: "贈禮：靈石 +25 · 藥材 +2 · 回春丹 ×1",
+    btn: "✦ 接受掩月宗贈禮",
+  },
+  {
+    quote: "「韓立，你劍意日漸凝練。這枚上古天狼殘魂『銀月』與你有緣，待你斬妖或採藥略有小成，我便為你喚醒她隨行護道！」",
+    req: "仙緣條件：斬妖 ≥ 2 或 採藥 ≥ 2 或 達煉氣五層",
+    reward: "贈禮：喚醒靈獸【銀月】隨行助戰 · 靈石 +35 · 築基丹 ×1",
+    btn: "🌙 喚醒靈獸【銀月】",
+  },
+  {
+    quote: "「不愧是能從血禁殺出的奇才！既已破境築基或力斬強敵，這份掩月秘寶且助你踏破虛天、飛升靈界，他日再會！」",
+    req: "仙緣條件：達築基期 或 斬殺魔尊 ≥ 1 或 破境任一秘境",
+    reward: "贈禮：靈石 +80 · 狂暴丹 ×2 · 築基丹 ×1",
+    btn: "✨ 領取靈界之約厚禮",
+  },
+  {
+    quote: "「大道漫漫，願你的青竹蜂雲劍與銀月始終照亮前路。太極靈台永遠為你敞開，隨時可歸來靜心吐納。」",
+    req: "✦ 掩月宗全數仙緣已完成",
+    reward: "太極靈台打坐常駐 2.5× 加速 · 靈獸銀月常伴左右",
+    btn: "✦ 仙緣已圓滿",
+  },
+];
+const ENEMY_SHORT_NAMES = {
+  1: "金背妖螳",
+  2: "血影魔修",
+  3: "陰冥鬼魅",
+  4: "墨蛟王",
+  5: "玄骨寒驪",
+  6: "血焰魔君",
+  7: "太古雷蛟",
+};
 
 // Cultivation realm progression table (classic Daoist cultivation stages)
 const REALMS = [
@@ -118,6 +163,36 @@ function formatNotice(code, val) {
       return `🏆 論劍獲勝！道友承讓了！（總勝場 ${val}）`;
     case 18:
       return "⚔ 惜敗一招！調息靈力再戰一局！";
+    case 19:
+      return `✦ 神行反擊！精準閃避觸發三劍反擊・回靈（第 ${val} 次）✦`;
+    case 20: {
+      const b = BOSS_INFO[val] || BOSS_INFO[1];
+      return `🔥 【${b.zh}】踏入二階狂暴！閃避地面紅藍雷警示陣！ 🔥`;
+    }
+    case 21:
+      return `✨ 秘境破境！獲得永久傳世法寶【${RELIC_NAMES[val] || "上古法寶"}】！ ✨`;
+    case 22: {
+      const pid = Math.floor(val / 10);
+      const qty = Math.max(1, val % 10);
+      return `🔥 煉丹成丹！【${PILL_NAMES[pid] || "靈丹"}】×${qty}`;
+    }
+    case 23: {
+      const slot = Math.floor(val / 10);
+      const lv = val % 10;
+      return `⚒ 煉器強化成功！【${FORGE_NAMES[slot] || "法寶"}】進階 Lv ${lv}！`;
+    }
+    case 24:
+      return `✦ 服用【${PILL_NAMES[val] || "靈丹"}】，靈力澎湃！ ✦`;
+    case 25:
+      return `🗝 開啟古修洞府寶箱！獲得靈石 +${val}、藥材與靈丹！`;
+    case 26:
+      return "🌙 靈獸【銀月】蘇醒隨行！自動施放月華靈彈助戰！";
+    case 27:
+      return val >= 3 ? "✨ 接受【南宮婉】靈界之約厚禮！修仙之路再添助力！" : "🌸 接受【南宮婉】掩月宗贈禮！靈石、藥材與靈丹入袋！";
+    case 28:
+      return `⚔ 解鎖新飛劍劍意【${AURA_NAMES[val] || "劍意"}】！可於洞府坊市 [P] 幻化！`;
+    case 29:
+      return "🏮 黃楓坊市執事：道友請入洞府坊市煉丹鍛寶！";
     default:
       return "";
   }
@@ -192,10 +267,10 @@ class BloodAudioEngine {
     this.ctx = new AudioCtx();
     const sr = this.sr;
 
-    // Synthesize all 13 SFX buffers directly inside Blood WASM!
+    // Synthesize all 18 SFX buffers directly inside Blood WASM!
     const sfxMax = Math.floor(sr * 1.9);
     const sfxPtr = this.wasm.blood_alloc(sfxMax * 4, 16) >>> 0;
-    for (let id = 0; id < 13; id++) {
+    for (let id = 0; id < 18; id++) {
       const count = this.wasm.fanren_synth_sfx(id, sr, sfxPtr, sfxMax) >>> 0;
       if (count > 0) {
         const buf = this.ctx.createBuffer(1, count, sr);
@@ -284,6 +359,11 @@ class BloodAudioEngine {
       [2048, 10, 0.26],  // SFX_FLIGHT
       [4096, 11, 0.42],  // SFX_PORTAL
       [8192, 12, 0.50],  // SFX_DUNGEON_CLEAR
+      [16384, 13, 0.36], // SFX_CRIT
+      [32768, 14, 0.48], // SFX_PERFECT_DODGE
+      [65536, 15, 0.44], // SFX_ALCHEMY
+      [131072, 16, 0.48], // SFX_CHEST
+      [262144, 17, 0.36], // SFX_NPC
     ];
     for (const [bit, id, vol] of map) {
       if ((mask & bit) !== 0) {
@@ -352,10 +432,13 @@ async function boot() {
   wasm.blood_free(cntPtr, 8);
 
   const HEADER_FLOATS = 64;
-  const INST_FLOATS = 640 * 24;
+  const INST_FLOATS = 960 * 28;
   const PART_FLOATS = 220 * 12;
   const LIGHT_FLOATS = 8 * 8;
-  const HUD_FLOATS = 160;
+  const HUD_FLOATS = 192;
+  const ENEMY_HUD_FLOATS = 20 * 8;
+  const EVENT_FLOATS = 24 * 6;
+  const SAVE_FLOATS = 32;
 
   const headerPtr = wasm.blood_alloc(HEADER_FLOATS * 4, 16) >>> 0;
   const instPtr = wasm.blood_alloc(INST_FLOATS * 4, 16) >>> 0;
@@ -364,6 +447,81 @@ async function boot() {
   const hudPtr = wasm.blood_alloc(HUD_FLOATS * 4, 16) >>> 0;
   const remoteInPtr = wasm.blood_alloc(25 * 4, 16) >>> 0;
   const pvpOutPtr = wasm.blood_alloc(6 * 4, 16) >>> 0;
+  const enemyHudPtr = wasm.blood_alloc(ENEMY_HUD_FLOATS * 4, 16) >>> 0;
+  const eventPtr = wasm.blood_alloc(EVENT_FLOATS * 4, 16) >>> 0;
+  const savePtr = wasm.blood_alloc(SAVE_FLOATS * 4, 16) >>> 0;
+
+  // ---- Persistent localStorage Auto-Save / Resume Controller (supports v1 24-float & v2 32-float!) ----
+  const readStoredSave = () => {
+    try {
+      const raw = localStorage.getItem(SAVE_STORAGE_KEY);
+      if (!raw) return null;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr) || arr.length < 24) return null;
+      const ver = Number(arr[0]);
+      if (Math.abs(ver - 1) > 0.1 && Math.abs(ver - 2) > 0.1) return null;
+      const hasProgress = (arr[1] > 0) || (arr[5] > 0) || (arr[10] > 0) || (arr[12] > 0) || (arr[14] > 0) || (arr[15] > 0) || (arr[16] > 0) || ((arr[24] || 0) > 0);
+      return hasProgress ? arr.map((n) => (Number.isFinite(Number(n)) ? Number(n) : 0)) : null;
+    } catch {
+      return null;
+    }
+  };
+  let pendingSaveData = readStoredSave();
+  let lastAutoSaveAt = performance.now();
+  let lastSavedKeyHash = "";
+
+  const applyPendingSaveIfAny = () => {
+    if (!pendingSaveData || !wasm.fanren_import_save) return false;
+    const len = Math.min(SAVE_FLOATS, pendingSaveData.length);
+    const buf = new Float32Array(wasm.memory.buffer, savePtr, SAVE_FLOATS);
+    buf.fill(0);
+    buf.set(pendingSaveData.slice(0, len));
+    const ok = wasm.fanren_import_save(worldPtr, savePtr, len) >>> 0;
+    pendingSaveData = null;
+    return ok === 1;
+  };
+  const saveProgressNow = (force = false) => {
+    if (!wasm.fanren_export_save) return false;
+    const written = wasm.fanren_export_save(worldPtr, savePtr, SAVE_FLOATS) >>> 0;
+    if (written < SAVE_FLOATS) return false;
+    const arr = Array.from(new Float32Array(wasm.memory.buffer, savePtr, SAVE_FLOATS)).map((v) => Math.round(v * 100) / 100);
+    const hash = arr.join(",");
+    if (!force && hash === lastSavedKeyHash) return false;
+    lastSavedKeyHash = hash;
+    lastAutoSaveAt = performance.now();
+    try {
+      localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(arr));
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const clearSavedProgress = () => {
+    pendingSaveData = null;
+    lastSavedKeyHash = "";
+    try { localStorage.removeItem(SAVE_STORAGE_KEY); } catch {}
+  };
+  const refreshTitleSaveBanner = () => {
+    const pill = document.getElementById("title-save-pill");
+    const btnStart = document.getElementById("btn-start");
+    const btnNew = document.getElementById("btn-start-new");
+    if (!pill || !btnStart || !btnNew) return;
+    if (pendingSaveData) {
+      const rIdx = Math.min(REALMS.length - 1, Math.max(0, Math.round(pendingSaveData[1])));
+      const stones = Math.round(pendingSaveData[5] || 0);
+      const clr = Math.round(pendingSaveData[12] || 0);
+      const clrCnt = ((clr & 1) ? 1 : 0) + ((clr & 2) ? 1 : 0) + ((clr & 4) ? 1 : 0);
+      pill.textContent = `✦ 洞府存檔：${REALMS[rIdx].zh} · 靈石 ${stones} · 秘境 ${clrCnt}/3`;
+      pill.classList.remove("hidden");
+      btnStart.textContent = "續修仙途 · Continue Cultivation";
+      btnNew.classList.remove("hidden");
+    } else {
+      pill.classList.add("hidden");
+      btnStart.textContent = "踏入仙途 · Enter Cultivation";
+      btnNew.classList.add("hidden");
+    }
+  };
+  refreshTitleSaveBanner();
 
   const audio = new BloodAudioEngine(wasm, module);
 
@@ -444,7 +602,7 @@ async function boot() {
     },
   });
 
-  // Input state
+  // Input state (Desktop FPS Pointer-Lock + Drag Fallback + Mobile Touch)
   const keys = new Set();
   let pulseMask = 0;
   let camDyaw = 0;
@@ -455,6 +613,7 @@ async function boot() {
   let dragButton = 0;
   let lastMx = 0;
   let lastMy = 0;
+  let mouseAttackHeld = false;
 
   const isTypingField = (target) => {
     if (!target || !target.tagName) return false;
@@ -462,22 +621,217 @@ async function boot() {
     return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
   };
 
+  // Mobile & Multi-Touch Environment Detection
+  const isTouchEnv = Boolean(
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
+    (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) < 1024)
+  );
+  if (isTouchEnv) document.body.classList.add("touch-mode");
+
+  // Desktop Fullscreen & FPS Pointer-Lock Controllers (never interferes with mobile touch!)
+  const fpsCrosshairEl = document.getElementById("fps-crosshair");
+  const fpsLockHintEl = document.getElementById("fps-lock-hint");
+  const fullscreenBtn = document.getElementById("btn-fullscreen");
+  const fullscreenLbl = document.getElementById("btn-fullscreen-lbl");
+
+  const isDesktopMode = () => (
+    !document.body.classList.contains("touch-mode") &&
+    !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches) &&
+    window.innerWidth > 960
+  );
+  const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const anyOverlayOrModalOpen = () => {
+    const titleOpen = document.getElementById("title-overlay").classList.contains("visible");
+    const endOpen = document.getElementById("end-overlay").classList.contains("visible");
+    const helpOpen = !document.getElementById("help-modal").classList.contains("hidden");
+    const vrmOpen = !document.getElementById("vrm-modal").classList.contains("hidden");
+    const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
+    const pavOpen = !document.getElementById("pavilion-modal").classList.contains("hidden");
+    const ngOpen = !document.getElementById("nangong-modal").classList.contains("hidden");
+    const p2pOpen = !p2pModal.classList.contains("hidden");
+    const pvpRes = document.getElementById("pvp-result");
+    const pvpResOpen = Boolean(pvpRes && !pvpRes.classList.contains("hidden"));
+    return titleOpen || endOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen || pvpResOpen;
+  };
+  const syncFullscreenUi = () => {
+    const fs = isFullscreen();
+    if (fullscreenBtn) fullscreenBtn.classList.toggle("active", fs);
+    if (fullscreenLbl) fullscreenLbl.textContent = fs ? "退出全螢幕" : "全螢幕";
+  };
+  const requestDesktopFullscreen = (andLockPointer = false) => {
+    if (!isDesktopMode()) return;
+    if (isFullscreen()) {
+      if (andLockPointer) requestFpsPointerLock();
+      return;
+    }
+    const root = document.documentElement;
+    const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!fn) {
+      if (andLockPointer) requestFpsPointerLock();
+      return;
+    }
+    try {
+      const p = fn.call(root, { navigationUI: "hide" });
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          if (andLockPointer) requestFpsPointerLock();
+        }).catch(() => {
+          if (andLockPointer) requestFpsPointerLock();
+        });
+      } else if (andLockPointer) {
+        requestFpsPointerLock();
+      }
+    } catch {
+      if (andLockPointer) requestFpsPointerLock();
+    }
+  };
+  const toggleFullscreen = () => {
+    if (isFullscreen()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) {
+        try {
+          const p = exit.call(document);
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch {}
+      }
+    } else {
+      const root = document.documentElement;
+      const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (fn) {
+        try {
+          const p = fn.call(root, { navigationUI: "hide" });
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch {}
+      }
+    }
+  };
+  const syncFpsUi = () => {
+    const desktop = isDesktopMode();
+    const blocked = anyOverlayOrModalOpen();
+    const locked = document.pointerLockElement === canvas && desktop && !blocked;
+    document.body.classList.toggle("fps-locked", locked);
+    if (!locked) mouseAttackHeld = false;
+    if (fpsCrosshairEl) fpsCrosshairEl.classList.toggle("hidden", !locked);
+    if (fpsLockHintEl) fpsLockHintEl.classList.toggle("hidden", !desktop || blocked || locked);
+  };
+  const requestFpsPointerLock = () => {
+    if (!isDesktopMode() || anyOverlayOrModalOpen() || document.pointerLockElement === canvas) return;
+    if (typeof canvas.requestPointerLock !== "function") return;
+    try {
+      const res = canvas.requestPointerLock();
+      if (res && typeof res.catch === "function") res.catch(() => {});
+    } catch {}
+  };
+  const exitFpsPointerLock = () => {
+    mouseAttackHeld = false;
+    if (document.pointerLockElement && typeof document.exitPointerLock === "function") {
+      try { document.exitPointerLock(); } catch {}
+    }
+  };
+
+  document.addEventListener("fullscreenchange", syncFullscreenUi);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenUi);
+  document.addEventListener("pointerlockchange", () => {
+    if (document.pointerLockElement === canvas) dragging = false;
+    syncFpsUi();
+  });
+  document.addEventListener("pointerlockerror", () => syncFpsUi());
+  window.addEventListener("resize", syncFpsUi);
+  if (fullscreenBtn) {
+    fullscreenBtn.addEventListener("click", () => {
+      audio.init();
+      toggleFullscreen();
+    });
+  }
+
   window.addEventListener("keydown", (e) => {
     if (isTypingField(e.target)) return;
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
+    if (e.code === "Escape") {
+      const helpOpen = !document.getElementById("help-modal").classList.contains("hidden");
+      const vrmOpen = !document.getElementById("vrm-modal").classList.contains("hidden");
+      const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
+      const pavOpen = !document.getElementById("pavilion-modal").classList.contains("hidden");
+      const ngOpen = !document.getElementById("nangong-modal").classList.contains("hidden");
+      const p2pOpen = !p2pModal.classList.contains("hidden");
+      if (helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen) {
+        closeAllModals();
+        syncFpsUi();
+      }
+      return;
+    }
+    if (e.code === "Enter" && document.getElementById("title-overlay").classList.contains("visible")) {
+      audio.init();
+      applyPendingSaveIfAny();
+      pulseMask |= IN_START_GAME;
+      document.getElementById("title-overlay").classList.remove("visible");
+      if (isDesktopMode()) {
+        requestDesktopFullscreen(true);
+      }
+      syncFpsUi();
+      return;
+    }
     keys.add(e.code);
+    if (e.code === "KeyG" && !document.getElementById("title-overlay").classList.contains("visible")) {
+      triggerWorldInteract();
+      return;
+    }
+    if (e.code === "KeyP" && !document.getElementById("title-overlay").classList.contains("visible")) {
+      const pm = document.getElementById("pavilion-modal");
+      const willOpen = pm.classList.contains("hidden");
+      closeAllModals();
+      if (willOpen) {
+        pm.classList.remove("hidden");
+        exitFpsPointerLock();
+      } else if (isDesktopMode()) {
+        requestFpsPointerLock();
+      }
+      syncFpsUi();
+      return;
+    }
     if (e.code === "KeyH" || e.code === "Slash") {
-      document.getElementById("help-modal").classList.toggle("hidden");
+      const hm = document.getElementById("help-modal");
+      const willOpen = hm.classList.contains("hidden");
+      hm.classList.toggle("hidden");
+      if (willOpen) exitFpsPointerLock();
+      syncFpsUi();
     }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("blur", () => {
+    keys.clear();
+    mouseAttackHeld = false;
+    dragging = false;
+  });
 
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
     audio.init();
+    if (document.pointerLockElement === canvas) {
+      // True FPS pointer-locked combat: zero drag latency, hold LMB for rapid flying-sword barrage!
+      if (e.button === 0) {
+        mouseAttackHeld = true;
+        pulseMask |= IN_ATTACK;
+      } else if (e.button === 2) {
+        pulseMask |= IN_SKILL_ARRAY;
+      } else if (e.button === 1) {
+        e.preventDefault();
+        pulseMask |= IN_DASH;
+      }
+      return;
+    }
+    if (isDesktopMode() && !anyOverlayOrModalOpen()) {
+      if (e.button === 0) {
+        requestFpsPointerLock();
+      } else if (e.button === 2) {
+        pulseMask |= IN_SKILL_ARRAY;
+        requestFpsPointerLock();
+        return;
+      }
+    }
+    // Seamless drag-orbit fallback when pointer lock is inactive/unavailable
     dragging = true;
     dragMoved = 0;
     dragButton = e.button;
@@ -485,6 +839,14 @@ async function boot() {
     lastMy = e.clientY;
   });
   window.addEventListener("mousemove", (e) => {
+    if (document.pointerLockElement === canvas) {
+      // Clamp anomalous first-frame pointer-lock spikes for rock-solid FPS mouselook
+      const mx = Math.max(-180, Math.min(180, e.movementX || 0));
+      const my = Math.max(-180, Math.min(180, e.movementY || 0));
+      camDyaw -= mx * 0.0028;
+      camDpitch += my * 0.0024;
+      return;
+    }
     if (!dragging) return;
     const dx = e.clientX - lastMx;
     const dy = e.clientY - lastMy;
@@ -494,7 +856,8 @@ async function boot() {
     camDyaw -= dx * 0.0058;
     camDpitch += dy * 0.0046;
   });
-  window.addEventListener("mouseup", () => {
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 0) mouseAttackHeld = false;
     if (dragging && dragMoved < 8) {
       if (dragButton === 0) pulseMask |= IN_ATTACK;
       else if (dragButton === 2) pulseMask |= IN_SKILL_ARRAY;
@@ -503,15 +866,10 @@ async function boot() {
   });
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    camDzoom += Math.sign(e.deltaY) * 1.1;
+    camDzoom += Math.sign(e.deltaY) * 1.45;
   }, { passive: false });
 
   // Mobile & Multi-Touch Input State (Virtual Joystick + Orbit + Pinch Zoom + Action Pad)
-  const isTouchEnv = Boolean(
-    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
-    (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) < 1024)
-  );
-  if (isTouchEnv) document.body.classList.add("touch-mode");
 
   let joyX = 0;
   let joyY = 0;
@@ -522,6 +880,8 @@ async function boot() {
   // Unlock WebAudio cleanly on first touch on iOS / Android
   window.addEventListener("touchstart", () => {
     document.body.classList.add("touch-mode");
+    exitFpsPointerLock();
+    syncFpsUi();
     audio.init();
   }, { passive: true, once: true });
 
@@ -664,32 +1024,100 @@ async function boot() {
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.closeModal);
       if (target) target.classList.add("hidden");
+      syncFpsUi();
     });
   });
 
   // DOM buttons
+  const pavilionModal = document.getElementById("pavilion-modal");
+  const nangongModal = document.getElementById("nangong-modal");
+  const pavStatusEl = document.getElementById("pav-status");
   const closeAllModals = () => {
     document.getElementById("vrm-modal").classList.add("hidden");
     document.getElementById("help-modal").classList.add("hidden");
     document.getElementById("dungeon-modal").classList.add("hidden");
+    if (pavilionModal) pavilionModal.classList.add("hidden");
+    if (nangongModal) nangongModal.classList.add("hidden");
     p2pModal.classList.add("hidden");
   };
+  let lastInteractKind = 0;
+  const triggerWorldInteract = () => {
+    audio.init();
+    if (!wasm.fanren_interact) return;
+    const res = wasm.fanren_interact(worldPtr) >>> 0;
+    if (res === 1 && nangongModal) {
+      closeAllModals();
+      nangongModal.classList.remove("hidden");
+      exitFpsPointerLock();
+      syncFpsUi();
+    } else if (res === 2 && pavilionModal) {
+      closeAllModals();
+      pavilionModal.classList.remove("hidden");
+      if (pavStatusEl) pavStatusEl.textContent = "🏮 黃楓坊市執事：歡迎韓師弟，靈丹與法寶皆可在此煉製！";
+      exitFpsPointerLock();
+      syncFpsUi();
+    } else if (res === 3) {
+      saveProgressNow(true);
+    }
+  };
+  const interactBtn = document.getElementById("interact-prompt");
+  if (interactBtn) {
+    interactBtn.addEventListener("click", () => triggerWorldInteract());
+  }
+  const btnNangongClaim = document.getElementById("btn-nangong-claim");
+  if (btnNangongClaim) {
+    btnNangongClaim.addEventListener("click", () => {
+      audio.init();
+      const ok = wasm.fanren_claim_nangong ? (wasm.fanren_claim_nangong(worldPtr) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+      }
+    });
+  }
   document.getElementById("btn-start").addEventListener("click", () => {
     audio.init();
+    applyPendingSaveIfAny();
     pulseMask |= IN_START_GAME;
+    document.getElementById("title-overlay").classList.remove("visible");
+    if (isDesktopMode()) {
+      requestDesktopFullscreen(true);
+    }
+    syncFpsUi();
   });
+  const btnStartNew = document.getElementById("btn-start-new");
+  if (btnStartNew) {
+    btnStartNew.addEventListener("click", () => {
+      audio.init();
+      clearSavedProgress();
+      wasm.fanren_init(worldPtr, (Date.now() & 0xffffffff) >>> 0, 1);
+      refreshTitleSaveBanner();
+      document.getElementById("title-overlay").classList.remove("visible");
+      if (isDesktopMode()) requestDesktopFullscreen(true);
+      syncFpsUi();
+    });
+  }
   document.getElementById("btn-start-p2p").addEventListener("click", () => {
     audio.init();
     pulseMask |= IN_START_GAME;
+    document.getElementById("title-overlay").classList.remove("visible");
     closeAllModals();
     p2pModal.classList.remove("hidden");
+    exitFpsPointerLock();
+    if (isDesktopMode()) requestDesktopFullscreen();
+    syncFpsUi();
   });
   document.getElementById("btn-continue").addEventListener("click", () => {
     pulseMask |= IN_START_GAME;
+    document.getElementById("end-overlay").classList.remove("visible");
+    if (isDesktopMode()) requestFpsPointerLock();
+    syncFpsUi();
   });
   document.getElementById("btn-restart").addEventListener("click", () => {
     audio.init();
     pulseMask |= IN_RESTART;
+    document.getElementById("end-overlay").classList.remove("visible");
+    if (isDesktopMode()) requestFpsPointerLock();
+    syncFpsUi();
   });
   document.getElementById("btn-reset-top").addEventListener("click", () => {
     pulseMask |= IN_RESTART;
@@ -701,19 +1129,143 @@ async function boot() {
   document.getElementById("btn-help").addEventListener("click", () => {
     const wasHidden = document.getElementById("help-modal").classList.contains("hidden");
     closeAllModals();
-    if (wasHidden) document.getElementById("help-modal").classList.remove("hidden");
+    if (wasHidden) {
+      document.getElementById("help-modal").classList.remove("hidden");
+      exitFpsPointerLock();
+    }
+    syncFpsUi();
   });
   document.getElementById("btn-dungeons").addEventListener("click", () => {
     audio.init();
     const wasHidden = dungeonModal.classList.contains("hidden");
     closeAllModals();
-    if (wasHidden) dungeonModal.classList.remove("hidden");
+    if (wasHidden) {
+      dungeonModal.classList.remove("hidden");
+      exitFpsPointerLock();
+    }
+    syncFpsUi();
   });
+  const btnPavilion = document.getElementById("btn-pavilion");
+  if (btnPavilion && pavilionModal) {
+    btnPavilion.addEventListener("click", () => {
+      audio.init();
+      const wasHidden = pavilionModal.classList.contains("hidden");
+      closeAllModals();
+      if (wasHidden) {
+        pavilionModal.classList.remove("hidden");
+        exitFpsPointerLock();
+      }
+      syncFpsUi();
+    });
+  }
+  document.querySelectorAll("[data-pav-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const tab = btn.dataset.pavTab;
+      document.querySelectorAll("[data-pav-tab]").forEach((b) => b.classList.toggle("active", b === btn));
+      for (const name of ["alchemy", "forge", "relics", "style"]) {
+        const panel = document.getElementById(`pav-panel-${name}`);
+        if (panel) panel.classList.toggle("hidden", name !== tab);
+      }
+    });
+  });
+  document.querySelectorAll("[data-sky-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const preset = Number(btn.dataset.skyPick) >>> 0;
+      if (wasm.fanren_set_sky_preset) wasm.fanren_set_sky_preset(worldPtr, preset);
+      saveProgressNow(true);
+    });
+  });
+  document.querySelectorAll("[data-aura-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const st = Number(btn.dataset.auraPick) >>> 0;
+      const ok = wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, st) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `⚔ 已幻化飛劍劍意【${AURA_NAMES[st]}】！`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = `【${AURA_NAMES[st]}】尚未解鎖 — 突破境界或破境秘境即可解鎖`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-craft-pill]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const pid = Number(btn.dataset.craftPill) >>> 0;
+      const ok = wasm.fanren_craft_pill ? (wasm.fanren_craft_pill(worldPtr, pid) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `✦ 煉丹成功！已煉得【${PILL_NAMES[pid]}】並自動存檔`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = `靈石或藥材不足，無法煉製【${PILL_NAMES[pid]}】`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-use-pill]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const pid = Number(btn.dataset.usePill) >>> 0;
+      const ok = wasm.fanren_use_pill ? (wasm.fanren_use_pill(worldPtr, pid) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `✦ 已服用【${PILL_NAMES[pid]}】！`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = `【${PILL_NAMES[pid]}】庫存不足或冷卻中`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-upgrade-slot]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const slot = Number(btn.dataset.upgradeSlot) >>> 0;
+      const ok = wasm.fanren_upgrade_artifact ? (wasm.fanren_upgrade_artifact(worldPtr, slot) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `✦ 鍛造成功！【${FORGE_NAMES[slot]}】威力大幅提升並已存檔`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = `靈石不足或【${FORGE_NAMES[slot]}】已達滿階 Lv 5`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-quick-pill]").forEach((btn) => {
+    let lastTs = 0;
+    const fire = () => {
+      audio.init();
+      const pid = Number(btn.dataset.quickPill) | 0;
+      if (pid === 0) pulseMask |= IN_PILL_HEAL;
+      else if (pid === 1) pulseMask |= IN_PILL_BREAK;
+      else if (pid === 2) pulseMask |= IN_PILL_FURY;
+    };
+    btn.addEventListener("touchstart", (e) => { e.preventDefault(); lastTs = performance.now(); fire(); }, { passive: false });
+    btn.addEventListener("click", () => { if (performance.now() - lastTs < 400) return; fire(); });
+  });
+  const btnSaveNow = document.getElementById("btn-save-now");
+  if (btnSaveNow) {
+    btnSaveNow.addEventListener("click", () => {
+      audio.init();
+      const saved = saveProgressNow(true);
+      if (pavStatusEl) pavStatusEl.textContent = saved ? "💾 已將當前修為、靈石、丹藥與法寶存檔至本機！" : "存檔失敗（請檢查瀏覽器儲存權限）";
+    });
+  }
+  const btnClearSave = document.getElementById("btn-clear-save");
+  if (btnClearSave) {
+    btnClearSave.addEventListener("click", () => {
+      audio.init();
+      clearSavedProgress();
+      wasm.fanren_init(worldPtr, (Date.now() & 0xffffffff) >>> 0, 1);
+      if (pavStatusEl) pavStatusEl.textContent = "↻ 已清除舊存檔並重開仙途！";
+    });
+  }
   p2pBtn.addEventListener("click", () => {
     audio.init();
     const wasHidden = p2pModal.classList.contains("hidden");
     closeAllModals();
-    if (wasHidden) p2pModal.classList.remove("hidden");
+    if (wasHidden) {
+      p2pModal.classList.remove("hidden");
+      exitFpsPointerLock();
+    }
+    syncFpsUi();
   });
 
   // P2P Lobby Modal Wiring
@@ -761,14 +1313,23 @@ async function boot() {
       p2pStatusEl.textContent = `加入失敗：${err.message || err}`;
     }
   });
-  document.getElementById("btn-p2p-start-pvp").addEventListener("click", () => p2p.startRound("pvp"));
-  document.getElementById("btn-p2p-start-coop").addEventListener("click", () => p2p.startRound("coop"));
+  document.getElementById("btn-p2p-start-pvp").addEventListener("click", () => {
+    p2p.startRound("pvp");
+    if (isDesktopMode()) { p2pModal.classList.add("hidden"); requestFpsPointerLock(); syncFpsUi(); }
+  });
+  document.getElementById("btn-p2p-start-coop").addEventListener("click", () => {
+    p2p.startRound("coop");
+    if (isDesktopMode()) { p2pModal.classList.add("hidden"); requestFpsPointerLock(); syncFpsUi(); }
+  });
   document.getElementById("btn-p2p-disconnect").addEventListener("click", () => {
     p2p.disconnect();
     if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, 0);
   });
   document.getElementById("btn-pvp-rematch").addEventListener("click", () => {
-    if (p2p.isConnected) p2p.startRound("pvp");
+    if (p2p.isConnected) {
+      p2p.startRound("pvp");
+      if (isDesktopMode()) { el.pvpResult.classList.add("hidden"); requestFpsPointerLock(); syncFpsUi(); }
+    }
   });
   document.getElementById("btn-pvp-leave").addEventListener("click", () => {
     p2p.disconnect();
@@ -826,6 +1387,8 @@ async function boot() {
       const z = Number(btn.dataset.enterZone);
       if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, z);
       dungeonModal.classList.add("hidden");
+      if (isDesktopMode()) requestFpsPointerLock();
+      syncFpsUi();
     });
   });
   document.querySelectorAll("[data-bgm-pick]").forEach((btn) => {
@@ -848,7 +1411,11 @@ async function boot() {
   document.getElementById("btn-vrm").addEventListener("click", () => {
     const wasHidden = vrmModal.classList.contains("hidden");
     closeAllModals();
-    if (wasHidden) vrmModal.classList.remove("hidden");
+    if (wasHidden) {
+      vrmModal.classList.remove("hidden");
+      exitFpsPointerLock();
+    }
+    syncFpsUi();
   });
   const loadCustomVrmFile = async (slot, file) => {
     if (!file) return;
@@ -955,6 +1522,18 @@ async function boot() {
     stepDemo: (frames, mask = 0) => {
       for (let i = 0; i < frames; i++) wasm.fanren_step(worldPtr, 1 / 60, mask, 0, 0, 0);
     },
+    turnCam: (dyaw = 0, dpitch = 0) => {
+      camDyaw += dyaw;
+      camDpitch += dpitch;
+    },
+    zoomCam: (dz = 0) => {
+      camDzoom += dz;
+    },
+    getFpsState: () => ({
+      locked: document.pointerLockElement === canvas,
+      fullscreen: isFullscreen(),
+      desktop: isDesktopMode(),
+    }),
     getHud: () => {
       wasm.fanren_pack_hud(worldPtr, hudPtr, HUD_FLOATS);
       return Array.from(new Float32Array(wasm.memory.buffer, hudPtr, HUD_FLOATS));
@@ -962,6 +1541,35 @@ async function boot() {
     enterZone: (z) => {
       if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, z >>> 0);
     },
+    craftPill: (pid) => (wasm.fanren_craft_pill ? (wasm.fanren_craft_pill(worldPtr, pid >>> 0) >>> 0) : 0),
+    usePill: (pid) => (wasm.fanren_use_pill ? (wasm.fanren_use_pill(worldPtr, pid >>> 0) >>> 0) : 0),
+    upgradeArtifact: (slot) => (wasm.fanren_upgrade_artifact ? (wasm.fanren_upgrade_artifact(worldPtr, slot >>> 0) >>> 0) : 0),
+    saveNow: () => saveProgressNow(true),
+    clearSave: () => clearSavedProgress(),
+    openPavilion: (tab = "alchemy") => {
+      if (!pavilionModal) return;
+      closeAllModals();
+      pavilionModal.classList.remove("hidden");
+      document.querySelectorAll("[data-pav-tab]").forEach((b) => b.classList.toggle("active", b.dataset.pavTab === tab));
+      for (const name of ["alchemy", "forge", "relics", "style"]) {
+        const panel = document.getElementById(`pav-panel-${name}`);
+        if (panel) panel.classList.toggle("hidden", name !== tab);
+      }
+      exitFpsPointerLock();
+      syncFpsUi();
+    },
+    openNangong: () => {
+      if (!nangongModal) return;
+      closeAllModals();
+      nangongModal.classList.remove("hidden");
+      exitFpsPointerLock();
+      syncFpsUi();
+    },
+    claimNangong: () => (wasm.fanren_claim_nangong ? (wasm.fanren_claim_nangong(worldPtr) >>> 0) : 0),
+    interact: () => triggerWorldInteract(),
+    setSkyPreset: (p) => (wasm.fanren_set_sky_preset ? (wasm.fanren_set_sky_preset(worldPtr, p >>> 0) >>> 0) : 0),
+    setAuraStyle: (a) => (wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, a >>> 0) >>> 0) : 0),
+    closeModals: () => { closeAllModals(); syncFpsUi(); },
     audioEngine: audio,
     p2p,
     vrmReady: () => vrmBoot.then(() => ({
@@ -969,6 +1577,8 @@ async function boot() {
       rival: Boolean(renderer.vrm.slots.rival),
       blood_cult: Boolean(renderer.vrm.slots.blood_cult),
       wraith: Boolean(renderer.vrm.slots.wraith),
+      nangong: Boolean(renderer.vrm.slots.nangong),
+      elder: Boolean(renderer.vrm.slots.elder),
     })),
     vrmEngine: renderer.vrm,
   };
@@ -1004,8 +1614,46 @@ async function boot() {
     bossPanel: document.getElementById("boss-panel"),
     bossNameZh: document.getElementById("boss-name-zh"),
     bossNameEn: document.getElementById("boss-name-en"),
+    bossPhaseTag: document.getElementById("boss-phase-tag"),
     bossFill: document.getElementById("boss-fill"),
     bossHpText: document.getElementById("boss-hp-text"),
+    relic1: document.getElementById("relic-1"),
+    relic2: document.getElementById("relic-2"),
+    relic3: document.getElementById("relic-3"),
+    buffSilver: document.getElementById("buff-silver"),
+    buffFury: document.getElementById("buff-fury"),
+    buffWard: document.getElementById("buff-ward"),
+    skyMoodPill: document.getElementById("sky-mood-pill"),
+    interactPrompt: document.getElementById("interact-prompt"),
+    pavChests: document.getElementById("pav-chests"),
+    pavSilverStatus: document.getElementById("pav-silver-status"),
+    nangongQuote: document.getElementById("nangong-quote"),
+    nangongReq: document.getElementById("nangong-req"),
+    nangongReward: document.getElementById("nangong-reward"),
+    btnNangongClaim: document.getElementById("btn-nangong-claim"),
+    qpill0: document.getElementById("qpill-0"),
+    qpill1: document.getElementById("qpill-1"),
+    qpill2: document.getElementById("qpill-2"),
+    pavStones: document.getElementById("pav-stones"),
+    pavHerbs: document.getElementById("pav-herbs"),
+    pavCauldron: document.getElementById("pav-cauldron-note"),
+    pavPill0: document.getElementById("pav-pill-0"),
+    pavPill1: document.getElementById("pav-pill-1"),
+    pavPill2: document.getElementById("pav-pill-2"),
+    pavTier0: document.getElementById("pav-tier-0"),
+    pavTier1: document.getElementById("pav-tier-1"),
+    pavTier2: document.getElementById("pav-tier-2"),
+    pavCost0: document.getElementById("pav-cost-0"),
+    pavCost1: document.getElementById("pav-cost-1"),
+    pavCost2: document.getElementById("pav-cost-2"),
+    pavRelic1: document.getElementById("pav-relic-1"),
+    pavRelic2: document.getElementById("pav-relic-2"),
+    pavRelic3: document.getElementById("pav-relic-3"),
+    pavRtag1: document.getElementById("pav-rtag-1"),
+    pavRtag2: document.getElementById("pav-rtag-2"),
+    pavRtag3: document.getElementById("pav-rtag-3"),
+    pavStatCrits: document.getElementById("pav-stat-crits"),
+    pavStatDodges: document.getElementById("pav-stat-dodges"),
     zonePill: document.getElementById("zone-pill"),
     zoneName: document.getElementById("zone-name"),
     zoneWave: document.getElementById("zone-wave"),
@@ -1042,6 +1690,289 @@ async function boot() {
     minimap: document.getElementById("minimap").getContext("2d"),
   };
 
+  // ---- 3D-Projected Combat Juice Overlay (Floating Damage/Crit Numbers, Overhead Enemy HP Bars & Target Reticle) ----
+  const combatCanvas = document.getElementById("combat-overlay");
+  const combatCtx = combatCanvas ? combatCanvas.getContext("2d") : null;
+  const floatingPopups = [];
+  let combatCw = 0;
+  let combatCh = 0;
+
+  function projectToScreen(vp, x, y, z, w, h) {
+    const cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12];
+    const cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13];
+    const cz = vp[2] * x + vp[6] * y + vp[10] * z + vp[14];
+    const cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15];
+    if (cw <= 0.15) return null;
+    const invW = 1 / cw;
+    const nz = cz * invW;
+    if (nz < -1.05 || nz > 1.02) return null;
+    return {
+      sx: (cx * invW * 0.5 + 0.5) * w,
+      sy: (0.5 - cy * invW * 0.5) * h,
+      depth: cw,
+    };
+  }
+
+  function pushPopupFromEvent(kind, val, x, y, z, aux) {
+    const v = Math.max(1, Math.round(val));
+    let text = `-${v}`;
+    let color = "#eefaf4";
+    let stroke = "rgba(8, 16, 22, 0.92)";
+    let size = 16;
+    let life = 0.88;
+    let rise = 1.45;
+    let big = false;
+    if (kind === 2) {
+      text = `暴擊 ${v}!`;
+      color = "#ffd954";
+      stroke = "rgba(92, 24, 10, 0.96)";
+      size = 23;
+      life = 1.12;
+      rise = 1.95;
+      big = true;
+    } else if (kind === 3) {
+      text = `❄ 碎冰 ${v}`;
+      color = "#6ef0ff";
+      stroke = "rgba(8, 34, 52, 0.95)";
+      size = 19;
+      life = 1.05;
+      rise = 1.7;
+      big = true;
+    } else if (kind === 4) {
+      text = `⚡ 連雷 ${v}`;
+      color = "#e8b4ff";
+      stroke = "rgba(42, 14, 66, 0.95)";
+      size = 18;
+      life = 1.0;
+      rise = 1.7;
+    } else if (kind === 5) {
+      text = `+${v} 氣血`;
+      color = "#54f5a8";
+      size = 17;
+      life = 1.0;
+      rise = 1.6;
+    } else if (kind === 6) {
+      text = aux === 1 ? `+${v} 修為` : `+${v} 靈力`;
+      color = "#7de6ff";
+      size = 17;
+      life = 1.0;
+      rise = 1.6;
+    } else if (kind === 7) {
+      text = `✦ 神行反擊! +${v}靈`;
+      color = "#ffe47a";
+      stroke = "rgba(88, 32, 8, 0.96)";
+      size = 24;
+      life = 1.35;
+      rise = 2.1;
+      big = true;
+    } else if (kind === 8) {
+      text = `+${v} 靈石`;
+      color = "#f6d274";
+      size = 15;
+      life = 1.1;
+      rise = 1.5;
+    } else if (kind === 9) {
+      text = `-${v}`;
+      color = "#ff5a64";
+      stroke = "rgba(46, 6, 12, 0.96)";
+      size = 19;
+      life = 0.95;
+      rise = 1.55;
+    } else if (kind === 10) {
+      text = "🔥 二階狂暴!";
+      color = "#ff8a4c";
+      stroke = "rgba(74, 8, 14, 0.96)";
+      size = 26;
+      life = 1.55;
+      rise = 2.2;
+      big = true;
+    } else if (kind === 11) {
+      text = `🌙 銀月 ${v}`;
+      color = "#b8f0ff";
+      stroke = "rgba(18, 34, 62, 0.96)";
+      size = 18;
+      life = 0.98;
+      rise = 1.75;
+    }
+    floatingPopups.push({
+      text, color, stroke, size, big,
+      x: x + (Math.random() - 0.5) * 0.75,
+      y,
+      z: z + (Math.random() - 0.5) * 0.75,
+      vx: (Math.random() - 0.5) * 0.85,
+      vy: rise,
+      vz: (Math.random() - 0.5) * 0.85,
+      age: 0,
+      life,
+    });
+    if (floatingPopups.length > 48) floatingPopups.splice(0, floatingPopups.length - 48);
+  }
+
+  function renderCombatOverlay(header, hud, enemiesArr, enemyCount, eventsArr, eventCount, dt) {
+    if (!combatCanvas || !combatCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const pw = Math.floor(w * dpr);
+    const ph = Math.floor(h * dpr);
+    if (combatCw !== pw || combatCh !== ph) {
+      combatCw = pw;
+      combatCh = ph;
+      combatCanvas.width = pw;
+      combatCanvas.height = ph;
+    }
+    const ctx = combatCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Ingest new Blood combat events regardless of state
+    for (let i = 0; i < eventCount; i++) {
+      const o = i * 6;
+      pushPopupFromEvent(Math.round(eventsArr[o]), eventsArr[o + 1], eventsArr[o + 2], eventsArr[o + 3], eventsArr[o + 4], Math.round(eventsArr[o + 5]));
+    }
+
+    const state = Math.round(hud[0]);
+    if (state === 0) return;
+
+    // 1. Perfect-Dodge Golden Edge Pulse Vignette
+    const pdFlash = hud[175] || 0;
+    if (pdFlash > 0.02) {
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.28, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      grad.addColorStop(0, "rgba(255, 220, 110, 0)");
+      grad.addColorStop(1, `rgba(255, 212, 92, ${(pdFlash * 0.34).toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    const nowSec = header[51] || 0;
+
+    // 1b. Overworld Friendly NPC Floating Nameplates (南宮婉 & 黃楓坊市執事)
+    const curZoneOv = Math.round(hud[150] || 0);
+    if (curZoneOv === 0) {
+      const npcs = [
+        { name: "🌸 南宮婉 · 掩月宗", x: 5.4, y: 4.35, z: -3.8, col: "#ffc8dc" },
+        { name: "🏮 黃楓坊市執事", x: -5.4, y: 7.05, z: -22.2, col: "#ffe494" },
+      ];
+      ctx.font = "700 12px 'Noto Serif TC', 'PingFang TC', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const npc of npcs) {
+        const pt = projectToScreen(header, npc.x, npc.y, npc.z, w, h);
+        if (!pt || pt.depth > 34) continue;
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = "rgba(8, 14, 20, 0.90)";
+        ctx.strokeText(npc.name, pt.sx, pt.sy);
+        ctx.fillStyle = npc.col;
+        ctx.fillText(npc.name, pt.sx, pt.sy);
+      }
+    }
+
+    // 2. Overhead Enemy HP Bars & Aimed-Target Diamond Reticle
+    for (let i = 0; i < enemyCount; i++) {
+      const o = i * 8;
+      const ek = Math.round(enemiesArr[o + 1]);
+      const ex = enemiesArr[o + 2];
+      const eyTop = enemiesArr[o + 3];
+      const ez = enemiesArr[o + 4];
+      const hp = Math.max(0, enemiesArr[o + 5]);
+      const maxHp = Math.max(1, enemiesArr[o + 6]);
+      const flags = Math.round(enemiesArr[o + 7]);
+      const isAimed = (flags & 1) !== 0;
+      const isFrosted = (flags & 2) !== 0;
+      const isDamaged = (flags & 8) !== 0;
+      const isBoss = ek >= 4;
+
+      // Aimed-target diamond lock-on reticle at enemy torso center
+      if (isAimed) {
+        const centerY = eyTop - (isBoss ? 1.7 : 1.15);
+        const pc = projectToScreen(header, ex, centerY, ez, w, h);
+        if (pc && pc.depth < 48) {
+          const pulse = 1 + Math.sin(nowSec * 9.5) * 0.10;
+          const r = Math.max(13, Math.min(26, (260 / Math.max(6, pc.depth)))) * pulse;
+          ctx.save();
+          ctx.translate(pc.sx, pc.sy);
+          ctx.rotate(Math.PI * 0.25);
+          ctx.strokeStyle = "rgba(255, 224, 118, 0.92)";
+          ctx.lineWidth = 2;
+          ctx.shadowColor = "rgba(60, 232, 181, 0.85)";
+          ctx.shadowBlur = 8;
+          ctx.strokeRect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24);
+          ctx.restore();
+          ctx.fillStyle = "#59f2c8";
+          ctx.beginPath();
+          ctx.arc(pc.sx, pc.sy, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Compact overhead HP bar for regular enemies when aimed, damaged, or frosted
+      if (!isBoss && (isAimed || isDamaged || isFrosted)) {
+        const pt = projectToScreen(header, ex, eyTop + 0.28, ez, w, h);
+        if (pt && pt.depth < 44) {
+          const bw = isAimed ? 66 : 52;
+          const bh = isAimed ? 6 : 5;
+          const bx = pt.sx - bw * 0.5;
+          const by = pt.sy - bh;
+          const ratio = Math.max(0, Math.min(1, hp / maxHp));
+          if (isAimed || isFrosted) {
+            const label = (isFrosted ? "❄ " : "") + (ENEMY_SHORT_NAMES[ek] || "妖魔");
+            ctx.font = "600 11px 'Noto Serif TC', 'Songti TC', serif";
+            ctx.textAlign = "center";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "rgba(6, 12, 18, 0.88)";
+            ctx.strokeText(label, pt.sx, by - 4);
+            ctx.fillStyle = isFrosted ? "#86f3ff" : "#ffe9b8";
+            ctx.fillText(label, pt.sx, by - 4);
+          }
+          ctx.fillStyle = "rgba(8, 14, 20, 0.80)";
+          ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+          ctx.fillStyle = isFrosted ? "#4ce4ff" : (ratio > 0.35 ? "#ea4b42" : "#ff923a");
+          ctx.fillRect(bx, by, bw * ratio, bh);
+          ctx.strokeStyle = isAimed ? "rgba(255, 224, 122, 0.85)" : "rgba(255, 255, 255, 0.22)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+        }
+      }
+    }
+
+    // 3. 3D-Projected Floating Combat Text Popups
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = floatingPopups.length - 1; i >= 0; i--) {
+      const p = floatingPopups[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        floatingPopups.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vy *= Math.max(0.2, 1 - dt * 1.4);
+
+      const proj = projectToScreen(header, p.x, p.y, p.z, w, h);
+      if (!proj) continue;
+      const t = p.age / p.life;
+      const alpha = t < 0.14 ? t / 0.14 : (t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1);
+      const popScale = p.big
+        ? (t < 0.14 ? 0.7 + (t / 0.14) * 0.62 : Math.max(1.0, 1.32 - (t - 0.14) * 1.1))
+        : (t < 0.12 ? 0.82 + (t / 0.12) * 0.24 : 1.0);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(proj.sx, proj.sy);
+      ctx.scale(popScale, popScale);
+      ctx.font = `800 ${p.size}px 'Noto Serif TC', 'PingFang TC', system-ui, sans-serif`;
+      ctx.lineWidth = p.big ? 4.2 : 3.2;
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = p.stroke;
+      ctx.strokeText(p.text, 0, 0);
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
   function setCd(node, sec) {
     if (sec > 0.08) {
       node.classList.add("on");
@@ -1055,7 +1986,7 @@ async function boot() {
     const ctx = el.minimap;
     const W = 144, H = 144, cx = 72, cy = 72;
     const zone = Math.round(hud[150] || 0);
-    const scale = zone === 0 ? 0.88 : 1.72;
+    const scale = zone === 0 ? 0.88 : (zone === 4 ? 1.72 : 0.98);
     ctx.clearRect(0, 0, W, H);
 
     // Compass rings
@@ -1086,11 +2017,32 @@ async function boot() {
       // Taiji Altar
       ctx.fillStyle = "#3ce8b5";
       ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
-    } else {
-      // Circular Dungeon Sanctuary perimeter
-      ctx.strokeStyle = zone === 1 ? "rgba(80, 225, 255, 0.55)" : zone === 2 ? "rgba(235, 72, 118, 0.55)" : "rgba(255, 212, 88, 0.60)";
+    } else if (zone === 4) {
+      // Circular PvP Duel Arena perimeter (r = 33)
+      ctx.strokeStyle = "rgba(255, 212, 88, 0.60)";
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx, cy, 33 * scale, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      // Enlarged 120m Multi-Wing Secret-Realm Citadel (r = 60, Inner Court, North Boss Dais, East/West Wing Sanctuaries!)
+      const accent = zone === 1 ? "rgba(80, 225, 255, 0.62)" : zone === 2 ? "rgba(240, 74, 126, 0.62)" : "rgba(255, 214, 92, 0.64)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(cx, cy, 60 * scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, 22.5 * scale, 0, Math.PI * 2); ctx.stroke();
+      // East & West Wing Spirit Sanctuaries (±42, 0)
+      for (const sx of [-42, 42]) {
+        const [wx, wz] = toMap(sx, 0);
+        ctx.fillStyle = "rgba(60, 232, 181, 0.30)";
+        ctx.strokeStyle = "#3ce8b5";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(wx, wz, 8.2 * scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // Elevated Northern Sovereign Boss Dais (0, -44)
+      const [nx, nz] = toMap(0, -44);
+      ctx.fillStyle = zone === 1 ? "rgba(72, 218, 255, 0.45)" : zone === 2 ? "rgba(255, 62, 108, 0.45)" : "rgba(255, 212, 82, 0.48)";
+      ctx.fillRect(nx - 6.5, nz - 5.0, 13, 10);
     }
 
     // Blips from Blood HUD buffer
@@ -1132,6 +2084,22 @@ async function boot() {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (kind === 9) {
+        // Unopened Ancient Spirit Treasure Chest (golden square)
+        ctx.fillStyle = "#ffd954";
+        ctx.strokeStyle = "#4b2c08";
+        ctx.lineWidth = 1;
+        ctx.fillRect(mx - 2.6, mz - 2.6, 5.2, 5.2);
+        ctx.strokeRect(mx - 2.6, mz - 2.6, 5.2, 5.2);
+      } else if (kind === 10) {
+        // Friendly Xianxia NPC (rose-gold glowing circle)
+        ctx.fillStyle = "#ff9ec4";
+        ctx.strokeStyle = "#fff4dd";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(mx, mz, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
     }
 
@@ -1163,6 +2131,7 @@ async function boot() {
     el.hud.classList.toggle("hidden", isTitle);
 
     if (isVictory || isDefeated) {
+      exitFpsPointerLock();
       el.endSeal.textContent = isVictory ? "飛升靈界 · IMMORTAL ASCENSION" : "道消身隕 · FALLEN";
       el.endTitle.textContent = isVictory ? "化神大圓滿" : "魂歸血色禁地";
       el.endDesc.textContent = isVictory
@@ -1197,17 +2166,153 @@ async function boot() {
     el.bottleText.textContent = `${Math.round(bottle)}%`;
     el.bottleFill.style.width = `${bottle}%`;
 
-    el.stonesVal.textContent = String(Math.round(hud[9]));
-    el.herbsVal.textContent = String(Math.round(hud[21]));
+    const stonesNow = Math.round(hud[9]);
+    const herbStock = Math.round(hud[164] || 0);
+    el.stonesVal.textContent = String(stonesNow);
+    el.herbsVal.textContent = String(herbStock);
     el.slainVal.textContent = String(Math.round(hud[22]));
     el.scoreVal.textContent = String(Math.round(hud[20]));
 
-    el.btnBreak.classList.toggle("hidden", hud[24] < 0.5);
-    el.altarPill.classList.toggle("hidden", hud[39] < 0.5);
+    // Relics, Buff Chips, Quick Pills & Pavilion Live Sync
+    const relicMask = Math.round(hud[173] || 0);
+    const hasIce = (relicMask & 1) !== 0;
+    const hasCauldron = (relicMask & 2) !== 0;
+    const hasOrb = (relicMask & 4) !== 0;
+    if (el.relic1) el.relic1.classList.toggle("unlocked", hasIce);
+    if (el.relic2) el.relic2.classList.toggle("unlocked", hasCauldron);
+    if (el.relic3) el.relic3.classList.toggle("unlocked", hasOrb);
 
-    // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses!)
+    const furySec = hud[168] || 0;
+    const silverOn = (hud[183] || 0) > 0.5;
+    if (el.buffSilver) el.buffSilver.classList.toggle("hidden", !silverOn);
+    if (el.buffFury) {
+      el.buffFury.classList.toggle("hidden", furySec <= 0.1);
+      if (furySec > 0.1) el.buffFury.textContent = `🔥 狂暴 ${Math.ceil(furySec)}s`;
+    }
+    if (el.buffWard) el.buffWard.classList.toggle("hidden", (hud[169] || 0) < 0.5);
+
+    // Milestone 2: Dynamic Atmosphere Mood Pill, Floating Interact Prompt, Nangong Dialogue & Pavilion Style Sync
+    const interactKind = Math.round(hud[180] || 0);
+    lastInteractKind = interactKind;
+    if (el.interactPrompt) {
+      const showPrompt = interactKind > 0 && !anyOverlayOrModalOpen();
+      el.interactPrompt.classList.toggle("hidden", !showPrompt);
+      if (showPrompt) {
+        el.interactPrompt.textContent = interactKind === 1
+          ? "🌸 [G] 與【南宮婉】對話 · Talk"
+          : interactKind === 2
+          ? "🏮 [G] 進入【黃楓坊市】煉丹鍛寶 · Pavilion"
+          : "🗝 [G] 開啟【古修洞府寶箱】· Open Chest";
+      }
+    }
+    const dayPhase = hud[187] || 0.56;
+    const skyPreset = Math.round(hud[188] || 0);
+    const rainVal = hud[189] || 0;
+    const chestsCount = Math.round(hud[190] || 0);
+    if (el.skyMoodPill) {
+      const moodTxt = rainVal > 0.3
+        ? "🌧 靈雨"
+        : dayPhase < 0.25
+        ? "🌅 晨曦"
+        : dayPhase < 0.50
+        ? "☀ 晴空"
+        : dayPhase < 0.75
+        ? "🍁 楓霞"
+        : "🌙 霜月";
+      el.skyMoodPill.textContent = `${moodTxt} · 寶箱 ${chestsCount}/8`;
+    }
+    const ngStage = Math.min(3, Math.max(0, Math.round(hud[184] || 0)));
+    if (nangongModal && !nangongModal.classList.contains("hidden")) {
+      const info = NANGONG_STAGES[ngStage];
+      if (el.nangongQuote) el.nangongQuote.textContent = info.quote;
+      if (el.nangongReq) el.nangongReq.textContent = info.req;
+      if (el.nangongReward) el.nangongReward.textContent = info.reward;
+      if (el.btnNangongClaim) {
+        el.btnNangongClaim.textContent = info.btn;
+        const canClaim = ngStage === 0
+          || (ngStage === 1 && (hud[22] >= 2 || hud[21] >= 2 || hud[7] >= 1))
+          || (ngStage === 2 && (hud[7] >= 3 || hud[23] >= 1 || Math.round(hud[153] || 0) > 0));
+        el.btnNangongClaim.disabled = !canClaim;
+        el.btnNangongClaim.style.opacity = canClaim ? "1" : "0.52";
+      }
+    }
+
+    const p0 = Math.round(hud[165] || 0);
+    const p1 = Math.round(hud[166] || 0);
+    const p2 = Math.round(hud[167] || 0);
+    const qCounts = [p0, p1, p2];
+    [el.qpill0, el.qpill1, el.qpill2].forEach((node, idx) => {
+      if (!node) return;
+      node.textContent = String(qCounts[idx]);
+      if (node.parentElement) node.parentElement.classList.toggle("empty", qCounts[idx] <= 0);
+    });
+    if (pavilionModal && !pavilionModal.classList.contains("hidden")) {
+      if (el.pavStones) el.pavStones.textContent = String(stonesNow);
+      if (el.pavHerbs) el.pavHerbs.textContent = String(herbStock);
+      if (el.pavCauldron) el.pavCauldron.classList.toggle("hidden", !hasCauldron);
+      if (el.pavPill0) el.pavPill0.textContent = `持有 ${p0}`;
+      if (el.pavPill1) el.pavPill1.textContent = `持有 ${p1}`;
+      if (el.pavPill2) el.pavPill2.textContent = `持有 ${p2}`;
+      const tiers = [Math.round(hud[170] || 0), Math.round(hud[171] || 0), Math.round(hud[172] || 0)];
+      const tierEls = [el.pavTier0, el.pavTier1, el.pavTier2];
+      const costEls = [el.pavCost0, el.pavCost1, el.pavCost2];
+      for (let s = 0; s < 3; s++) {
+        if (tierEls[s]) tierEls[s].textContent = `Lv ${tiers[s]} / 5`;
+        if (costEls[s]) costEls[s].textContent = tiers[s] >= 5 ? "已滿階 MAX" : `${18 + tiers[s] * 22} 靈石`;
+      }
+      const rUnlocked = [hasIce, hasCauldron, hasOrb];
+      const rCards = [el.pavRelic1, el.pavRelic2, el.pavRelic3];
+      const rTags = [el.pavRtag1, el.pavRtag2, el.pavRtag3];
+      for (let r = 0; r < 3; r++) {
+        if (rCards[r]) rCards[r].classList.toggle("unlocked", rUnlocked[r]);
+        if (rTags[r]) {
+          rTags[r].classList.toggle("cleared", rUnlocked[r]);
+          rTags[r].textContent = rUnlocked[r] ? "✓ 已解鎖" : "未解鎖";
+        }
+      }
+      if (el.pavStatCrits) el.pavStatCrits.textContent = String(Math.round(hud[179] || 0));
+      if (el.pavStatDodges) el.pavStatDodges.textContent = String(Math.round(hud[178] || 0));
+      // Sync 天象與劍意 (Style) tab
+      document.querySelectorAll("[data-sky-pick]").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.skyPick) === skyPreset);
+      });
+      const auraCur = Math.round(hud[185] || 0);
+      const auraMask = Math.round(hud[186] || 1);
+      const auraHints = ["預設解鎖", "築基期解鎖", "虛天冰殿解鎖", "斬殺魔尊解鎖"];
+      for (let a = 0; a < 4; a++) {
+        const card = document.getElementById(`aura-card-${a}`);
+        const tag = document.getElementById(`aura-tag-${a}`);
+        const unlocked = (auraMask & (1 << a)) !== 0;
+        if (card) {
+          card.classList.toggle("locked", !unlocked);
+          card.classList.toggle("active", unlocked && auraCur === a);
+        }
+        if (tag) {
+          tag.textContent = !unlocked ? auraHints[a] : (auraCur === a ? "✦ 已裝備" : "點擊幻化");
+        }
+      }
+      if (el.pavChests) el.pavChests.textContent = `${chestsCount} / 8`;
+      if (el.pavSilverStatus) {
+        el.pavSilverStatus.textContent = silverOn ? "✦ 已覺醒 · 隨行施放月華靈彈" : "未覺醒（對話南宮婉或達煉氣大圓滿）";
+      }
+    }
+
+    el.btnBreak.classList.toggle("hidden", hud[24] < 0.5);
+    const inWingOrAltar = hud[39] >= 0.5;
+    el.altarPill.classList.toggle("hidden", !inWingOrAltar);
+    if (inWingOrAltar) {
+      const zNow = Math.round(hud[150] || 0);
+      el.altarPill.textContent = zNow >= 1 && zNow <= 3
+        ? "✦ 東西靈脈陣眼 · 氣血靈力恢復 2.2×"
+        : "太極聚靈陣 · 打坐修煉 2.5×";
+    }
+
+    // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses + Phase 2 Enrage!)
     const bossOn = hud[36] > 0.5;
+    const bossPhase2 = bossOn && (hud[174] || 0) >= 1.5;
     el.bossPanel.classList.toggle("hidden", !bossOn);
+    el.bossPanel.classList.toggle("phase2", bossPhase2);
+    if (el.bossPhaseTag) el.bossPhaseTag.classList.toggle("hidden", !bossPhase2);
     if (bossOn) {
       const bKind = Math.round(hud[155] || 1);
       const bInfo = BOSS_INFO[bKind] || BOSS_INFO[1];
@@ -1272,6 +2377,7 @@ async function boot() {
       const showRes = netOn && isPvpMode && (matchState === 3 || matchState === 4);
       el.pvpResult.classList.toggle("hidden", !showRes);
       if (showRes) {
+        exitFpsPointerLock();
         const won = matchState === 3;
         el.pvpResultTitle.textContent = won ? "🏆 論劍獲勝！" : "⚔ 惜敗一招！";
         el.pvpResultSub.textContent = won
@@ -1337,6 +2443,8 @@ async function boot() {
     if (el.btnMDescend) el.btnMDescend.classList.toggle("hidden", !isFlying);
     if (el.lblMJump) el.lblMJump.textContent = isFlying ? "上升" : "跳躍";
 
+    if (fpsCrosshairEl) fpsCrosshairEl.classList.toggle("firing", (hud[40] || 0) > 0.05);
+    syncFpsUi();
     drawMinimap(hud);
   }
 
@@ -1370,11 +2478,14 @@ async function boot() {
     if (keys.has("Space") || touchJumpHeld) buttons |= IN_JUMP;
     if (keys.has("KeyX") || keys.has("ControlLeft") || keys.has("ControlRight") || touchDescendHeld) buttons |= IN_DESCEND;
     if (keys.has("ShiftLeft") || keys.has("ShiftRight")) buttons |= IN_DASH;
-    if (keys.has("KeyJ")) buttons |= IN_ATTACK;
+    if (keys.has("KeyJ") || mouseAttackHeld) buttons |= IN_ATTACK;
     if (keys.has("Digit1") || keys.has("KeyK")) buttons |= IN_SKILL_ARRAY;
     if (keys.has("Digit2") || keys.has("KeyL")) buttons |= IN_SKILL_THUNDER;
     if (keys.has("Digit3") || keys.has("KeyU")) buttons |= IN_SKILL_BOTTLE;
     if (keys.has("Digit4") || keys.has("KeyI")) buttons |= IN_SKILL_SHIELD;
+    if (keys.has("Digit5")) buttons |= IN_PILL_HEAL;
+    if (keys.has("Digit6")) buttons |= IN_PILL_BREAK;
+    if (keys.has("Digit7")) buttons |= IN_PILL_FURY;
     if (keys.has("KeyF")) buttons |= IN_TOGGLE_FLIGHT;
     if (keys.has("KeyC")) buttons |= IN_TOGGLE_MEDITATE;
     if (keys.has("KeyB")) buttons |= IN_BREAKTHROUGH;
@@ -1408,6 +2519,12 @@ async function boot() {
       lightPtr, LIGHT_FLOATS,
     );
     wasm.fanren_pack_hud(worldPtr, hudPtr, HUD_FLOATS);
+    const enemyHudCount = wasm.fanren_pack_enemies
+      ? (wasm.fanren_pack_enemies(worldPtr, enemyHudPtr, ENEMY_HUD_FLOATS) >>> 0)
+      : 0;
+    const combatEvCount = wasm.fanren_consume_events
+      ? (wasm.fanren_consume_events(worldPtr, eventPtr, EVENT_FLOATS) >>> 0)
+      : 0;
 
     const mem = wasm.memory.buffer;
     const header = new Float32Array(mem, headerPtr, HEADER_FLOATS);
@@ -1415,6 +2532,8 @@ async function boot() {
     const particles = new Float32Array(mem, partPtr, PART_FLOATS);
     const lights = new Float32Array(mem, lightPtr, LIGHT_FLOATS);
     const hud = new Float32Array(mem, hudPtr, HUD_FLOATS);
+    const enemiesHud = new Float32Array(mem, enemyHudPtr, ENEMY_HUD_FLOATS);
+    const combatEvents = new Float32Array(mem, eventPtr, EVENT_FLOATS);
 
     // 3. Broadcast local cultivator state over WebRTC DataChannel (~28 Hz) & sync Co-op dungeon transitions!
     const px = header[58], py = header[59], pz = header[60];
@@ -1459,8 +2578,19 @@ async function boot() {
       hitFlash: hud[41],
       arrayActive: hud[42] > 0.5,
       dashing: hud[43] > 0.02,
+      castSkill: Math.round(hud[160] || 0),
+      castProgress: hud[161] || 0,
+      attackSeq: Math.round(hud[162] || 0),
     }, p2p.isConnected ? p2p.getRemoteVrmState() : null);
+    renderCombatOverlay(header, hud, enemiesHud, enemyHudCount, combatEvents, combatEvCount, dt);
     updateHud(hud);
+
+    // Periodic localStorage auto-save during active single-player / co-op cultivation (never overwrite during PvP duel)
+    const stNow = Math.round(hud[0]);
+    const isPvpZone = curZone === 4 || (hud[139] > 0.5 && p2p.isConnected);
+    if ((stNow === 1 || stNow === 2) && !isPvpZone && now - lastAutoSaveAt > 4000) {
+      saveProgressNow(false);
+    }
 
     requestAnimationFrame(frame);
   }

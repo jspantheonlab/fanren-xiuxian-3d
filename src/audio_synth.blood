@@ -59,7 +59,7 @@ priv fn temple_bell(t: f32, freq: f32) -> f32 {
     (p1 + p2 + p3 + p4) * att
 }
 
-/// Synthesizes one of 13 Xianxia sound effects (`sfx_id` 0..12) into `out` at `sample_rate` Hz.
+/// Synthesizes one of 18 Xianxia sound effects (`sfx_id` 0..17) into `out` at `sample_rate` Hz.
 /// Returns the number of PCM samples written.
 pub fn synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
     let sr = if sample_rate < 8000.0f32 { 22050.0f32 } else { sample_rate }
@@ -76,7 +76,12 @@ pub fn synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
         9 => 0.92f32, // Ink-Blood Dragon roar (墨蛟怒吼)
         10 => 0.38f32, // Sword flight / wind dash whoosh (御劍破空)
         11 => 1.15f32, // Spatial Rift Dungeon Portal Warp (空間傳送陣)
-        _ => 1.75f32, // Dungeon Clear Celestial Fanfare (秘境破境天音)
+        12 => 1.75f32, // Dungeon Clear Celestial Fanfare (秘境破境天音)
+        13 => 0.32f32, // Critical Sword Strike metallic jade ring (暴擊劍鳴)
+        14 => 0.65f32, // Perfect-Dodge time-slow celestial chime (神行反擊)
+        15 => 0.78f32, // Alchemy / Artifact Forge harmonic bell (煉丹煉器)
+        16 => 1.15f32, // Ancient Spirit Treasure Chest fanfare (開啟古修寶箱)
+        _ => 0.62f32, // NPC Guzheng greeting chord (仙緣對話)
     }
     let want = (dur * sr).to_u64()
     let n = if want < out.len() { want } else { out.len() }
@@ -163,7 +168,7 @@ pub fn synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
                 let bells = jade_chime(t, 587.33) * 0.26f32 + jade_chime(t - 0.18f32, 880.0) * 0.28f32 + jade_chime(t - 0.36f32, 1174.66) * 0.30f32
                 (vortex * env + bells) * 0.78f32
             },
-            _ => {
+            12 => {
                 // Triumphant Secret-Realm Clear Celestial Fanfare (pentatonic ascending jade bells + temple gong)
                 let gong = temple_bell(t, 146.83) * 0.45f32
                 let arp = jade_chime(t, 587.33) * 0.24f32
@@ -172,6 +177,42 @@ pub fn synth_sfx(sfx_id: u32, sample_rate: f32, mut out: [f32]) -> u32 {
                     + jade_chime(t - 0.42f32, 1174.66) * 0.32f32
                     + guzheng_note(t - 0.56f32, 1479.98, 1.6, 0.02) * 0.24f32
                 (gong + arp) * 0.80f32
+            },
+            13 => {
+                // Crisp Golden-Jade Critical Hit sword clang + high crystalline ring
+                let thump = std.f32.sin(TAU * (360.0f32 * std.f32.exp(-t * 18.0f32) + 110.0f32) * t) * std.f32.exp(-t * 16.0f32)
+                let ring = jade_chime(t, 1318.51) * 0.55f32 + jade_chime(t - 0.025f32, 1760.0) * 0.45f32
+                (thump * 0.48f32 + ring * 0.65f32 + noise * std.f32.exp(-t * 42.0f32) * 0.22f32) * 0.78f32
+            },
+            14 => {
+                // Perfect-Dodge (神行反擊) resonant time-dilation wind-bell shimmer
+                let env = std.f32.sin(PI * clampf(t / dur, 0.0, 1.0))
+                let sweep = std.f32.sin(TAU * (680.0f32 - 340.0f32 * t) * t) * 0.30f32 * env
+                let chime = jade_chime(t, 1046.50) * 0.45f32 + jade_chime(t - 0.08f32, 1567.98) * 0.48f32 + temple_bell(t, 523.25) * 0.22f32
+                (sweep + chime) * 0.76f32
+            },
+            15 => {
+                // Alchemy Furnace & Artifact Forge harmonic jade-bronze chime
+                let bell = temple_bell(t, 392.0) * 0.36f32
+                let notes = guzheng_note(t, 587.33, 3.0, 0.025) * 0.34f32
+                    + jade_chime(t - 0.11f32, 880.0) * 0.34f32
+                    + jade_chime(t - 0.22f32, 1174.66) * 0.36f32
+                (bell + notes) * 0.78f32
+            },
+            16 => {
+                // Ancient Spirit Treasure Chest (古修寶箱) joyful ascending pentatonic jade fanfare
+                let bell = temple_bell(t, 293.66) * 0.34f32
+                let arp = jade_chime(t, 587.33) * 0.30f32
+                    + jade_chime(t - 0.08f32, 739.99) * 0.32f32
+                    + jade_chime(t - 0.16f32, 880.00) * 0.34f32
+                    + jade_chime(t - 0.26f32, 1174.66) * 0.38f32
+                    + jade_chime(t - 0.36f32, 1479.98) * 0.34f32
+                (bell + arp) * 0.76f32
+            },
+            _ => {
+                // Warm Guzheng two-string Xianxia NPC greeting
+                (guzheng_note(t, 440.0, 3.4, 0.018) * 0.44f32
+                    + guzheng_note(t - 0.09f32, 659.25, 3.0, 0.022) * 0.46f32) * 0.76f32
             },
         }
         out[i] = clampf(soft_clip(s), -0.98, 0.98)

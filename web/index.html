@@ -12,6 +12,7 @@
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
+  <canvas id="combat-overlay" class="combat-overlay" aria-hidden="true"></canvas>
 
   <!-- Title Overlay (floats over live 3D orbiting Xianxia world) -->
   <div id="title-overlay" class="overlay visible">
@@ -23,17 +24,20 @@
         化身黃楓谷修士<strong>韓立</strong>，御<strong>青竹蜂雲劍</strong>與<strong>大庚劍陣</strong>，踏遍<strong>玄舟</strong>與<strong>血禁</strong>，<br />
         催動<strong>掌天瓶</strong>與<strong>辟邪神雷</strong>，直破<strong>墨蛟王</strong>，渡九霄天劫、飛升靈界！
       </p>
+      <div id="title-save-pill" class="title-save-pill hidden"></div>
       <div class="title-actions">
         <button id="btn-start" class="jade-btn primary-btn">踏入仙途 · Enter Cultivation</button>
+        <button id="btn-start-new" class="jade-btn hidden">↻ 新開仙途 · New Save</button>
         <button id="btn-start-p2p" class="jade-btn pvp-entry-btn">⚔ 天南論劍 · P2P 聯機對戰</button>
       </div>
       <div class="title-hints desktop-only">
         <span><b>WASD</b> 移動</span>
-        <span><b>滑鼠拖曳 / Q E</b> 轉動視角</span>
-        <span><b>左鍵 / J</b> 青竹飛劍</span>
-        <span><b>F / 雙擊空白</b> 御劍飛行</span>
-        <span><b>C</b> 打坐吐納</span>
-        <span><b>1 2 3 4</b> 仙術法寶</span>
+        <span><b>滑鼠移動</b> FPS 視角準星</span>
+        <span><b>左鍵 / 右鍵</b> 飛劍斬 / 大庚劍陣</span>
+        <span><b>Shift</b> 神行步 (精準閃避反擊)</span>
+        <span><b>P</b> 洞府坊市 (煉丹 / 煉器)</span>
+        <span><b>5 6 7</b> 丹藥快用</span>
+        <span><b>1 2 3 4 · F · C</b> 仙術御劍</span>
       </div>
       <div class="title-hints touch-only">
         <span><b>左搖桿</b> 移動</span>
@@ -60,50 +64,6 @@
 
   <!-- Live In-Game Calligraphic HUD -->
   <div id="hud" class="hud hidden">
-    <!-- Top Left: Realm Seal & Vital Bars -->
-    <div class="hud-panel panel-tl">
-      <div class="realm-row">
-        <div class="realm-seal" id="realm-seal">煉氣</div>
-        <div class="realm-info">
-          <div class="realm-name" id="realm-name">煉氣一層</div>
-          <div class="realm-en" id="realm-en">Qi Condensation I</div>
-        </div>
-        <div class="sword-badge" title="青竹蜂雲劍數量">
-          <span class="badge-icon">⚔</span>
-          <span id="sword-count">4</span>
-        </div>
-      </div>
-
-      <div class="bar-group">
-        <div class="bar-label"><span>氣血 HP</span><span id="hp-text">140 / 140</span></div>
-        <div class="bar-track"><div id="hp-fill" class="bar-fill fill-hp"></div></div>
-      </div>
-      <div class="bar-group">
-        <div class="bar-label"><span>靈力 Qi</span><span id="qi-text">100 / 100</span></div>
-        <div class="bar-track"><div id="qi-fill" class="bar-fill fill-qi"></div></div>
-      </div>
-      <div class="bar-group">
-        <div class="bar-label"><span>修為 XP</span><span id="xp-text">0 / 100</span></div>
-        <div class="bar-track"><div id="xp-fill" class="bar-fill fill-xp"></div></div>
-      </div>
-      <div class="bar-group">
-        <div class="bar-label"><span>掌天瓶靈液 Bottle</span><span id="bottle-text">65%</span></div>
-        <div class="bar-track"><div id="bottle-fill" class="bar-fill fill-bottle"></div></div>
-      </div>
-
-      <div class="mini-stats">
-        <span>靈石 <b id="stones-val">0</b></span>
-        <span>靈草 <b id="herbs-val">0</b></span>
-        <span>斬妖 <b id="slain-val">0</b></span>
-        <span>道果 <b id="score-val">0</b></span>
-      </div>
-
-      <button id="btn-breakthrough" class="breakthrough-btn hidden">
-        ⚡ 破境渡劫 · BREAKTHROUGH [B]
-      </button>
-      <div id="altar-pill" class="status-pill hidden">太極聚靈陣 · 打坐修煉 2.5×</div>
-    </div>
-
     <!-- Top Center: Zone/Wave Pill, Boss Bar, Tribulation Bar & Calligraphic Notice -->
     <div class="panel-tc">
       <div id="pvp-hud" class="pvp-hud hidden">
@@ -147,7 +107,11 @@
       </div>
 
       <div id="boss-panel" class="boss-panel hidden">
-        <div class="boss-title"><strong id="boss-name-zh">血禁魔尊 · 墨蛟王</strong> <span id="boss-name-en">Ink-Blood Dragon Sovereign</span></div>
+        <div class="boss-title">
+          <strong id="boss-name-zh">血禁魔尊 · 墨蛟王</strong>
+          <span id="boss-name-en">Ink-Blood Dragon Sovereign</span>
+          <em id="boss-phase-tag" class="boss-phase-tag hidden">二階狂暴 · PHASE II</em>
+        </div>
         <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
         <div id="boss-hp-text" class="boss-hp-text">920 / 920</div>
       </div>
@@ -169,8 +133,9 @@
           <span class="dot-altar">靈台</span>
           <span class="dot-herb">靈草</span>
           <span class="dot-enemy">妖魔</span>
-          <span class="dot-boss">蛟王</span>
+          <span class="dot-chest">寶箱</span>
         </div>
+        <div id="sky-mood-pill" class="sky-mood-pill">🍁 楓霞 · 寶箱 0/8</div>
       </div>
       <div class="hud-panel quest-card">
         <div class="quest-head">仙途玉簡 · DAOIST SCROLL</div>
@@ -178,12 +143,14 @@
         <div id="quest-en" class="quest-en">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</div>
       </div>
       <div class="tool-row">
+        <button id="btn-pavilion" class="tool-btn tool-btn-pavilion" title="洞府坊市：煉丹、煉器強化與法寶圖鑑 [P]">🏮 坊市 <span>[P]</span></button>
         <button id="btn-dungeons" class="tool-btn tool-btn-feature" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">⛩ 秘境 <span id="dungeon-prog">0/3</span></button>
         <button id="btn-p2p" class="tool-btn tool-btn-pvp" title="WebRTC P2P 雙人論劍對決與協力秘境共修">⚔ 論劍 <span id="p2p-btn-badge">P2P</span></button>
-        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (四曲動態切換)">🔊 仙音</button>
+        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (六曲動態切換)">🔊 仙音</button>
         <button id="btn-vrm" class="tool-btn" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">👤 角色</button>
         <button id="btn-help" class="tool-btn" title="操作說明">? 秘笈</button>
         <button id="btn-reset-top" class="tool-btn" title="重新開始">↻ 重修</button>
+        <button id="btn-fullscreen" class="tool-btn tool-btn-fs desktop-only-btn" title="切換桌機沉浸全螢幕 (F11)"><svg class="fs-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="btn-fullscreen-lbl">全螢幕</span></button>
       </div>
     </div>
 
@@ -263,7 +230,7 @@
         <div class="vrm-row dungeon-row dungeon-frost" data-zone-card="1">
           <div class="vrm-meta">
             <b>虛天冰殿 · Xu Tian Frost Palace <span class="d-badge" id="d-tag-1">煉氣後期</span></b>
-            <span>冰火道三波試煉 · 首領：玄骨寒驪尊 · ♪ 寒殿流光</span>
+            <span>120m 冰火雙翼聖殿 · 東西靈脈陣眼 · 首領：玄骨寒驪尊 · ♪ 寒殿流光</span>
           </div>
           <div class="vrm-ctrl">
             <button class="vrm-btn" data-enter-zone="1">傳送</button>
@@ -272,7 +239,7 @@
         <div class="vrm-row dungeon-row dungeon-abyss" data-zone-card="2">
           <div class="vrm-meta">
             <b>墜魔古淵 · Fallen Demon Abyss <span class="d-badge" id="d-tag-2">築基~結丹</span></b>
-            <span>空間裂縫魔潮 · 首領：古魔血焰君 · ♪ 深淵暗湧</span>
+            <span>四玄舟裂淵古戰場 · 八處空間裂縫 · 首領：古魔血焰君 · ♪ 深淵暗湧</span>
           </div>
           <div class="vrm-ctrl">
             <button class="vrm-btn" data-enter-zone="2">傳送</button>
@@ -281,7 +248,7 @@
         <div class="vrm-row dungeon-row dungeon-tomb" data-zone-card="3">
           <div class="vrm-meta">
             <b>九霄劍塚 · Nine-Heavens Sword Tomb <span class="d-badge" id="d-tag-3">結丹~元嬰</span></b>
-            <span>萬劍天雷台 · 首領：太古雷蛟王 · ♪ 萬劍長眠</span>
+            <span>萬劍長道與八座浮空劍峰 · 雙翼劍輪 · 首領：太古雷蛟王 · ♪ 萬劍長眠</span>
           </div>
           <div class="vrm-ctrl">
             <button class="vrm-btn" data-enter-zone="3">傳送</button>
@@ -336,25 +303,215 @@
     </div>
     <div id="drop-zone" class="drop-zone hidden">釋放 <b>.vrm / .glb</b> 動漫模型以替換韓立</div>
 
+    <!-- 洞府坊市 Cultivation Pavilion Modal (Alchemy, Artifact Forge, Relics & Auto-Save) -->
+    <div id="pavilion-modal" class="hud-panel vrm-modal pavilion-modal hidden">
+      <button class="modal-close" data-close-modal="pavilion-modal" aria-label="關閉">✕</button>
+      <div class="help-title">洞府坊市 · Alchemy &amp; Artifact Pavilion</div>
+      <div class="pav-res-bar">
+        <span>💎 靈石 <b id="pav-stones">0</b></span>
+        <span>🌿 藥材 <b id="pav-herbs">0</b></span>
+        <span id="pav-cauldron-note" class="pav-cauldron-note hidden">⚱ 虛天鼎加持 · 煉丹×2</span>
+      </div>
+      <div class="pav-tabs pav-tabs-4">
+        <button class="pav-tab active" data-pav-tab="alchemy">🔥 煉丹房</button>
+        <button class="pav-tab" data-pav-tab="forge">⚒ 煉器閣</button>
+        <button class="pav-tab" data-pav-tab="relics">✦ 法寶存檔</button>
+        <button class="pav-tab" data-pav-tab="style">☁ 天象劍意</button>
+      </div>
+
+      <div id="pav-panel-alchemy" class="pav-panel">
+        <div class="vrm-list">
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>回春丹 · Vitality Pill <span class="d-badge" id="pav-pill-0">持有 1</span></b>
+              <span>即時恢復 55% 氣血與 50% 靈力（快捷鍵 [5]）· 消耗 8 靈石 + 1 藥材</span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-craft-pill="0">煉製</button>
+              <button class="vrm-btn vrm-btn-dim" data-use-pill="0">服用</button>
+            </div>
+          </div>
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>築基丹 · Foundation Pill <span class="d-badge" id="pav-pill-1">持有 0</span></b>
+              <span>修為 +45% 並附帶下一次九霄天劫 50% 護劫減傷（[6]）· 消耗 15 靈石 + 2 藥材</span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-craft-pill="1">煉製</button>
+              <button class="vrm-btn vrm-btn-dim" data-use-pill="1">服用</button>
+            </div>
+          </div>
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>狂暴丹 · Fury Elixir <span class="d-badge" id="pav-pill-2">持有 0</span></b>
+              <span>30 秒內飛劍與仙術傷害 +35%、暴擊率 +25%（[7]）· 消耗 18 靈石 + 2 藥材</span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-craft-pill="2">煉製</button>
+              <button class="vrm-btn vrm-btn-dim" data-use-pill="2">服用</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pav-panel-forge" class="pav-panel hidden">
+        <div class="vrm-list">
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>青竹蜂雲劍 · Sword Tier <span class="d-badge" id="pav-tier-0">Lv 0 / 5</span></b>
+              <span>每階永久提升 16% 劍訣傷害與 +4% 暴擊率 · 下階消耗 <em id="pav-cost-0">18 靈石</em></span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-upgrade-slot="0">鍛造強化</button>
+            </div>
+          </div>
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>掌天瓶 · Bottle Mastery <span class="d-badge" id="pav-tier-1">Lv 0 / 5</span></b>
+              <span>每階縮短冷卻 0.8s、充能加速 25%、靈草修為 +20% · 下階消耗 <em id="pav-cost-1">18 靈石</em></span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-upgrade-slot="1">溫養強化</button>
+            </div>
+          </div>
+          <div class="vrm-row pav-row">
+            <div class="vrm-meta">
+              <b>梵聖金光護體 · Vajra Seal <span class="d-badge" id="pav-tier-2">Lv 0 / 5</span></b>
+              <span>每階延長護盾 1.0s、縮短冷卻 0.8s 並附加受擊金光反傷 · 下階消耗 <em id="pav-cost-2">18 靈石</em></span>
+            </div>
+            <div class="vrm-ctrl">
+              <button class="vrm-btn" data-upgrade-slot="2">祭煉強化</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="pav-panel-relics" class="pav-panel hidden">
+        <div class="vrm-list">
+          <div class="vrm-row pav-row relic-card" id="pav-relic-1">
+            <div class="vrm-meta">
+              <b>❄ 乾藍冰焰 · Qianslan Ice Flame <span class="d-badge" id="pav-rtag-1">未解鎖</span></b>
+              <span>首破【虛天冰殿】解鎖：飛劍施加寒霜緩速 35%，暴擊觸發碎冰 +35% 寒傷</span>
+            </div>
+          </div>
+          <div class="vrm-row pav-row relic-card" id="pav-relic-2">
+            <div class="vrm-meta">
+              <b>⚱ 虛天鼎 · Xu Tian Cauldron <span class="d-badge" id="pav-rtag-2">未解鎖</span></b>
+              <span>首破【墜魔古淵】解鎖：永久 +25% 氣血上限，煉丹產量翻倍且藥效提升</span>
+            </div>
+          </div>
+          <div class="vrm-row pav-row relic-card" id="pav-relic-3">
+            <div class="vrm-meta">
+              <b>⚡ 辟邪神雷珠 · Evil-Warding Thunder Orb <span class="d-badge" id="pav-rtag-3">未解鎖</span></b>
+              <span>首破【九霄劍塚】解鎖：暴擊觸發連鎖雷擊（最多 2 敵），九霄天劫傷害減半</span>
+            </div>
+          </div>
+        </div>
+        <div class="pav-save-footer">
+          <div class="pav-combat-stats">
+            <span>暴擊斬魔 <b id="pav-stat-crits">0</b></span>
+            <span>神行反擊 <b id="pav-stat-dodges">0</b></span>
+          </div>
+          <div class="pav-save-btns">
+            <button id="btn-save-now" class="vrm-btn">💾 立即存檔</button>
+            <button id="btn-clear-save" class="vrm-btn vrm-btn-danger">清除存檔重修</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pav-panel-style" class="pav-panel hidden">
+        <div class="style-section-title">☁ 天象與氣候 · Overworld Atmosphere</div>
+        <div class="sky-picker">
+          <button class="sky-chip active" data-sky-pick="0">🔄 自動輪轉</button>
+          <button class="sky-chip" data-sky-pick="1">🌅 晨曦</button>
+          <button class="sky-chip" data-sky-pick="2">☀ 晴空</button>
+          <button class="sky-chip" data-sky-pick="3">🍁 楓霞</button>
+          <button class="sky-chip" data-sky-pick="4">🌙 霜月</button>
+          <button class="sky-chip" data-sky-pick="5">🌧 靈雨</button>
+        </div>
+
+        <div class="style-section-title">⚔ 飛劍劍意幻化 · Sword Aura Palettes</div>
+        <div class="aura-grid">
+          <button class="aura-card active" data-aura-pick="0" id="aura-card-0">
+            <span class="aura-dot aura-dot-0"></span>
+            <div><b>青竹蜂雲 · Azure</b><small id="aura-tag-0">已裝備</small></div>
+          </button>
+          <button class="aura-card" data-aura-pick="1" id="aura-card-1">
+            <span class="aura-dot aura-dot-1"></span>
+            <div><b>大庚金鋒 · Geng Gold</b><small id="aura-tag-1">築基期解鎖</small></div>
+          </button>
+          <button class="aura-card" data-aura-pick="2" id="aura-card-2">
+            <span class="aura-dot aura-dot-2"></span>
+            <div><b>乾藍冰焰 · Qianslan Ice</b><small id="aura-tag-2">虛天冰殿解鎖</small></div>
+          </button>
+          <button class="aura-card" data-aura-pick="3" id="aura-card-3">
+            <span class="aura-dot aura-dot-3"></span>
+            <div><b>梵聖血焰 · Crimson Devil</b><small id="aura-tag-3">斬殺魔尊解鎖</small></div>
+          </button>
+        </div>
+
+        <div class="pav-explore-bar">
+          <span>🗝 古修洞府寶箱 <b id="pav-chests">0 / 8</b></span>
+          <span>🌙 靈獸銀月 <b id="pav-silver-status">未覺醒（對話南宮婉或煉氣大圓滿解鎖）</b></span>
+        </div>
+      </div>
+
+      <div id="pav-status" class="vrm-status">洞府自動存檔已啟用 · 擊敗妖魔與採藥即可煉丹鍛寶</div>
+    </div>
+
+    <!-- 南宮婉 (Nangong Wan) Xianxia Companion & Side-Quest Dialogue Modal -->
+    <div id="nangong-modal" class="hud-panel vrm-modal nangong-modal hidden">
+      <button class="modal-close" data-close-modal="nangong-modal" aria-label="關閉">✕</button>
+      <div class="npc-header">
+        <div class="npc-seal">掩月</div>
+        <div>
+          <div class="npc-name">南宮婉 · Nangong Wan</div>
+          <div class="npc-title">掩月宗結丹修士 · 太極靈台仙緣</div>
+        </div>
+      </div>
+      <p id="nangong-quote" class="npc-quote"></p>
+      <div id="nangong-quest-box" class="npc-quest-box">
+        <div id="nangong-req" class="npc-req"></div>
+        <div id="nangong-reward" class="npc-reward"></div>
+      </div>
+      <div class="npc-actions">
+        <button id="btn-nangong-claim" class="jade-btn primary-btn pvp-sm-btn">✦ 接受掩月宗仙緣贈禮</button>
+        <button class="jade-btn pvp-sm-btn" data-close-modal="nangong-modal">告辭道友</button>
+      </div>
+    </div>
+
     <!-- Help Popover -->
     <div id="help-modal" class="hud-panel help-modal hidden">
       <button class="modal-close" data-close-modal="help-modal" aria-label="關閉">✕</button>
       <div class="help-title">凡人修仙操作秘笈 · Controls</div>
       <div class="help-grid">
         <div><b>W A S D / 左搖桿</b></div><div>移動 / 御劍飛行方向</div>
-        <div><b>拖曳畫面 · Q / E</b></div><div>旋轉 3D 視角 (滾輪 / 雙指縮放)</div>
+        <div><b>滑鼠移動 · Q / E</b></div><div>FPS 視角準星 (點擊畫面鎖定，ESC 顯示滑鼠，滾輪縮放場景)</div>
         <div><b>Space / 跳升鍵</b></div><div>跳躍 / 空中雙擊御劍 / 飛行上升</div>
         <div><b>X / Ctrl / 降落鍵</b></div><div>御劍飛行下降</div>
-        <div><b>Shift / 神行鍵</b></div><div>神行步瞬移閃避 (短暫無敵)</div>
-        <div><b>點擊 / J</b></div><div>青竹蜂雲劍 · 飛劍追敵斬</div>
-        <div><b>1 / 右鍵 / K</b></div><div>大庚劍陣 (青金範圍劍雨)</div>
+        <div><b>Shift / 中鍵 / 神行鍵</b></div><div>神行步瞬移閃避（攻擊命中瞬間觸發「神行反擊」3劍反擊＋回靈！）</div>
+        <div><b>P / 坊市鈕</b></div><div>開啟「洞府坊市」煉丹、鍛造法寶、切換天象與飛劍劍意</div>
+        <div><b>G / 互動鍵</b></div><div>與南宮婉 / 坊市執事對話，或開啟山谷與浮空山古修寶箱</div>
+        <div><b>5 · 6 · 7</b></div><div>快捷服用 回春丹 / 築基丹 / 狂暴丹</div>
+        <div><b>左鍵 (按住) / J</b></div><div>青竹蜂雲劍 · 準星飛劍連發追敵斬</div>
+        <div><b>右鍵 / 1 / K</b></div><div>大庚劍陣 (青金範圍劍雨)</div>
         <div><b>2 / L</b></div><div>辟邪神雷 (金雷連鎖斬魔)</div>
         <div><b>3 / U</b></div><div>掌天瓶靈液 (回血回靈並催熟靈草 2×修為)</div>
         <div><b>4 / I</b></div><div>梵聖金光護體 (減傷 70%，渡劫利器)</div>
         <div><b>F</b></div><div>切換「御劍飛行」遨遊懸空仙山</div>
         <div><b>C</b></div><div>打坐吐納修煉 (太極靈台享 2.5× 加速)</div>
         <div><b>B</b></div><div>修為圓滿時觸發「破境渡劫」</div>
+        <div><b>全螢幕鈕 / F11</b></div><div>桌機沉浸全螢幕模式</div>
       </div>
+    </div>
+
+    <!-- Desktop FPS Aiming Reticle -->
+    <div id="fps-crosshair" class="fps-crosshair hidden" aria-hidden="true">
+      <span class="ch-tick ch-t"></span>
+      <span class="ch-tick ch-b"></span>
+      <span class="ch-tick ch-l"></span>
+      <span class="ch-tick ch-r"></span>
+      <span class="ch-dot"></span>
     </div>
 
     <!-- Mobile Touch Controls (auto-shown on touch devices & compact viewports) -->
@@ -370,50 +527,140 @@
       </div>
     </div>
 
-    <!-- Bottom Center: 7-Slot Xianxia Artifact & Skill Bar -->
-    <div class="skill-dock">
-      <button class="skill-slot" data-action="attack" title="青竹蜂雲劍斬 (左鍵 / J)">
-        <span class="sk-key">J / LMB</span>
-        <span class="sk-icon">⚔</span>
-        <span class="sk-name">飛劍斬</span>
-        <div class="sk-cd" id="cd-attack"></div>
-      </button>
-      <button class="skill-slot" data-action="array" title="大庚劍陣 (1 / 右鍵)">
-        <span class="sk-key">1 / RMB</span>
-        <span class="sk-icon">❂</span>
-        <span class="sk-name">大庚劍陣</span>
-        <div class="sk-cd" id="cd-array"></div>
-      </button>
-      <button class="skill-slot" data-action="thunder" title="辟邪神雷 (2 / L)">
-        <span class="sk-key">2 / L</span>
-        <span class="sk-icon">⚡</span>
-        <span class="sk-name">辟邪神雷</span>
-        <div class="sk-cd" id="cd-thunder"></div>
-      </button>
-      <button class="skill-slot" data-action="bottle" title="掌天瓶催熟靈草 (3 / U)">
-        <span class="sk-key">3 / U</span>
-        <span class="sk-icon">🏺</span>
-        <span class="sk-name">掌天瓶</span>
-        <div class="sk-cd" id="cd-bottle"></div>
-      </button>
-      <button class="skill-slot" data-action="shield" title="梵聖金光護體 (4 / I)">
-        <span class="sk-key">4 / I</span>
-        <span class="sk-icon">❖</span>
-        <span class="sk-name">金光護體</span>
-        <div class="sk-cd" id="cd-shield"></div>
-      </button>
-      <button class="skill-slot" data-action="flight" id="slot-flight" title="御劍飛行 (F)">
-        <span class="sk-key">F</span>
-        <span class="sk-icon">☁</span>
-        <span class="sk-name">御劍飛行</span>
-        <div class="sk-cd"></div>
-      </button>
-      <button class="skill-slot" data-action="meditate" id="slot-meditate" title="打坐吐納修煉 (C)">
-        <span class="sk-key">C</span>
-        <span class="sk-icon">☯</span>
-        <span class="sk-name">打坐修煉</span>
-        <div class="sk-cd"></div>
-      </button>
+    <!-- Unified Bottom Action Console: Embedded Character Stats + 7 Skills + 3 Quick Pills -->
+    <div class="bottom-hud-wrap">
+      <button id="interact-prompt" class="interact-prompt hidden" type="button">[G] 互動</button>
+      <div id="fps-lock-hint" class="fps-lock-hint desktop-only hidden">點擊畫面進入 FPS 滑鼠視角 · ESC 顯示滑鼠 · 滾輪縮放視角</div>
+
+      <div class="bottom-status-strip">
+        <button id="btn-breakthrough" class="breakthrough-btn hidden">
+          ⚡ 破境渡劫<span class="desktop-only-inline"> · BREAKTHROUGH [B]</span>
+        </button>
+        <div id="altar-pill" class="status-pill hidden">太極聚靈陣 · 打坐修煉 2.5×</div>
+        <span id="buff-silver" class="buff-chip buff-silver hidden">🌙 銀月隨行</span>
+        <span id="buff-fury" class="buff-chip buff-fury hidden">🔥 狂暴 30s</span>
+        <span id="buff-ward" class="buff-chip buff-ward hidden">🛡 護劫</span>
+      </div>
+
+      <div class="bottom-command-bar">
+        <!-- Embedded Character Stats, Realm, Vital Bars, Relics & Resources -->
+        <div class="char-stats-embedded">
+          <div class="char-head-row">
+            <div class="realm-seal" id="realm-seal">煉氣</div>
+            <div class="realm-info">
+              <div class="realm-name" id="realm-name">煉氣一層</div>
+              <div class="realm-en" id="realm-en">Qi Condensation I</div>
+            </div>
+            <div class="sword-badge" title="青竹蜂雲劍數量">
+              <span class="badge-icon">⚔</span>
+              <span id="sword-count">4</span>
+            </div>
+            <div class="relic-strip" title="秘境法寶 · Permanent Dungeon Relics">
+              <span id="relic-1" class="relic-ico" title="乾藍冰焰 · 虛天冰殿首破解鎖（飛劍緩速＋暴擊碎冰）">❄</span>
+              <span id="relic-2" class="relic-ico" title="虛天鼎 · 墜魔古淵首破解鎖（氣血上限+25%＋煉丹產量×2）">⚱</span>
+              <span id="relic-3" class="relic-ico" title="辟邪神雷珠 · 九霄劍塚首破解鎖（暴擊連鎖雷擊＋天劫減傷50%）">⚡</span>
+            </div>
+          </div>
+
+          <div class="vital-grid">
+            <div class="bar-group">
+              <div class="bar-label"><span class="bar-k">氣血</span><span id="hp-text">140 / 140</span></div>
+              <div class="bar-track"><div id="hp-fill" class="bar-fill fill-hp"></div></div>
+            </div>
+            <div class="bar-group">
+              <div class="bar-label"><span class="bar-k">靈力</span><span id="qi-text">100 / 100</span></div>
+              <div class="bar-track"><div id="qi-fill" class="bar-fill fill-qi"></div></div>
+            </div>
+            <div class="bar-group">
+              <div class="bar-label"><span class="bar-k">修為</span><span id="xp-text">0 / 100</span></div>
+              <div class="bar-track"><div id="xp-fill" class="bar-fill fill-xp"></div></div>
+            </div>
+            <div class="bar-group">
+              <div class="bar-label"><span class="bar-k">掌天瓶</span><span id="bottle-text">65%</span></div>
+              <div class="bar-track"><div id="bottle-fill" class="bar-fill fill-bottle"></div></div>
+            </div>
+          </div>
+
+          <div class="mini-stats">
+            <span>靈石 <b id="stones-val">0</b></span>
+            <span>藥材 <b id="herbs-val">0</b></span>
+            <span>斬妖 <b id="slain-val">0</b></span>
+            <span>道果 <b id="score-val">0</b></span>
+          </div>
+        </div>
+
+        <div class="dock-divider" aria-hidden="true"></div>
+
+        <!-- 7-Slot Xianxia Artifact & Skill Bar -->
+        <div class="skill-dock">
+          <button class="skill-slot" data-action="attack" title="青竹蜂雲劍斬 (左鍵 / J)">
+            <span class="sk-key">J / LMB</span>
+            <span class="sk-icon">⚔</span>
+            <span class="sk-name">飛劍斬</span>
+            <div class="sk-cd" id="cd-attack"></div>
+          </button>
+          <button class="skill-slot" data-action="array" title="大庚劍陣 (1 / 右鍵)">
+            <span class="sk-key">1 / RMB</span>
+            <span class="sk-icon">❂</span>
+            <span class="sk-name">大庚劍陣</span>
+            <div class="sk-cd" id="cd-array"></div>
+          </button>
+          <button class="skill-slot" data-action="thunder" title="辟邪神雷 (2 / L)">
+            <span class="sk-key">2 / L</span>
+            <span class="sk-icon">⚡</span>
+            <span class="sk-name">辟邪神雷</span>
+            <div class="sk-cd" id="cd-thunder"></div>
+          </button>
+          <button class="skill-slot" data-action="bottle" title="掌天瓶催熟靈草 (3 / U)">
+            <span class="sk-key">3 / U</span>
+            <span class="sk-icon">🏺</span>
+            <span class="sk-name">掌天瓶</span>
+            <div class="sk-cd" id="cd-bottle"></div>
+          </button>
+          <button class="skill-slot" data-action="shield" title="梵聖金光護體 (4 / I)">
+            <span class="sk-key">4 / I</span>
+            <span class="sk-icon">❖</span>
+            <span class="sk-name">金光護體</span>
+            <div class="sk-cd" id="cd-shield"></div>
+          </button>
+          <button class="skill-slot" data-action="flight" id="slot-flight" title="御劍飛行 (F)">
+            <span class="sk-key">F</span>
+            <span class="sk-icon">☁</span>
+            <span class="sk-name">御劍飛行</span>
+            <div class="sk-cd"></div>
+          </button>
+          <button class="skill-slot" data-action="meditate" id="slot-meditate" title="打坐吐納修煉 (C)">
+            <span class="sk-key">C</span>
+            <span class="sk-icon">☯</span>
+            <span class="sk-name">打坐修煉</span>
+            <div class="sk-cd"></div>
+          </button>
+        </div>
+
+        <div class="dock-divider pill-divider" aria-hidden="true"></div>
+
+        <!-- 3-Slot Quick Alchemy Pill Bar -->
+        <div id="pill-dock" class="pill-dock">
+          <button class="pill-slot" data-quick-pill="0" title="回春丹 [5] · 恢復氣血與靈力">
+            <span class="pl-key">5</span>
+            <span class="pl-ico">💚</span>
+            <span class="pl-name">回春</span>
+            <span class="pl-cnt" id="qpill-0">1</span>
+          </button>
+          <button class="pill-slot" data-quick-pill="1" title="築基丹 [6] · 修為暴增＋護劫減傷">
+            <span class="pl-key">6</span>
+            <span class="pl-ico">💠</span>
+            <span class="pl-name">築基</span>
+            <span class="pl-cnt" id="qpill-1">0</span>
+          </button>
+          <button class="pill-slot" data-quick-pill="2" title="狂暴丹 [7] · 30s 攻擊+35% 暴擊+25%">
+            <span class="pl-key">7</span>
+            <span class="pl-ico">🔥</span>
+            <span class="pl-name">狂暴</span>
+            <span class="pl-cnt" id="qpill-2">0</span>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="engine-watermark">Powered by Blood v0.0.24 WASM + WebGL2</div>

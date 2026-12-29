@@ -2,7 +2,8 @@ namespace fanren
 
 pub const WORLD_HALF_SIZE: f32 = 88.0f32
 pub const PLAYABLE_RADIUS: f32 = 72.0f32
-pub const DUNGEON_RADIUS: f32 = 33.0f32
+pub const DUNGEON_RADIUS: f32 = 60.0f32
+pub const PVP_ARENA_RADIUS: f32 = 33.0f32
 pub const DUNGEON_FLOOR_Y: f32 = 2.40f32
 pub const WATER_Y: f32 = -0.35f32
 
@@ -21,9 +22,13 @@ pub const PORTAL2_Z: f32 = 15.5f32
 pub const PORTAL3_X: f32 = -15.5f32
 pub const PORTAL3_Z: f32 = -22.5f32
 
-// Dungeon Return Portal Coordinates (south-east sanctuary rim — clear of spawn camera!)
-pub const EXIT_PORTAL_X: f32 = 14.5f32
-pub const EXIT_PORTAL_Z: f32 = 18.5f32
+// Enlarged Secret-Realm Dungeon Landmark & Portal Coordinates (60m multi-tier citadel!)
+pub const EXIT_PORTAL_X: f32 = 20.0f32
+pub const EXIT_PORTAL_Z: f32 = 42.0f32
+pub const WING_SANCT_X: f32 = 42.0f32
+pub const WING_SANCT_Z: f32 = 0.0f32
+pub const BOSS_DAIS_X: f32 = 0.0f32
+pub const BOSS_DAIS_Z: f32 = -44.0f32
 
 // Landmark coordinates
 pub const ALTAR_X: f32 = 0.0f32
@@ -195,27 +200,95 @@ pub fn support_height(x: f32, y: f32, z: f32) -> f32 {
     best
 }
 
-/// Zone-aware ground height: Overworld terrain + bridge + floating peaks, OR Dungeon Sanctuary floating arena!
+/// Playable boundary radius for each zone (Overworld 72m, Enlarged PvE Dungeons 60m, tight PvP Duel Arena 33m).
+pub fn zone_playable_radius(zone: u32) -> f32 {
+    if zone == ZONE_OVERWORLD {
+        PLAYABLE_RADIUS
+    } else if zone == ZONE_PVP_ARENA {
+        PVP_ARENA_RADIUS
+    } else {
+        DUNGEON_RADIUS
+    }
+}
+
+/// Multi-tiered elevation for the enlarged 120m-wide Secret-Realm Dungeon Citadel (`MESH_DUNGEON_GRAND`).
+/// Shared between procedural mesh generation and physics/AI so every staircase, wing terrace & boss dais matches 1:1!
+pub fn dungeon_grand_height(x: f32, z: f32) -> f32 {
+    let r = std.f32.sqrt(x * x + z * z)
+    // Central sunken battle court (2.40) -> outer circular promenade (3.25) -> carved outer rim curb (4.15)
+    let h = if r <= 22.5f32 {
+        DUNGEON_FLOOR_Y
+    } else if r <= 27.5f32 {
+        lerpf(DUNGEON_FLOOR_Y, 3.25f32, smoothstep(22.5, 27.5, r))
+    } else if r <= 59.0f32 {
+        3.25f32
+    } else {
+        lerpf(3.25f32, 4.15f32, smoothstep(59.0, 62.5, r))
+    }
+
+    // Elevated Northern Sovereign Boss Dais at (0, -44) + monumental ceremonial approach stairway!
+    let d_north = v3_dist_xz(x, z, BOSS_DAIS_X, BOSS_DAIS_Z)
+    if d_north < 17.5f32 {
+        let blend = 1.0f32 - smoothstep(10.5, 17.5, d_north)
+        h = lerpf(h, 5.40f32, blend)
+    }
+    if z < -21.0f32 && z > -37.0f32 && x.abs() < 6.4f32 {
+        let st = smoothstep(0.0, 1.0, clampf((-z - 21.0f32) / 16.0f32, 0.0, 1.0))
+        let side = 1.0f32 - smoothstep(4.2, 6.4, x.abs())
+        h = lerpf(h, lerpf(DUNGEON_FLOOR_Y, 5.40f32, st), side * 0.92f32)
+    }
+
+    // Elevated East & West Wing Spirit Sanctuaries at (±42, 0) + smooth stepped causeways!
+    let ax = x.abs()
+    let d_wing = v3_dist_xz(ax, z, WING_SANCT_X, WING_SANCT_Z)
+    if d_wing < 14.5f32 {
+        let blend = 1.0f32 - smoothstep(8.5, 14.5, d_wing)
+        h = lerpf(h, 4.25f32, blend)
+    }
+    if ax > 22.0f32 && ax < 35.0f32 && z.abs() < 5.6f32 {
+        let st = smoothstep(0.0, 1.0, clampf((ax - 22.0f32) / 13.0f32, 0.0, 1.0))
+        let side = 1.0f32 - smoothstep(3.6, 5.6, z.abs())
+        h = lerpf(h, lerpf(DUNGEON_FLOOR_Y, 4.25f32, st), side * 0.90f32)
+    }
+
+    h
+}
+
+/// Base surface height for ground-anchored actors, herbs, portals, and VFX in any zone.
+pub fn zone_surface_height(zone: u32, x: f32, z: f32) -> f32 {
+    if zone == ZONE_OVERWORLD {
+        terrain_height(x, z)
+    } else if zone == ZONE_PVP_ARENA {
+        let r = std.f32.sqrt(x * x + z * z)
+        if r <= 28.4f32 {
+            DUNGEON_FLOOR_Y
+        } else if r <= 29.8f32 {
+            lerpf(DUNGEON_FLOOR_Y, 2.95f32, smoothstep(28.4, 29.8, r))
+        } else {
+            2.95f32
+        }
+    } else {
+        dungeon_grand_height(x, z)
+    }
+}
+
+/// Zone-aware ground height: Overworld terrain + bridge + floating peaks, PvP Arena, OR Enlarged Multi-Tier Dungeons!
 pub fn zone_ground_height(zone: u32, x: f32, y: f32, z: f32) -> f32 {
     if zone == ZONE_OVERWORLD {
         return support_height(x, y, z)
     }
-    let r = std.f32.sqrt(x * x + z * z)
-    let base = if r <= 28.4f32 {
-        DUNGEON_FLOOR_Y
-    } else if r <= 29.8f32 {
-        lerpf(DUNGEON_FLOOR_Y, 2.95f32, smoothstep(28.4, 29.8, r))
-    } else {
-        2.95f32
-    }
-    // In Zone 3 (Nine-Heavens Sword Tomb), high floating peaks are also landable via Sword Flight!
+    let base = zone_surface_height(zone, x, z)
+    // In Zone 3 (Nine-Heavens Sword Tomb), 8 surrounding Floating Immortal Sword Peaks are landable via Sword Flight!
     if zone == ZONE_SWORD_TOMB {
         let best = base
-        for i in 0..PEAK_COUNT {
-            let pk = floating_peak(i)
-            let d = v3_dist_xz(x, z, pk.x * 0.72f32, pk.z * 0.72f32)
-            let py = 14.5f32 + (i % 3).to_f32() * 3.2f32
-            if d <= pk.radius * 0.85f32 && y >= py - 1.2f32 && py > best {
+        for i in 0..8u64 {
+            let a = (i.to_f32() / 8.0f32) * TAU + 0.3927f32
+            let pr = if i % 2 == 0 { 52.0f32 } else { 62.0f32 }
+            let px = std.f32.cos(a) * pr
+            let pz = std.f32.sin(a) * pr
+            let py = 15.5f32 + (i % 3).to_f32() * 3.8f32
+            let d = v3_dist_xz(x, z, px, pz)
+            if d <= 7.2f32 && y >= py - 1.2f32 && py > best {
                 best = py
             }
         }

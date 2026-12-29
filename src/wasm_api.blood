@@ -97,3 +97,58 @@ pub fn fanren_pvp_consume_out(mut w: World, mut out: [f32]) -> u32 {
 pub fn fanren_coop_apply_enemy_dmg(mut w: World, idx: u32, dmg: f32) {
     coop_apply_enemy_dmg(mut w, idx, dmg)
 }
+
+@export("fanren_craft_pill")
+pub fn fanren_craft_pill(mut w: World, pill_id: u32) -> u32 {
+    craft_pill(mut w, pill_id)
+}
+
+@export("fanren_use_pill")
+pub fn fanren_use_pill(mut w: World, pill_id: u32) -> u32 {
+    use_pill(mut w, pill_id)
+}
+
+@export("fanren_upgrade_artifact")
+pub fn fanren_upgrade_artifact(mut w: World, slot: u32) -> u32 {
+    upgrade_artifact(mut w, slot)
+}
+
+@export("fanren_export_save")
+pub fn fanren_export_save(w: World, mut out: [f32]) -> u32 {
+    export_save(w, mut out)
+}
+
+@export("fanren_import_save")
+pub fn fanren_import_save(mut w: World, data: [f32]) -> u32 {
+    import_save(mut w, data)
+}
+
+@export("fanren_pack_enemies")
+pub fn fanren_pack_enemies(w: World, mut out: [f32]) -> u32 {
+    pack_enemies_hud(w, mut out)
+}
+
+@export("fanren_consume_events")
+pub fn fanren_consume_events(mut w: World, mut out: [f32]) -> u32 {
+    consume_combat_events(mut w, mut out)
+}
+
+@export("fanren_interact")
+pub fn fanren_interact(mut w: World) -> u32 {
+    interact_world(mut w)
+}
+
+@export("fanren_claim_nangong")
+pub fn fanren_claim_nangong(mut w: World) -> u32 {
+    claim_nangong_gift(mut w)
+}
+
+@export("fanren_set_sky_preset")
+pub fn fanren_set_sky_preset(mut w: World, preset: u32) -> u32 {
+    set_sky_preset(mut w, preset)
+}
+
+@export("fanren_set_aura_style")
+pub fn fanren_set_aura_style(mut w: World, style: u32) -> u32 {
+    set_aura_style(mut w, style)
+}

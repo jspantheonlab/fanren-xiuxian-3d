@@ -15,6 +15,37 @@ pub const MAX_PARTICLES: u64 = 220
 pub const MAX_BOLTS: u64 = 10
 pub const MAX_TREES: u64 = 20
 pub const MAX_CLOUDS: u64 = 10
+pub const MAX_SKILL_FX: u64 = 32
+pub const MAX_EVENTS: u64 = 24
+pub const MAX_DANGER_ZONES: u64 = 12
+pub const MAX_CHESTS: u64 = 8
+pub const SAVE_FLOATS: u64 = 32
+
+// Friendly Yellow Maple Valley NPC positions
+pub const NPC_NANGONG_X: f32 = 5.4
+pub const NPC_NANGONG_Z: f32 = -3.8
+pub const NPC_ELDER_X: f32 = -5.4
+pub const NPC_ELDER_Z: f32 = -22.2
+
+// Interaction target kinds
+pub const INTERACT_NONE: u32 = 0
+pub const INTERACT_NANGONG: u32 = 1
+pub const INTERACT_ELDER: u32 = 2
+pub const INTERACT_CHEST: u32 = 3
+
+// Sky / Weather presets (0=Auto-Cycle, 1=Dawn, 2=Noon, 3=Maple Dusk, 4=Moonlit Night, 5=Misty Spirit Rain)
+pub const SKY_AUTO: u32 = 0
+pub const SKY_DAWN: u32 = 1
+pub const SKY_NOON: u32 = 2
+pub const SKY_DUSK: u32 = 3
+pub const SKY_NIGHT: u32 = 4
+pub const SKY_RAIN: u32 = 5
+
+// Unlockable Sword Aura Palettes
+pub const AURA_AZURE: u32 = 0
+pub const AURA_GOLD: u32 = 1
+pub const AURA_ICE: u32 = 2
+pub const AURA_CRIMSON: u32 = 3
 
 // Flying sword states
 pub const SWORD_ORBIT: u32 = 0
@@ -55,6 +86,10 @@ pub const IN_TOGGLE_MEDITATE: u32 = 8192
 pub const IN_BREAKTHROUGH: u32 = 16384
 pub const IN_START_GAME: u32 = 32768
 pub const IN_RESTART: u32 = 65536
+pub const IN_PILL_HEAL: u32 = 131072
+pub const IN_PILL_BREAK: u32 = 262144
+pub const IN_PILL_FURY: u32 = 524288
+pub const IN_INTERACT: u32 = 1048576
 
 // Audio event bitmask (Blood triggers -> WebAudio plays Blood-synthesized PCM)
 pub const SFX_SWORD: u32 = 1
@@ -71,6 +106,34 @@ pub const SFX_BOSS_ROAR: u32 = 1024
 pub const SFX_FLIGHT: u32 = 2048
 pub const SFX_PORTAL: u32 = 4096
 pub const SFX_DUNGEON_CLEAR: u32 = 8192
+pub const SFX_CRIT: u32 = 16384
+pub const SFX_PERFECT_DODGE: u32 = 32768
+pub const SFX_ALCHEMY: u32 = 65536
+pub const SFX_CHEST: u32 = 131072
+pub const SFX_NPC: u32 = 262144
+
+// Permanent Dungeon 法寶 Relics bitmask
+pub const RELIC_ICE_FLAME: u32 = 1   // 乾藍冰焰 (Xu Tian Frost Palace: frost slow + crit shatter)
+pub const RELIC_CAULDRON: u32 = 2    // 虛天鼎 (Fallen Demon Abyss: +25% max HP & Alchemy mastery)
+pub const RELIC_THUNDER_ORB: u32 = 4 // 辟邪神雷珠 (Nine-Heavens Sword Tomb: crit chain lightning & 50% tribulation resist)
+
+// Floating 3D combat event kinds
+pub const EV_DMG: u32 = 1
+pub const EV_CRIT: u32 = 2
+pub const EV_FROST: u32 = 3
+pub const EV_CHAIN: u32 = 4
+pub const EV_HEAL: u32 = 5
+pub const EV_QI: u32 = 6
+pub const EV_DODGE: u32 = 7
+pub const EV_STONES: u32 = 8
+pub const EV_HURT: u32 = 9
+pub const EV_PHASE2: u32 = 10
+pub const EV_SILVER: u32 = 11
+
+// Boss telegraphed ground AoE kinds
+pub const DZ_FROST_NOVA: u32 = 1
+pub const DZ_METEOR: u32 = 2
+pub const DZ_THUNDER_SLAM: u32 = 3
 
 // Banner / notice event codes
 pub const NOTICE_NONE: u32 = 0
@@ -92,6 +155,17 @@ pub const NOTICE_RETURN_VALLEY: u32 = 15
 pub const NOTICE_PVP_FIGHT: u32 = 16
 pub const NOTICE_PVP_WIN: u32 = 17
 pub const NOTICE_PVP_LOSE: u32 = 18
+pub const NOTICE_PERFECT_DODGE: u32 = 19
+pub const NOTICE_BOSS_PHASE2: u32 = 20
+pub const NOTICE_RELIC_UNLOCK: u32 = 21
+pub const NOTICE_ALCHEMY_OK: u32 = 22
+pub const NOTICE_FORGE_OK: u32 = 23
+pub const NOTICE_PILL_USED: u32 = 24
+pub const NOTICE_CHEST_OPEN: u32 = 25
+pub const NOTICE_SILVER_UNLOCK: u32 = 26
+pub const NOTICE_NANGONG_GIFT: u32 = 27
+pub const NOTICE_AURA_UNLOCK: u32 = 28
+pub const NOTICE_NPC_GREET: u32 = 29
 
 // P2P Multiplayer constants
 pub const REMOTE_TARGET_IDX: i32 = 99
@@ -100,6 +174,29 @@ pub const MATCH_COUNTDOWN: u32 = 1
 pub const MATCH_FIGHT: u32 = 2
 pub const MATCH_LOCAL_WIN: u32 = 3
 pub const MATCH_REMOTE_WIN: u32 = 4
+
+// Player Xianxia martial skill cast pose IDs (誅仙 Online / 青雲門 sword-seal stances!)
+pub const CAST_NONE: u32 = 0
+pub const CAST_SWORD: u32 = 1    // Alternating left/right sword-finger slash (七劫斬龍 / 御劍訣)
+pub const CAST_ARRAY: u32 = 2    // Skyward sword-seal + sweeping formation arm (大庚劍陣 / 萬劍歸宗)
+pub const CAST_THUNDER: u32 = 3  // Levitating heaven-pointing sword-seal (神劍御雷真訣)
+pub const CAST_BOTTLE: u32 = 4   // Two-handed Daoist artifact invocation (掌天瓶催動)
+pub const CAST_SHIELD: u32 = 5   // Palms-outward Vajra barrier burst (梵聖金光護體)
+
+// 3D Skill VFX kinds & palettes (52-byte Copy struct!)
+pub const VFX_SWORD_ARC: u32 = 1   // Sweeping crescent sword-qi slash blade wave
+pub const VFX_SKY_SWORD: u32 = 2   // Colossal descending divine spirit sword + sky thunder vortex
+pub const VFX_PILLAR: u32 = 3      // Rising helical Qi/thunder/lotus pillar
+pub const VFX_SHOCK_RING: u32 = 4  // Expanding ground Bagua shockwave ring
+pub const VFX_LOTUS_WAVE: u32 = 5  // Expanding translucent emerald lotus artifact dome
+pub const VFX_DASH_RING: u32 = 6   // Upright wind-vortex ring trailing behind 神行步 dash
+
+pub const FX_COL_CYAN: u8 = 0
+pub const FX_COL_GOLD: u8 = 1
+pub const FX_COL_THUNDER: u8 = 2
+pub const FX_COL_EMERALD: u8 = 3
+pub const FX_COL_VAJRA: u8 = 4
+pub const FX_COL_CRIMSON: u8 = 5
 
 @repr(C)
 pub struct RemotePlayer {
@@ -178,12 +275,35 @@ pub struct Player {
     pub invuln_timer: f32
     pub walk_phase: f32
     pub hit_flash: f32
+    pub cast_skill: u32
+    pub cast_timer: f32
+    pub cast_dur: f32
+    pub attack_seq: u32
     pub combo: u32
     pub combo_timer: f32
     pub score: u32
     pub herbs_collected: u32
     pub enemies_slain: u32
     pub bosses_slain: u32
+    pub herb_stock: u32
+    pub pill_heal: u32
+    pub pill_break: u32
+    pub pill_fury: u32
+    pub pill_cd: f32
+    pub fury_timer: f32
+    pub trib_ward: u32
+    pub sword_tier: u32
+    pub bottle_tier: u32
+    pub shield_tier: u32
+    pub relics: u32
+    pub perfect_dodge_window: f32
+    pub perfect_dodge_cd: f32
+    pub dodge_counters: u32
+    pub crits_landed: u32
+    pub silver_unlocked: u32
+    pub nangong_stage: u32
+    pub aura_style: u32
+    pub auras_unlocked: u32
 }
 
 @repr(C) @derive(Copy)
@@ -200,11 +320,17 @@ pub struct FlyingSword {
     pub phase: f32
 }
 
+// Enemy attack animation phases (kept inside 64-byte Copy Enemy struct!)
+pub const ATK_IDLE: u8 = 0
+pub const ATK_WINDUP: u8 = 1
+pub const ATK_FOLLOW: u8 = 2
+
 @repr(C) @derive(Copy)
 pub struct Enemy {
     pub kind: u8
     pub alive: u8
-    pub tier: u16
+    pub tier: u8
+    pub atk_state: u8
     pub x: f32
     pub y: f32
     pub z: f32
@@ -219,6 +345,43 @@ pub struct Enemy {
     pub hit_flash: f32
     pub respawn_timer: f32
     pub phase: f32
+    pub walk_phase: f32
+}
+
+/// Returns `(windup_sec, cooldown_sec, follow_through_sec)` for an enemy archetype's attack cycle.
+pub fn enemy_atk_timing(kind: u32) -> (f32, f32, f32) {
+    if kind == ENEMY_MANTIS {
+        (0.30f32, 1.35f32, 0.44f32)
+    } else if kind == ENEMY_BLOOD_CULT {
+        (0.38f32, 2.15f32, 0.50f32)
+    } else if kind == ENEMY_WRAITH {
+        (0.32f32, 1.48f32, 0.48f32)
+    } else if kind == ENEMY_BOSS_FROST {
+        (0.42f32, 1.90f32, 0.54f32)
+    } else if kind == ENEMY_BOSS_ABYSS {
+        (0.40f32, 1.75f32, 0.52f32)
+    } else if kind == ENEMY_BOSS_THUNDER {
+        (0.42f32, 1.70f32, 0.58f32)
+    } else {
+        (0.42f32, 1.95f32, 0.58f32)
+    }
+}
+
+/// Normalized attack animation progress (`0.0` idle, `0.0..0.40` wind-up, `0.40..1.0` strike & follow-through).
+pub fn enemy_atk_progress(e: Enemy) -> f32 {
+    let (wind, cd, follow) = enemy_atk_timing(e.kind.to_u32())
+    if e.atk_state == ATK_WINDUP {
+        clampf(1.0f32 - e.atk_cd / wind, 0.0, 1.0) * 0.40f32
+    } else if e.atk_state == ATK_FOLLOW {
+        let elapsed = cd - e.atk_cd
+        if elapsed < 0.0f32 || elapsed >= follow {
+            0.0f32
+        } else {
+            0.40f32 + clampf(elapsed / follow, 0.0, 1.0) * 0.60f32
+        }
+    } else {
+        0.0f32
+    }
 }
 
 @repr(C) @derive(Copy)
@@ -324,6 +487,70 @@ pub struct CloudProp {
 }
 
 @repr(C) @derive(Copy)
+pub struct SkillFx {
+    pub active: u8
+    pub kind: u8
+    pub color_id: u8
+    pub pad: u8
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub vx: f32
+    pub vy: f32
+    pub vz: f32
+    pub yaw: f32
+    pub roll: f32
+    pub scale0: f32
+    pub scale1: f32
+    pub life: f32
+    pub max_life: f32
+}
+
+pub fn zero_skill_fx() -> SkillFx {
+    SkillFx {
+        active: 0, kind: 0, color_id: 0, pad: 0,
+        x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0,
+        yaw: 0.0, roll: 0.0, scale0: 1.0, scale1: 1.0, life: 0.0, max_life: 1.0,
+    }
+}
+
+@repr(C) @derive(Copy)
+pub struct CombatEvent {
+    pub kind: u32
+    pub value: f32
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub aux: u32
+}
+
+pub fn zero_combat_event() -> CombatEvent {
+    CombatEvent { kind: 0, value: 0.0, x: 0.0, y: 0.0, z: 0.0, aux: 0 }
+}
+
+@repr(C) @derive(Copy)
+pub struct DangerZone {
+    pub active: u8
+    pub kind: u8
+    pub triggered: u8
+    pub pad: u8
+    pub x: f32
+    pub y: f32
+    pub z: f32
+    pub radius: f32
+    pub timer: f32
+    pub duration: f32
+    pub damage: f32
+}
+
+pub fn zero_danger_zone() -> DangerZone {
+    DangerZone {
+        active: 0, kind: 0, triggered: 0, pad: 0,
+        x: 0.0, y: 0.0, z: 0.0, radius: 4.0, timer: 0.0, duration: 1.0, damage: 0.0,
+    }
+}
+
+@repr(C) @derive(Copy)
 pub struct Camera {
     pub yaw: f32
     pub pitch: f32
@@ -351,6 +578,24 @@ pub struct World {
     pub quest_stage: u32
     pub boss_announced: u32
     pub particle_cursor: u32
+    pub skill_fx_cursor: u32
+    pub thunder_flash: f32
+    pub slowmo_timer: f32
+    pub perfect_dodge_flash: f32
+    pub boss_phase: u32
+    pub boss_special_cd: f32
+    pub aim_target: i32
+    pub event_count: u32
+    pub chests_opened: u32
+    pub day_time: f32
+    pub sky_preset: u32
+    pub weather_rain: f32
+    pub interact_kind: u32
+    pub interact_id: u32
+    pub silver_x: f32
+    pub silver_y: f32
+    pub silver_z: f32
+    pub silver_cd: f32
     pub zone: u32
     pub dungeon_wave: u32
     pub dungeon_wave_timer: f32
@@ -375,6 +620,116 @@ pub struct World {
     pub trees: [TreeProp; 20]
     pub clouds: [CloudProp; 10]
     pub particles: [Particle; 220]
+    pub skill_fx: [SkillFx; 32]
+    pub events: [CombatEvent; 24]
+    pub danger_zones: [DangerZone; 12]
+    pub enemy_frost: [f32; 20]
+}
+
+pub fn push_combat_event(mut w: World, kind: u32, value: f32, x: f32, y: f32, z: f32, aux: u32) {
+    let idx = w.event_count.to_u64()
+    if idx >= MAX_EVENTS { return }
+    w.events[idx] = CombatEvent { kind, value, x, y, z, aux }
+    w.event_count += 1
+}
+
+pub fn spawn_danger_zone(mut w: World, kind: u32, x: f32, z: f32, radius: f32, duration: f32, damage: f32) {
+    let y = zone_surface_height(w.zone, x, z)
+    for i in 0..MAX_DANGER_ZONES {
+        if w.danger_zones[i].active == 0 {
+            w.danger_zones[i] = DangerZone {
+                active: 1,
+                kind: kind.to_u8(),
+                triggered: 0,
+                pad: 0,
+                x,
+                y,
+                z,
+                radius,
+                timer: duration,
+                duration: if duration > 0.05f32 { duration } else { 0.05f32 },
+                damage,
+            }
+            return
+        }
+    }
+}
+
+pub fn clear_danger_zones(mut w: World) {
+    for i in 0..MAX_DANGER_ZONES {
+        w.danger_zones[i] = zero_danger_zone()
+    }
+}
+
+/// World-space coordinates `(x, y, z)` for the 8 hidden `古修洞府寶箱` Spirit Treasure Chests
+/// across Yellow Maple Valley (4 valley scenic landmarks + 4 Floating Immortal Spirit Peaks!).
+pub fn chest_pos(idx: u64) -> (f32, f32, f32) {
+    if idx == 0 {
+        let th = terrain_height(13.8, 18.2)
+        (13.8f32, if th < WATER_Y + 0.22f32 { WATER_Y + 0.22f32 } else { th }, 18.2f32)
+    } else if idx == 1 {
+        let th = terrain_height(36.5, 16.5)
+        (36.5f32, if th < WATER_Y + 0.22f32 { WATER_Y + 0.22f32 } else { th }, 16.5f32)
+    } else if idx == 2 {
+        (0.0f32, terrain_height(0.0, -44.2), -44.2f32)
+    } else if idx == 3 {
+        (-29.0f32, terrain_height(-29.0, -15.5), -15.5f32)
+    } else {
+        let pi = (idx - 4) % PEAK_COUNT
+        let pk = floating_peak(pi)
+        let ox = if pi % 2 == 0 { 1.6f32 } else { -1.6f32 }
+        let oz = if pi < 2 { -1.4f32 } else { 1.4f32 }
+        (pk.x + ox, pk.y, pk.z + oz)
+    }
+}
+
+/// Effective normalized time-of-day (`0..1`: 0.12 Dawn, 0.38 Noon, 0.62 Maple Dusk, 0.88 Moonlit Night).
+pub fn effective_day_phase(w: World) -> f32 {
+    match w.sky_preset {
+        1 => 0.12f32, // 晨曦 Golden Dawn
+        2 => 0.38f32, // 晴空 Azure Noon
+        3 => 0.62f32, // 楓霞 Maple Dusk
+        4 => 0.88f32, // 霜月 Moonlit Night
+        5 => 0.46f32, // 靈雨 Misty Spirit Rain
+        _ => w.day_time,
+    }
+}
+
+pub fn count_bits_8(mask: u32) -> u32 {
+    let n: u32 = 0
+    for b in 0..8u32 {
+        if (mask & (1u32 << b)) != 0 { n += 1 }
+    }
+    n
+}
+
+pub fn spawn_skill_fx(
+    mut w: World,
+    kind: u32,
+    color_id: u8,
+    x: f32,
+    y: f32,
+    z: f32,
+    vx: f32,
+    vy: f32,
+    vz: f32,
+    yaw: f32,
+    roll: f32,
+    scale0: f32,
+    scale1: f32,
+    life: f32,
+) {
+    let idx = (w.skill_fx_cursor.to_u64()) % MAX_SKILL_FX
+    w.skill_fx_cursor = ((idx + 1) % MAX_SKILL_FX).to_u32()
+    w.skill_fx[idx] = SkillFx {
+        active: 1,
+        kind: kind.to_u8(),
+        color_id,
+        pad: 0,
+        x, y, z, vx, vy, vz, yaw, roll, scale0, scale1,
+        life,
+        max_life: if life > 0.01f32 { life } else { 0.01f32 },
+    }
 }
 
 pub fn set_notice(mut w: World, code: u32, value: u32) {
@@ -507,9 +862,9 @@ priv fn populate_enemies(mut w: World) {
     for i in 0..MAX_ENEMIES {
         if i >= 16 {
             w.enemies[i] = Enemy {
-                kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
+                kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, atk_state: ATK_IDLE, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
                 home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0,
-                hit_flash: 0.0, respawn_timer: 0.0, phase: 0.0,
+                hit_flash: 0.0, respawn_timer: 0.0, phase: 0.0, walk_phase: 0.0,
             }
             continue
         }
@@ -538,12 +893,13 @@ priv fn populate_enemies(mut w: World) {
             BLOOD_RIDGE_Y + 5.2f32
         } else {
             let th = terrain_height(x, z)
-            if kind.to_u32() == ENEMY_WRAITH { th + 2.0f32 } else { th }
+            if kind.to_u32() == ENEMY_WRAITH { th + 0.40f32 } else { th }
         }
         w.enemies[i] = Enemy {
             kind,
             alive: 1,
             tier: if is_boss { 1 } else { 0 },
+            atk_state: ATK_IDLE,
             x,
             y,
             z,
@@ -558,6 +914,7 @@ priv fn populate_enemies(mut w: World) {
             hit_flash: 0.0,
             respawn_timer: 0.0,
             phase: i.to_f32() * 0.9f32,
+            walk_phase: i.to_f32() * 1.35f32,
         }
     }
 }
@@ -608,6 +965,24 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
     w.quest_stage = 0
     w.boss_announced = 0
     w.particle_cursor = 0
+    w.skill_fx_cursor = 0
+    w.thunder_flash = 0.0
+    w.slowmo_timer = 0.0
+    w.perfect_dodge_flash = 0.0
+    w.boss_phase = 1
+    w.boss_special_cd = 3.2
+    w.aim_target = -1
+    w.event_count = 0
+    w.chests_opened = 0
+    w.day_time = 0.56f32 // Opens on signature Maple Dusk, gently cycling toward Moonlit Night & Golden Dawn!
+    w.sky_preset = SKY_AUTO
+    w.weather_rain = 0.0f32
+    w.interact_kind = INTERACT_NONE
+    w.interact_id = 0
+    w.silver_x = 1.4
+    w.silver_y = 2.6
+    w.silver_z = 4.5
+    w.silver_cd = 1.2
     w.zone = ZONE_OVERWORLD
     w.dungeon_wave = 0
     w.dungeon_wave_timer = 0.0
@@ -653,24 +1028,47 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
         invuln_timer: 0.0,
         walk_phase: 0.0,
         hit_flash: 0.0,
+        cast_skill: CAST_NONE,
+        cast_timer: 0.0,
+        cast_dur: 0.0,
+        attack_seq: 0,
         combo: 0,
         combo_timer: 0.0,
         score: 0,
         herbs_collected: 0,
         enemies_slain: 0,
         bosses_slain: 0,
+        herb_stock: 1, // Starter spirit herb so player can try Alchemy quickly!
+        pill_heal: 1,  // Starter 回春丹 Vitality Pill
+        pill_break: 0,
+        pill_fury: 0,
+        pill_cd: 0.0,
+        fury_timer: 0.0,
+        trib_ward: 0,
+        sword_tier: 0,
+        bottle_tier: 0,
+        shield_tier: 0,
+        relics: 0,
+        perfect_dodge_window: 0.0,
+        perfect_dodge_cd: 0.0,
+        dodge_counters: 0,
+        crits_landed: 0,
+        silver_unlocked: 0,
+        nangong_stage: 0,
+        aura_style: AURA_AZURE,
+        auras_unlocked: 1, // Bit 0 (青竹蜂雲 Azure) always unlocked!
     }
 
     w.cam = Camera {
         yaw: 0.0,
-        pitch: 0.14,
-        dist: 10.8,
+        pitch: 0.22,
+        dist: 16.8,
         cur_x: 0.0,
-        cur_y: start_y + 3.8f32,
-        cur_z: 14.8,
+        cur_y: start_y + 7.2f32,
+        cur_z: 19.6,
         look_x: 0.0,
-        look_y: start_y + 2.4f32,
-        look_z: 0.0,
+        look_y: start_y + 2.95f32,
+        look_z: 3.05,
         shake: 0.0,
     }
 
@@ -709,6 +1107,16 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
             r: 1.0, g: 1.0, b: 1.0, a: 0.0, size: 0.2, life: 0.0, max_life: 1.0,
         }
     }
+    for i in 0..MAX_SKILL_FX {
+        w.skill_fx[i] = zero_skill_fx()
+    }
+    for i in 0..MAX_EVENTS {
+        w.events[i] = zero_combat_event()
+    }
+    clear_danger_zones(mut w)
+    for i in 0..MAX_ENEMIES {
+        w.enemy_frost[i] = 0.0
+    }
 
     populate_herbs(mut w)
     populate_enemies(mut w)
@@ -718,28 +1126,33 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
 priv fn clear_enemies(mut w: World) {
     for i in 0..MAX_ENEMIES {
         w.enemies[i] = Enemy {
-            kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
+            kind: ENEMY_NONE.to_u8(), alive: 0, tier: 0, atk_state: ATK_IDLE, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0,
             home_x: 0.0, home_z: 0.0, yaw: 0.0, hp: 0.0, max_hp: 1.0, atk_cd: 0.0,
-            hit_flash: 0.0, respawn_timer: 9999.0, phase: 0.0,
+            hit_flash: 0.0, respawn_timer: 9999.0, phase: 0.0, walk_phase: 0.0,
         }
+        w.enemy_frost[i] = 0.0
     }
 }
 
-priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp: f32, tier: u16) {
+priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp: f32, tier: u8) {
     if idx >= MAX_ENEMIES { return }
+    let ground = zone_surface_height(w.zone, x, z)
     let y = if kind == ENEMY_BOSS_THUNDER {
-        DUNGEON_FLOOR_Y + 7.2f32
-    } else if kind == ENEMY_WRAITH || kind == ENEMY_BOSS_FROST {
-        DUNGEON_FLOOR_Y + 1.9f32
-    } else if kind == ENEMY_BLOOD_CULT || kind == ENEMY_BOSS_ABYSS {
-        DUNGEON_FLOOR_Y + 0.45f32
+        ground + 7.5f32
+    } else if kind == ENEMY_BOSS_FROST {
+        ground + 1.85f32
+    } else if kind == ENEMY_WRAITH {
+        ground + 0.40f32
+    } else if kind == ENEMY_BOSS_ABYSS {
+        ground + 0.55f32
     } else {
-        DUNGEON_FLOOR_Y
+        ground
     }
     w.enemies[idx] = Enemy {
         kind: kind.to_u8(),
         alive: 1,
         tier,
+        atk_state: ATK_IDLE,
         x,
         y,
         z,
@@ -754,21 +1167,30 @@ priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp:
         hit_flash: 0.0,
         respawn_timer: 9999.0,
         phase: idx.to_f32() * 0.85f32,
+        walk_phase: idx.to_f32() * 1.25f32,
     }
 }
 
-/// Populates one escalating wave (`wave` 1..3) inside Secret-Realm Dungeon `zone` (1..3).
+/// Populates one escalating wave (`wave` 1..3) across the enlarged 120m multi-wing Secret-Realm Dungeon `zone` (1..3).
 pub fn spawn_dungeon_wave(mut w: World, zone: u32, wave: u32) {
+    w.dungeon_wave = wave
     clear_enemies(mut w)
     let r_scale = 1.0f32 + w.player.realm.to_f32() * 0.14f32
     let z_mult = if zone == ZONE_FROST_PALACE { 1.0f32 } else if zone == ZONE_DEMON_ABYSS { 1.32f32 } else { 1.72f32 }
+    let fx_col = if zone == ZONE_FROST_PALACE { FX_COL_THUNDER } else if zone == ZONE_DEMON_ABYSS { FX_COL_CRIMSON } else { FX_COL_GOLD }
 
     if wave == 1 {
-        let count: u64 = if zone == ZONE_SWORD_TOMB { 6 } else if zone == ZONE_DEMON_ABYSS { 5 } else { 4 }
+        // Wave 1: Outer Vanguard spanning the Central Battle Court & advancing from the East/West Wings!
+        let count: u64 = if zone == ZONE_SWORD_TOMB { 8 } else if zone == ZONE_DEMON_ABYSS { 7 } else { 6 }
         for i in 0..count {
-            let ang = (i.to_f32() / count.to_f32()) * TAU + 0.4f32
-            let x = std.f32.cos(ang) * 14.5f32
-            let z = std.f32.sin(ang) * 14.5f32 - 3.0f32
+            let (x, z) = if i < count - 2 {
+                let ang = (i.to_f32() / (count - 2).to_f32()) * TAU + 0.35f32
+                (std.f32.cos(ang) * 18.5f32, std.f32.sin(ang) * 17.5f32 + 4.0f32)
+            } else {
+                // Flanking Wing Sentinels stepping down from the East & West Sanctuary stairs
+                let side = if i == count - 2 { -1.0f32 } else { 1.0f32 }
+                (side * 33.5f32, 2.0f32)
+            }
             let kind = if zone == ZONE_FROST_PALACE {
                 if i % 2 == 0 { ENEMY_WRAITH } else { ENEMY_MANTIS }
             } else if zone == ZONE_DEMON_ABYSS {
@@ -776,48 +1198,96 @@ pub fn spawn_dungeon_wave(mut w: World, zone: u32, wave: u32) {
             } else {
                 if i % 3 == 0 { ENEMY_BLOOD_CULT } else if i % 3 == 1 { ENEMY_MANTIS } else { ENEMY_WRAITH }
             }
-            let hp = (105.0f32 * z_mult * r_scale)
+            let hp = 105.0f32 * z_mult * r_scale
+            let sy = zone_surface_height(zone, x, z)
             put_dungeon_enemy(mut w, i, kind, x, z, hp, 0)
-            spawn_burst(mut w, 12, 0, x, DUNGEON_FLOOR_Y + 1.4f32, z, 6.5, 0.45, 0.92, 1.0, 0.30, 0.65)
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, fx_col, x, sy + 0.14f32, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 3.8, 0.55)
+            spawn_burst(mut w, 12, 0, x, sy + 1.4f32, z, 6.5, 0.45, 0.92, 1.0, 0.30, 0.65)
         }
     } else if wave == 2 {
-        let count: u64 = if zone == ZONE_SWORD_TOMB { 6 } else { 5 }
+        // Wave 2: Elite Wing Ambush + Northern Dais Staircase Champions!
+        let count: u64 = if zone == ZONE_SWORD_TOMB { 9 } else if zone == ZONE_DEMON_ABYSS { 8 } else { 7 }
         for i in 0..count {
-            let ang = (i.to_f32() / count.to_f32()) * TAU
-            let x = std.f32.cos(ang) * 16.0f32
-            let z = std.f32.sin(ang) * 15.0f32 - 4.0f32
-            let kind = if i % 2 == 0 { ENEMY_BLOOD_CULT } else if zone == ZONE_FROST_PALACE { ENEMY_WRAITH } else { ENEMY_MANTIS }
-            let hp = (135.0f32 * z_mult * r_scale)
+            let (x, z, hp_mult) = if i == 0 {
+                // Elite Staircase Vanguard guarding the approach to the Northern Boss Dais!
+                (0.0f32, -26.5f32, 1.45f32)
+            } else if i <= 2 {
+                let side = if i == 1 { -1.0f32 } else { 1.0f32 }
+                (side * 37.0f32, -5.0f32, 1.15f32)
+            } else {
+                let k = i - 3
+                let n_ring = (count - 3).to_f32()
+                let ang = (k.to_f32() / n_ring) * TAU + 0.2f32
+                (std.f32.cos(ang) * 21.5f32, std.f32.sin(ang) * 19.5f32 - 6.0f32, 1.0f32)
+            }
+            let kind = if i == 0 {
+                if zone == ZONE_FROST_PALACE { ENEMY_WRAITH } else { ENEMY_BLOOD_CULT }
+            } else if i % 2 == 0 {
+                ENEMY_BLOOD_CULT
+            } else if zone == ZONE_FROST_PALACE {
+                ENEMY_WRAITH
+            } else {
+                ENEMY_MANTIS
+            }
+            let hp = 135.0f32 * z_mult * r_scale * hp_mult
+            let sy = zone_surface_height(zone, x, z)
             put_dungeon_enemy(mut w, i, kind, x, z, hp, 1)
-            spawn_burst(mut w, 14, 0, x, DUNGEON_FLOOR_Y + 1.4f32, z, 7.0, 0.92, 0.35, 0.85, 0.32, 0.70)
+            spawn_skill_fx(mut w, VFX_PILLAR, fx_col, x, sy, z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 8.5, 0.58)
+            spawn_burst(mut w, 14, 0, x, sy + 1.4f32, z, 7.0, 0.92, 0.35, 0.85, 0.32, 0.70)
         }
     } else {
-        // Wave 3: Grand Secret-Realm Dungeon Sovereign Boss (slot 15) + 2 Royal Escorts!
-        let (boss_kind, boss_hp, esc_kind) = if zone == ZONE_FROST_PALACE {
-            (ENEMY_BOSS_FROST, 1080.0f32 * r_scale, ENEMY_WRAITH)
+        // Wave 3: Grand Secret-Realm Sovereign Boss atop the Northern Boss Dais (slot 15) + 4 Royal Guardians!
+        let (boss_kind, boss_hp, esc_kind, flank_kind) = if zone == ZONE_FROST_PALACE {
+            (ENEMY_BOSS_FROST, 1180.0f32 * r_scale, ENEMY_WRAITH, ENEMY_MANTIS)
         } else if zone == ZONE_DEMON_ABYSS {
-            (ENEMY_BOSS_ABYSS, 1460.0f32 * r_scale, ENEMY_BLOOD_CULT)
+            (ENEMY_BOSS_ABYSS, 1580.0f32 * r_scale, ENEMY_BLOOD_CULT, ENEMY_MANTIS)
         } else {
-            (ENEMY_BOSS_THUNDER, 1980.0f32 * r_scale, ENEMY_WRAITH)
+            (ENEMY_BOSS_THUNDER, 2150.0f32 * r_scale, ENEMY_WRAITH, ENEMY_BLOOD_CULT)
         }
-        put_dungeon_enemy(mut w, 15, boss_kind, 0.0, -9.0, boss_hp, 2)
-        put_dungeon_enemy(mut w, 0, esc_kind, -11.5, -6.5, 130.0f32 * z_mult * r_scale, 1)
-        put_dungeon_enemy(mut w, 1, esc_kind, 11.5, -6.5, 130.0f32 * z_mult * r_scale, 1)
+        let bx = 0.0f32
+        let bz = -36.0f32
+        let by = zone_surface_height(zone, bx, bz)
+        put_dungeon_enemy(mut w, 15, boss_kind, bx, bz, boss_hp, 2)
+        put_dungeon_enemy(mut w, 0, esc_kind, -15.5, -26.0, 135.0f32 * z_mult * r_scale, 1)
+        put_dungeon_enemy(mut w, 1, esc_kind, 15.5, -26.0, 135.0f32 * z_mult * r_scale, 1)
+        put_dungeon_enemy(mut w, 2, flank_kind, -34.0, -4.0, 125.0f32 * z_mult * r_scale, 1)
+        put_dungeon_enemy(mut w, 3, flank_kind, 34.0, -4.0, 125.0f32 * z_mult * r_scale, 1)
         w.sfx_mask |= SFX_BOSS_ROAR
-        w.cam.shake = 0.72
-        spawn_burst(mut w, 32, 0, 0.0, DUNGEON_FLOOR_Y + 3.0f32, -9.0, 11.0, 1.0, 0.68, 0.28, 0.42, 0.95)
+        w.boss_phase = 1
+        w.boss_special_cd = 2.8
+        w.cam.shake = 0.80
+        spawn_skill_fx(mut w, VFX_PILLAR, fx_col, bx, by, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 22.0, 1.05)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, fx_col, bx, by + 0.16f32, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 15.0, 0.95)
+        spawn_burst(mut w, 36, 0, bx, by + 3.0f32, bz, 12.5, 1.0, 0.68, 0.28, 0.44, 0.95)
     }
 }
 
 priv fn populate_dungeon_herbs(mut w: World, zone: u32) {
+    // 12 Spirit Herbs across East/West Wing Gardens, Outer Promenade & Northern Dais flanks!
+    let hx_arr: [f32; 12] = [
+        -42.0, -47.5, -36.5, 42.0, 47.5, 36.5,
+        -26.0, 26.0, -28.0, 28.0, -14.5, 14.5,
+    ]
+    let hz_arr: [f32; 12] = [
+        -7.5, 4.5, 8.0, -7.5, 4.5, 8.0,
+        28.0, 28.0, -28.0, -28.0, -40.5, -40.5,
+    ]
     for i in 0..MAX_HERBS {
-        if i < 6 {
-            let ang = (i.to_f32() / 6.0f32) * TAU + 0.52f32
-            let hx = std.f32.cos(ang) * 23.0f32
-            let hz = std.f32.sin(ang) * 23.0f32
-            let kind: u32 = if zone == ZONE_SWORD_TOMB { 2 } else if zone == ZONE_DEMON_ABYSS { 1 } else { 0 }
+        if i < 12 {
+            let hx = hx_arr[i]
+            let hz = hz_arr[i]
+            let hy = zone_surface_height(zone, hx, hz)
+            let kind: u32 = if i >= 10 {
+                2u32 // Rare Golden Celestial Fruits flanking the elevated Northern Boss Dais!
+            } else if zone == ZONE_SWORD_TOMB {
+                2u32
+            } else if zone == ZONE_DEMON_ABYSS {
+                1u32
+            } else {
+                0u32
+            }
             w.herbs[i] = SpiritHerb {
-                active: 1, kind, matured: 0, x: hx, y: DUNGEON_FLOOR_Y, z: hz,
+                active: 1, kind, matured: 0, x: hx, y: hy, z: hz,
                 respawn_timer: 0.0, phase: i.to_f32() * 1.1f32,
             }
         } else {
@@ -848,6 +1318,15 @@ pub fn enter_zone(mut w: World, target_zone: u32) {
     w.player.invuln_timer = 1.4f32
     for i in 0..MAX_PROJS { w.projs[i].active = 0 }
     for i in 0..MAX_BOLTS { w.bolts[i].active = 0 }
+    for i in 0..MAX_SKILL_FX { w.skill_fx[i].active = 0 }
+    clear_danger_zones(mut w)
+    w.boss_phase = 1
+    w.boss_special_cd = 3.0
+    w.thunder_flash = 0.0
+    w.interact_kind = INTERACT_NONE
+    w.interact_id = 0
+    w.player.cast_skill = CAST_NONE
+    w.player.cast_timer = 0.0
 
     if z == ZONE_OVERWORLD {
         w.dungeon_wave = 0
@@ -857,14 +1336,14 @@ pub fn enter_zone(mut w: World, target_zone: u32) {
         w.player.z = 4.5
         w.player.yaw = PI
         w.cam.yaw = 0.0
-        w.cam.pitch = 0.16
-        w.cam.dist = 10.8
+        w.cam.pitch = 0.22
+        w.cam.dist = 16.8
         w.cam.cur_x = 0.0
-        w.cam.cur_y = sy + 3.8f32
-        w.cam.cur_z = 14.8
+        w.cam.cur_y = sy + 7.2f32
+        w.cam.cur_z = 19.6
         w.cam.look_x = 0.0
-        w.cam.look_y = sy + 2.4f32
-        w.cam.look_z = 0.0
+        w.cam.look_y = sy + 2.95f32
+        w.cam.look_z = 3.05
         populate_herbs(mut w)
         populate_enemies(mut w)
         set_notice(mut w, NOTICE_RETURN_VALLEY, 0)
@@ -888,35 +1367,39 @@ pub fn enter_zone(mut w: World, target_zone: u32) {
         w.player.z = 15.5
         w.player.yaw = PI
         w.cam.yaw = 0.0
-        w.cam.pitch = 0.20
-        w.cam.dist = 11.8
+        w.cam.pitch = 0.25
+        w.cam.dist = 17.6
         w.cam.cur_x = 0.0
-        w.cam.cur_y = DUNGEON_FLOOR_Y + 4.8f32
-        w.cam.cur_z = 26.5
+        w.cam.cur_y = DUNGEON_FLOOR_Y + 7.8f32
+        w.cam.cur_z = 31.4
         w.cam.look_x = 0.0
-        w.cam.look_y = DUNGEON_FLOOR_Y + 2.4f32
-        w.cam.look_z = 0.0
+        w.cam.look_y = DUNGEON_FLOOR_Y + 2.95f32
+        w.cam.look_z = 14.0
     } else {
         w.dungeon_wave = 1
+        let sy = zone_surface_height(z, 0.0, 38.0)
         w.player.x = 0.0
-        w.player.y = DUNGEON_FLOOR_Y
-        w.player.z = 16.5
+        w.player.y = sy
+        w.player.z = 38.0
         w.player.yaw = PI
         w.cam.yaw = 0.0
-        w.cam.pitch = 0.22
-        w.cam.dist = 12.2
+        w.cam.pitch = 0.24
+        w.cam.dist = 19.2
         w.cam.cur_x = 0.0
-        w.cam.cur_y = DUNGEON_FLOOR_Y + 5.2f32
-        w.cam.cur_z = 27.5
+        w.cam.cur_y = sy + 8.6f32
+        w.cam.cur_z = 55.6
         w.cam.look_x = 0.0
-        w.cam.look_y = DUNGEON_FLOOR_Y + 2.6f32
-        w.cam.look_z = 4.0
+        w.cam.look_y = sy + 3.0f32
+        w.cam.look_z = 36.5
         populate_dungeon_herbs(mut w, z)
         spawn_dungeon_wave(mut w, z, 1)
         set_notice(mut w, NOTICE_DUNGEON_ENTER, z)
     }
 
-    // Re-anchor all orbiting flying swords cleanly around Han Li in the new realm
+    // Re-anchor all orbiting flying swords & Silver Moon companion cleanly around Han Li in the new realm
+    w.silver_x = w.player.x + 1.4f32
+    w.silver_y = w.player.y + 2.1f32
+    w.silver_z = w.player.z
     for i in 0..MAX_SWORDS {
         w.swords[i].x = w.player.x
         w.swords[i].y = w.player.y + 1.8f32
@@ -981,14 +1464,14 @@ pub fn pvp_start_round(mut w: World, is_host: u32, is_pvp: u32) {
     w.player.z = sz
     w.player.yaw = pyaw
     w.cam.yaw = cyaw
-    w.cam.pitch = 0.20
-    w.cam.dist = 11.8
+    w.cam.pitch = 0.25
+    w.cam.dist = 17.6
     w.cam.cur_x = 0.0
-    w.cam.cur_y = DUNGEON_FLOOR_Y + 4.8f32
-    w.cam.cur_z = sz + (if is_host != 0 { 11.0f32 } else { -11.0f32 })
+    w.cam.cur_y = DUNGEON_FLOOR_Y + 7.8f32
+    w.cam.cur_z = sz + (if is_host != 0 { 16.0f32 } else { -16.0f32 })
     w.cam.look_x = 0.0
-    w.cam.look_y = DUNGEON_FLOOR_Y + 2.4f32
-    w.cam.look_z = 0.0
+    w.cam.look_y = DUNGEON_FLOOR_Y + 2.95f32
+    w.cam.look_z = sz + (if is_host != 0 { -1.5f32 } else { 1.5f32 })
 
     for i in 0..MAX_SWORDS {
         w.swords[i].x = w.player.x
@@ -1015,7 +1498,7 @@ pub fn pvp_start_round(mut w: World, is_host: u32, is_pvp: u32) {
 /// Applies an incoming P2P attack from the connected rival truthfully (honoring local dash i-frames & Vajra Shield!).
 pub fn pvp_apply_hit(mut w: World, dmg: f32, fx_kind: u32, fx_x: f32, fx_z: f32) -> f32 {
     if fx_kind == 2 {
-        let ty = if w.zone == ZONE_OVERWORLD { terrain_height(fx_x, fx_z) } else { DUNGEON_FLOOR_Y }
+        let ty = zone_surface_height(w.zone, fx_x, fx_z)
         spawn_bolt(mut w, 0, fx_x, ty, fx_z, 26.0, 0.48)
         spawn_burst(mut w, 16, 1, fx_x, ty + 1.4f32, fx_z, 10.5, 1.0, 0.88, 0.34, 0.34, 0.55)
         w.sfx_mask |= SFX_THUNDER

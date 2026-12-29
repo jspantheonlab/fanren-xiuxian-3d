@@ -160,7 +160,7 @@ void main() {
 
 // Shared vertex animation & botanical foliage alpha-cutout GLSL snippets
 const VERT_ANIM_GLSL = `
-vec3 animateLocalPos(vec3 pos, float mat, vec3 worldOrigin, float flags, float t, float moveSpd, float walkPh) {
+vec3 animateLocalPos(vec3 pos, float mat, vec3 worldOrigin, float flags, float t, float moveSpd, float walkPh, float atkProg) {
   vec3 p = pos;
   // Subtle calm ripples for Ink-Jade Lake Water (flag bit 4)
   if (mod(floor(flags / 4.0), 2.0) > 0.5) {
@@ -183,6 +183,57 @@ vec3 animateLocalPos(vec3 pos, float mat, vec3 worldOrigin, float flags, float t
       float torsoMask = smoothstep(0.95, 1.58, p.y);
       p.x += sin(walkPh) * 0.022 * torsoMask * sp;
       p.z += 0.035 * sp * smoothstep(0.95, 1.75, p.y);
+    }
+  }
+  // Articulated Demon Mantis GPU animation: insectoid 4-leg scuttling, twin-scythe cross-slash & wing flare (flag bit 4096)
+  if (mod(floor(flags / 4096.0), 2.0) > 0.5) {
+    float sp = min(moveSpd, 1.35);
+    float wind = smoothstep(0.0, 0.34, atkProg) * (1.0 - smoothstep(0.34, 0.46, atkProg));
+    float slash = smoothstep(0.32, 0.44, atkProg) * (1.0 - smoothstep(0.56, 1.0, atkProg));
+    float side = (p.x >= 0.0) ? 1.0 : -1.0;
+
+    // 1. Jointed walking legs (alternating insectoid tripod gait — smoothly anchored at thorax hip!)
+    float legMask = smoothstep(0.24, 0.72, abs(p.x)) * smoothstep(1.34, 0.90, p.y) * smoothstep(0.22, 0.05, p.z);
+    if (legMask > 0.001 && sp > 0.03) {
+      float pairOff = (p.z < -0.34) ? 3.14159 : 0.0;
+      float sideOff = (side < 0.0) ? 3.14159 : 0.0;
+      float lph = walkPh + pairOff + sideOff;
+      p.z += sin(lph) * 0.36 * legMask * sp;
+      p.y += max(0.0, cos(lph)) * 0.25 * legMask * sp;
+      p.x += sin(lph) * side * 0.06 * legMask * sp;
+    }
+
+    // 2. Twin serrated raptorial scythe forelegs (cleanly separated from eyes/head/antennae above y=1.44 & z<0.58!)
+    float highBlade = smoothstep(0.56, 0.74, p.z) * smoothstep(1.86, 1.72, p.y) * smoothstep(0.28, 0.40, abs(p.x));
+    float lowCoxa   = smoothstep(0.22, 0.42, p.z) * smoothstep(1.44, 1.24, p.y) * smoothstep(0.14, 0.28, abs(p.x));
+    float armMask = max(highBlade, lowCoxa) * smoothstep(0.45, 0.68, p.y);
+    if (armMask > 0.001) {
+      float idleTwitch = sin(t * 3.8 + worldOrigin.x + side * 0.8) * 0.055 + sin(walkPh) * side * 0.07 * sp;
+      float pitch = (idleTwitch - wind * 0.76 + slash * 0.94) * armMask;
+      vec3 piv = vec3(side * 0.22, 1.20, 0.32);
+      vec3 rel = p - piv;
+      float cp = cos(pitch), spA = sin(pitch);
+      float ny = rel.y * cp - rel.z * spA;
+      float nz = rel.y * spA + rel.z * cp;
+      p.y = piv.y + ny;
+      p.z = piv.z + nz + slash * 0.24 * armMask;
+      p.x += side * (wind * 0.26 - slash * 0.26) * armMask;
+    }
+
+    // 3. Folded ember wings flare wide & buzz during chase/slash!
+    float wingMask = smoothstep(-0.04, -0.34, p.z) * smoothstep(0.72, 0.96, p.y) * smoothstep(0.76, 0.44, abs(p.x));
+    if (wingMask > 0.001) {
+      float flare = wind * 0.34 + slash * 0.24 + sp * 0.06;
+      float buzz = sin(t * 34.0 + worldOrigin.z) * (0.014 + (wind + slash) * 0.042);
+      p.x += side * (flare + buzz) * wingMask;
+      p.y += (flare * 0.52 + buzz) * wingMask;
+    }
+
+    // 4. Rigid head, eyes & antennae bob cleanly as a unit (strictly z < 0.62 so scythe blades stay untouched!)
+    float headMask = smoothstep(1.42, 1.62, p.y) * smoothstep(0.22, 0.34, p.z) * smoothstep(0.72, 0.58, p.z);
+    if (headMask > 0.001) {
+      p.y += (sin(t * 2.8 + worldOrigin.x) * 0.022 + wind * 0.10 - slash * 0.08) * headMask;
+      p.z += (slash * 0.12 - wind * 0.06) * headMask;
     }
   }
   // Flowing Donghua long hair locks & back hair curtain gentle breeze (keeps crown & bangs anchored!)
@@ -262,6 +313,7 @@ uniform float uTime;
 uniform float uFlags;
 uniform float uMoveSpeed;
 uniform float uWalkPhase;
+uniform float uAtkProg;
 
 out vec3 vWorldPos;
 out float vMat;
@@ -271,7 +323,7 @@ ${VERT_ANIM_GLSL}
 
 void main() {
   vec3 origin = vec3(uModel[3][0], uModel[3][1], uModel[3][2]);
-  vec3 lp = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase);
+  vec3 lp = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase, uAtkProg);
   vec4 wp = uModel * vec4(lp, 1.0);
   vWorldPos = wp.xyz;
   vMat = aMat;
@@ -318,6 +370,7 @@ uniform float uTime;
 uniform float uFlags;
 uniform float uMoveSpeed;
 uniform float uWalkPhase;
+uniform float uAtkProg;
 
 out vec3 vColor;
 out float vMat;
@@ -328,7 +381,7 @@ ${VERT_ANIM_GLSL}
 
 void main() {
   vec3 origin = vec3(uModel[3][0], uModel[3][1], uModel[3][2]);
-  vec3 localPos = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase);
+  vec3 localPos = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase, uAtkProg);
   vec4 wp = uModel * vec4(localPos, 1.0);
   mat3 m = mat3(uModel);
   vec3 nrm = normalize(m * (aNormal / max(vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])), vec3(1e-5))));
@@ -387,6 +440,7 @@ uniform float uTime;
 uniform float uFlags;
 uniform float uMoveSpeed;
 uniform float uWalkPhase;
+uniform float uAtkProg;
 
 out vec3 vWorldPos;
 out vec3 vLocalPos;
@@ -402,7 +456,7 @@ ${VERT_ANIM_GLSL}
 
 void main() {
   vec3 origin = vec3(uModel[3][0], uModel[3][1], uModel[3][2]);
-  vec3 localPos = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase);
+  vec3 localPos = animateLocalPos(aPos, aMat, origin, uFlags, uTime, uMoveSpeed, uWalkPhase, uAtkProg);
   vec4 wp = uModel * vec4(localPos, 1.0);
   mat3 m = mat3(uModel);
   vec3 nrm = normalize(m * (aNormal / max(vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2])), vec3(1e-5))));
@@ -693,17 +747,19 @@ void main() {
     return;
   }
 
-  // Additive glowing formation runes, Fresnel Vajra Shield & lightning bolts (linear HDR)
+  // Additive glowing formation runes, Fresnel Vajra Shield, 《誅仙》 sword-qi waves, lotus halos & Qi pillars (linear HDR)
   if (isAdditive) {
-    float pulse = 0.88 + 0.12 * sin(uTime * 5.2 + vWorldPos.x * 0.7 + vWorldPos.z * 0.7);
+    float pulse = 0.86 + 0.14 * sin(uTime * 6.4 + vWorldPos.x * 0.8 + vWorldPos.z * 0.8);
     if (isShield) {
-      float rim = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.2);
-      float hex = 0.80 + 0.20 * sin(vWorldPos.y * 11.0 - uTime * 4.5) * cos((vWorldPos.x + vWorldPos.z) * 8.5);
-      vec3 glow = baseCol * (0.35 + rim * 1.65) * hex * pulse;
-      fragColor = vec4(glow, clamp(rim * uTint.a + 0.05, 0.0, 0.78));
+      float rim = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.1);
+      float hex = 0.80 + 0.20 * sin(vWorldPos.y * 11.0 - uTime * 5.2) * cos((vWorldPos.x + vWorldPos.z) * 8.5);
+      vec3 glow = baseCol * (0.38 + rim * 1.75) * hex * pulse;
+      fragColor = vec4(glow, clamp(rim * uTint.a + 0.06, 0.0, 0.82));
       return;
     }
-    vec3 glow = baseCol * (0.85 + uEmissive * 1.15) * pulse;
+    float flow = 0.86 + 0.14 * sin(vWorldPos.y * 3.8 - uTime * 11.5);
+    float fres = 0.82 + 0.36 * pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1.6);
+    vec3 glow = baseCol * (0.88 + uEmissive * 1.18) * pulse * flow * fres;
     fragColor = vec4(glow, uTint.a);
     return;
   }
@@ -1385,6 +1441,7 @@ export class XianxiaRenderer {
       flags: gl.getUniformLocation(this.shadowProg, "uFlags"),
       moveSpeed: gl.getUniformLocation(this.shadowProg, "uMoveSpeed"),
       walkPhase: gl.getUniformLocation(this.shadowProg, "uWalkPhase"),
+      atkProg: gl.getUniformLocation(this.shadowProg, "uAtkProg"),
       hairTex: gl.getUniformLocation(this.shadowProg, "uHairTex"),
     };
 
@@ -1396,6 +1453,7 @@ export class XianxiaRenderer {
       flags: gl.getUniformLocation(this.outlineProg, "uFlags"),
       moveSpeed: gl.getUniformLocation(this.outlineProg, "uMoveSpeed"),
       walkPhase: gl.getUniformLocation(this.outlineProg, "uWalkPhase"),
+      atkProg: gl.getUniformLocation(this.outlineProg, "uAtkProg"),
       fogColor: gl.getUniformLocation(this.outlineProg, "uFogColor"),
       fogDensity: gl.getUniformLocation(this.outlineProg, "uFogDensity"),
       hairTex: gl.getUniformLocation(this.outlineProg, "uHairTex"),
@@ -1427,6 +1485,7 @@ export class XianxiaRenderer {
       flags: gl.getUniformLocation(this.sceneProg, "uFlags"),
       moveSpeed: gl.getUniformLocation(this.sceneProg, "uMoveSpeed"),
       walkPhase: gl.getUniformLocation(this.sceneProg, "uWalkPhase"),
+      atkProg: gl.getUniformLocation(this.sceneProg, "uAtkProg"),
       lightCount: gl.getUniformLocation(this.sceneProg, "uLightCount"),
       lightPosRad: gl.getUniformLocation(this.sceneProg, "uLightPosRad"),
       lightColInt: gl.getUniformLocation(this.sceneProg, "uLightColInt"),
@@ -1507,6 +1566,8 @@ export class XianxiaRenderer {
       this.vrm.loadSlotFromUrl("rival", `${basePath}/han_li.vrm`, "rival"),
       this.vrm.loadSlotFromUrl("blood_cult", `${basePath}/blood_cult.vrm`, "blood_cult"),
       this.vrm.loadSlotFromUrl("wraith", `${basePath}/wraith.vrm`, "wraith"),
+      this.vrm.loadSlotFromUrl("nangong", `${basePath}/wraith.vrm`, "nangong"),
+      this.vrm.loadSlotFromUrl("elder", `${basePath}/han_li.vrm`, "elder"),
     ]);
     return this.vrmReadyPromise;
   }
@@ -1516,6 +1577,8 @@ export class XianxiaRenderer {
     if (meshId === 44) return "rival";
     if (meshId === 18) return "blood_cult";
     if (meshId === 19) return "wraith";
+    if (meshId === 50) return "nangong";
+    if (meshId === 51) return "elder";
     return null;
   }
 
@@ -1541,6 +1604,16 @@ export class XianxiaRenderer {
     } else if (slot === "wraith") {
       const mShawl = this.vrm.getBoneWorldMat(model, instanceMat, "chest", [0, 0.060, 0.018 * zBack], [0, 0, 0], [0.94, 1.04, 0.96]);
       if (mShawl) out.push({ meshId: 40, mat: new Float32Array(mShawl), flags: 32, tint: [0.72, 1.14, 1.28, 1.0], emissive: 0.08 });
+    } else if (slot === "nangong") {
+      const mCrown = this.vrm.getBoneWorldMat(model, instanceMat, "head", [0, 0.175, 0.02 * zBack], [0, 0, 0], [0.94, 0.94, 0.94]);
+      if (mCrown) out.push({ meshId: 38, mat: new Float32Array(mCrown), flags: 32, tint: [1.30, 0.96, 0.56, 1.0] });
+      const mShawl = this.vrm.getBoneWorldMat(model, instanceMat, "chest", [0, 0.062, 0.018 * zBack], [0, 0, 0], [0.96, 1.04, 0.96]);
+      if (mShawl) out.push({ meshId: 40, mat: new Float32Array(mShawl), flags: 32, tint: [1.28, 0.66, 0.78, 1.0], emissive: 0.06 });
+    } else if (slot === "elder") {
+      const mCrown = this.vrm.getBoneWorldMat(model, instanceMat, "head", [0, 0.192, 0.025 * zBack], [0, 0, 0], [1.14, 1.14, 1.14]);
+      if (mCrown) out.push({ meshId: 38, mat: new Float32Array(mCrown), flags: 32, tint: [1.26, 1.04, 0.54, 1.0] });
+      const mCape = this.vrm.getBoneWorldMat(model, instanceMat, "chest", [0, 0.065, 0.015 * zBack], [0, 0, 0], [1.04, 1.04, 1.04]);
+      if (mCape) out.push({ meshId: 40, mat: new Float32Array(mCape), flags: 32, tint: [0.84, 0.86, 1.18, 1.0] });
     }
     return out;
   }
@@ -1709,9 +1782,10 @@ export class XianxiaRenderer {
     const time = header[51];
 
     // Collect active VRM-backed instances for this frame (seamless fallback to procedural Blood mesh while loading!)
+    const STRIDE = 28;
     const vrmItems = [];
     for (let i = 0; i < instCount; i++) {
-      const base = i * 24;
+      const base = i * STRIDE;
       const meshId = Math.round(instances[base + 20]);
       const slot = this._vrmSlotForMesh(meshId);
       if (!slot) continue;
@@ -1725,6 +1799,10 @@ export class XianxiaRenderer {
         || (slot === "rival" && Boolean(remoteState?.meditating));
       const hitFlash = (Math.floor(flags) & 2) !== 0;
       const phaseOffset = slot === "han_li" ? 0 : (slot === "rival" ? 1.7 : (i * 1.37));
+      const instSpd = instances[base + 24];
+      const instPh = instances[base + 25];
+      const instAtk = instances[base + 26];
+      const instAux = instances[base + 27];
       const state = slot === "han_li"
         ? {
             time, moveSpeed, walkPhase,
@@ -1732,6 +1810,9 @@ export class XianxiaRenderer {
             meditating,
             casting: charState?.casting || 0,
             arrayActive: Boolean(charState?.arrayActive),
+            castSkill: charState?.castSkill || 0,
+            castProgress: charState?.castProgress || 0,
+            attackSeq: charState?.attackSeq || 0,
             hitFlash: hitFlash ? 1 : (charState?.hitFlash || 0),
             archetype: "han_li",
             phaseOffset: 0,
@@ -1750,9 +1831,15 @@ export class XianxiaRenderer {
             phaseOffset: 1.7,
           }
         : {
-            time, moveSpeed: 0.25, walkPhase: time * 3.0 + phaseOffset,
+            time,
+            moveSpeed: instSpd,
+            walkPhase: instPh,
             flying: false, meditating: false, casting: 0, arrayActive: false,
-            hitFlash: hitFlash ? 1 : 0, archetype: slot, phaseOffset,
+            hitFlash: hitFlash ? 1 : 0,
+            archetype: slot,
+            phaseOffset,
+            attackProgress: instAtk,
+            isBoss: instAux > 0.5,
           };
       vrmItems.push({ idx: i, slot, model, mat: matCopy, state, hitFlash, meditating });
     }
@@ -1781,12 +1868,13 @@ export class XianxiaRenderer {
     gl.uniform1f(this.shadowU.time, time);
     gl.uniform1f(this.shadowU.moveSpeed, moveSpeed);
     gl.uniform1f(this.shadowU.walkPhase, walkPhase);
+    gl.uniform1f(this.shadowU.atkProg, 0.0);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.charTex.hair);
     gl.uniform1i(this.shadowU.hairTex, 1);
     for (let i = 0; i < instCount; i++) {
       if (vrmIdxSet && vrmIdxSet.has(i)) continue;
-      const base = i * 24;
+      const base = i * STRIDE;
       const flags = instances[base + 23];
       if ((Math.floor(flags) & (1 | 4 | 8)) !== 0) continue;
       const meshId = Math.round(instances[base + 20]);
@@ -1795,6 +1883,10 @@ export class XianxiaRenderer {
       for (let k = 0; k < 16; k++) this.tmpModel[k] = instances[base + k];
       gl.uniformMatrix4fv(this.shadowU.model, false, this.tmpModel);
       gl.uniform1f(this.shadowU.flags, flags);
+      const hasInstAnim = (Math.floor(flags) & (256 | 4096)) !== 0;
+      gl.uniform1f(this.shadowU.moveSpeed, hasInstAnim ? instances[base + 24] : moveSpeed);
+      gl.uniform1f(this.shadowU.walkPhase, hasInstAnim ? instances[base + 25] : walkPhase);
+      gl.uniform1f(this.shadowU.atkProg, hasInstAnim ? instances[base + 26] : 0.0);
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
     }
@@ -1805,6 +1897,9 @@ export class XianxiaRenderer {
       const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating);
       if (accs.length) {
         gl.useProgram(this.shadowProg);
+        gl.uniform1f(this.shadowU.moveSpeed, item.state.moveSpeed || 0.0);
+        gl.uniform1f(this.shadowU.walkPhase, item.state.walkPhase || 0.0);
+        gl.uniform1f(this.shadowU.atkProg, 0.0);
         for (const acc of accs) {
           const am = this.meshes[acc.meshId];
           if (!am) continue;
@@ -1900,16 +1995,21 @@ export class XianxiaRenderer {
     gl.uniform4fv(this.sceneU.lightColInt, this.tmpLightColInt);
 
     const drawInstance = (idx) => {
-      const base = idx * 24;
+      const base = idx * STRIDE;
       const meshId = Math.round(instances[base + 20]);
       const mesh = this.meshes[meshId];
       if (!mesh) return;
       for (let k = 0; k < 16; k++) this.tmpModel[k] = instances[base + k];
+      const flags = instances[base + 23];
+      const hasInstAnim = (Math.floor(flags) & (256 | 4096)) !== 0;
       gl.uniformMatrix4fv(this.sceneU.model, false, this.tmpModel);
       gl.uniform4f(this.sceneU.tint, instances[base + 16], instances[base + 17], instances[base + 18], instances[base + 19]);
       gl.uniform1f(this.sceneU.emissive, instances[base + 21]);
       gl.uniform1f(this.sceneU.rimPower, instances[base + 22]);
-      gl.uniform1f(this.sceneU.flags, instances[base + 23]);
+      gl.uniform1f(this.sceneU.flags, flags);
+      gl.uniform1f(this.sceneU.moveSpeed, hasInstAnim ? instances[base + 24] : moveSpeed);
+      gl.uniform1f(this.sceneU.walkPhase, hasInstAnim ? instances[base + 25] : walkPhase);
+      gl.uniform1f(this.sceneU.atkProg, hasInstAnim ? instances[base + 26] : 0.0);
       gl.bindVertexArray(mesh.vao);
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
     };
@@ -1918,7 +2018,7 @@ export class XianxiaRenderer {
     gl.depthMask(true);
     for (let i = 0; i < instCount; i++) {
       if (vrmIdxSet && vrmIdxSet.has(i)) continue;
-      const translucent = (Math.floor(instances[i * 24 + 23]) & (1 | 4 | 8)) !== 0;
+      const translucent = (Math.floor(instances[i * STRIDE + 23]) & (1 | 4 | 8)) !== 0;
       if (!translucent) drawInstance(i);
     }
 
@@ -1950,6 +2050,7 @@ export class XianxiaRenderer {
 
       // Restore world PBR shader to render bone-attached 3D Blood Xianxia accessories cleanly!
       gl.useProgram(this.sceneProg);
+      gl.uniform1f(this.sceneU.atkProg, 0.0);
       gl.disable(gl.BLEND);
       gl.depthMask(true);
       for (const acc of accDraws) {
@@ -1970,7 +2071,7 @@ export class XianxiaRenderer {
     let hasFallbackDonghua = false;
     for (let i = 0; i < instCount; i++) {
       if (vrmIdxSet && vrmIdxSet.has(i)) continue;
-      if ((Math.floor(instances[i * 24 + 23]) & 512) !== 0) { hasFallbackDonghua = true; break; }
+      if ((Math.floor(instances[i * STRIDE + 23]) & 512) !== 0) { hasFallbackDonghua = true; break; }
     }
     if (hasFallbackDonghua) {
       gl.enable(gl.CULL_FACE);
@@ -1981,6 +2082,7 @@ export class XianxiaRenderer {
       gl.uniform1f(this.outlineU.time, time);
       gl.uniform1f(this.outlineU.moveSpeed, moveSpeed);
       gl.uniform1f(this.outlineU.walkPhase, walkPhase);
+      gl.uniform1f(this.outlineU.atkProg, 0.0);
       gl.uniform3f(this.outlineU.fogColor, header[47], header[48], header[49]);
       gl.uniform1f(this.outlineU.fogDensity, header[50]);
       gl.activeTexture(gl.TEXTURE5);
@@ -1988,7 +2090,7 @@ export class XianxiaRenderer {
       gl.uniform1i(this.outlineU.hairTex, 5);
       for (let i = 0; i < instCount; i++) {
         if (vrmIdxSet && vrmIdxSet.has(i)) continue;
-        const base = i * 24;
+        const base = i * STRIDE;
         const flags = instances[base + 23];
         if ((Math.floor(flags) & 512) === 0) continue;
         const mesh = this.meshes[Math.round(instances[base + 20])];
@@ -1996,6 +2098,9 @@ export class XianxiaRenderer {
         for (let k = 0; k < 16; k++) this.tmpModel[k] = instances[base + k];
         gl.uniformMatrix4fv(this.outlineU.model, false, this.tmpModel);
         gl.uniform1f(this.outlineU.flags, flags);
+        gl.uniform1f(this.outlineU.moveSpeed, instances[base + 24]);
+        gl.uniform1f(this.outlineU.walkPhase, instances[base + 25]);
+        gl.uniform1f(this.outlineU.atkProg, instances[base + 26]);
         gl.bindVertexArray(mesh.vao);
         gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0);
       }
@@ -2009,7 +2114,7 @@ export class XianxiaRenderer {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     for (let i = 0; i < instCount; i++) {
-      const flags = instances[i * 24 + 23];
+      const flags = instances[i * STRIDE + 23];
       const isWater = (Math.floor(flags) & 4) !== 0;
       const isTrans = (Math.floor(flags) & 8) !== 0;
       if (!isWater && !isTrans) continue;
@@ -2024,7 +2129,7 @@ export class XianxiaRenderer {
     // ---- Pass 4: Additive Glowing Runes, Vajra Shield & Lightning Bolts ----
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     for (let i = 0; i < instCount; i++) {
-      const flags = instances[i * 24 + 23];
+      const flags = instances[i * STRIDE + 23];
       if ((Math.floor(flags) & 1) !== 0) drawInstance(i);
     }
 

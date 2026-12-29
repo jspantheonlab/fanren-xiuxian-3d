@@ -555,6 +555,74 @@ function restyleTextureCanvas(bmp, matName, preset) {
         d[i + 2] = Math.min(255, Math.round((0.40 + lum * 0.55) * 255));
       }
     }
+  } else if (preset === "nangong") {
+    // 南宮婉 (Nangong Wan · Masked Moon Sect): Radiant lotus-white & rose-crimson silk robes,
+    // silky dark ink-chestnut hair, warm porcelain skin, and luminous warm amber-jade eyes!
+    if (isCloth) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const r = d[i] / 255, gr = d[i + 1] / 255, b = d[i + 2] / 255;
+        const lum = 0.299 * r + 0.587 * gr + 0.114 * b;
+        if (lum > 0.56) {
+          // Lotus-ivory silk with soft warm rose sheen
+          d[i] = Math.min(255, Math.round((0.86 + (lum - 0.56) * 0.30) * 255));
+          d[i + 1] = Math.min(255, Math.round((0.76 + (lum - 0.56) * 0.36) * 255));
+          d[i + 2] = Math.min(255, Math.round((0.78 + (lum - 0.56) * 0.34) * 255));
+        } else {
+          // Masked-Moon royal crimson-rose sash & trim
+          const t = lum / 0.56;
+          d[i] = Math.min(255, Math.round((0.36 + t * 0.54) * 255));
+          d[i + 1] = Math.min(255, Math.round((0.10 + t * 0.28) * 255));
+          d[i + 2] = Math.min(255, Math.round((0.18 + t * 0.32) * 255));
+        }
+      }
+    } else if (isHair) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.08 + lum * 0.26) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.06 + lum * 0.20) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.09 + lum * 0.24) * 255));
+      }
+    } else if (isIris) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.34 + lum * 0.58) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.20 + lum * 0.44) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.12 + lum * 0.28) * 255));
+      }
+    }
+  } else if (preset === "elder") {
+    // 黃楓坊市執事 (Yellow Maple Pavilion Elder): Wise slate-indigo & imperial gold robes, silver-grey hair!
+    if (nm.includes("tops")) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        const t = Math.pow(Math.max(0.02, lum), 1.05);
+        d[i] = Math.min(255, Math.round((0.16 + t * 0.36) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.18 + t * 0.36) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.26 + t * 0.38) * 255));
+      }
+      g.putImageData(img, 0, 0);
+      return c;
+    } else if (nm.includes("bottom") || nm.includes("shoe")) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.round((0.08 + lum * 0.16) * 255);
+        d[i + 1] = Math.round((0.08 + lum * 0.16) * 255);
+        d[i + 2] = Math.round((0.12 + lum * 0.22) * 255);
+      }
+    } else if (isHair) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.52 + lum * 0.38) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.54 + lum * 0.38) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.58 + lum * 0.38) * 255));
+      }
+    }
   } else if (preset === "blood_cult") {
     // Blood-Cult Sorcerer (血禁妖修 · Vita base): Obsidian-Crimson Robes, Blazing Red Eyes, Cinnabar Cheek Runes!
     if (isCloth) {
@@ -719,10 +787,10 @@ export class VrmCharacterEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
-    // Active loaded slots: han_li, rival (P2P peer), blood_cult, wraith
-    this.slots = { han_li: null, rival: null, blood_cult: null, wraith: null };
-    this.accessoryEnabled = { han_li: true, rival: true, blood_cult: true, wraith: true };
-    this.customMeta = { han_li: null, rival: null, blood_cult: null, wraith: null };
+    // Active loaded slots: han_li, rival (P2P peer), blood_cult, wraith, nangong (NPC), elder (NPC)
+    this.slots = { han_li: null, rival: null, blood_cult: null, wraith: null, nangong: null, elder: null };
+    this.accessoryEnabled = { han_li: true, rival: true, blood_cult: true, wraith: true, nangong: true, elder: true };
+    this.customMeta = { han_li: null, rival: null, blood_cult: null, wraith: null, nangong: null, elder: null };
 
     // Scratch math buffers (zero per-frame GC!)
     this._qTmp1 = new Float32Array(4);
@@ -850,6 +918,10 @@ export class VrmCharacterEngine {
         shCol[0] = 0.82; shCol[1] = 0.58; shCol[2] = 0.62;
       } else if (restylePreset === "wraith" && cls.matType === 0) {
         shCol[0] = 0.68; shCol[1] = 0.82; shCol[2] = 0.88;
+      } else if (restylePreset === "nangong" && cls.matType === 0) {
+        shCol[0] = 0.88; shCol[1] = 0.72; shCol[2] = 0.78;
+      } else if (restylePreset === "elder" && cls.matType === 0) {
+        shCol[0] = 0.74; shCol[1] = 0.76; shCol[2] = 0.86;
       }
       const emissive = gm.emissiveFactor ? [...gm.emissiveFactor] : [0, 0, 0];
       // Add subtle spectral/demonic glow on restyled enemy & rival eyes
@@ -1107,6 +1179,8 @@ export class VrmCharacterEngine {
     const {
       time = 0, moveSpeed = 0, walkPhase = 0, flying = false, meditating = false,
       casting = 0, arrayActive = false, hitFlash = 0, archetype = "han_li", phaseOffset = 0,
+      attackProgress = 0, isBoss = false,
+      castSkill = 0, castProgress = 0, attackSeq = 0,
     } = state;
 
     const { nodes, rootNodes, skins, bones, springChains, armSign } = model;
@@ -1141,6 +1215,16 @@ export class VrmCharacterEngine {
     const t = time + phaseOffset;
     const breath = Math.sin(t * 2.1);
     const sp = Math.min(1.0, moveSpeed);
+    const ss = (a, b, x) => {
+      const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return u * u * (3 - 2 * u);
+    };
+    const atkWind = attackProgress > 0.001 ? ss(0.0, 0.34, attackProgress) * (1 - ss(0.34, 0.46, attackProgress)) : 0;
+    const atkStrike = attackProgress > 0.001 ? ss(0.32, 0.44, attackProgress) * (1 - ss(0.56, 1.0, attackProgress)) : 0;
+    const castEnv = castSkill > 0
+      ? ss(0.0, castSkill === 1 ? 0.20 : 0.16, castProgress) * (1 - ss(castSkill === 1 ? 0.56 : 0.72, 1.0, castProgress))
+      : 0;
+    const isGrandCast = castSkill >= 2 && castEnv > 0.05;
 
     // Helper: gently curl fingers toward palm (or hold 2-finger Xianxia sword mudra 劍訣!)
     const curlFingers = (side, amt, mudra = false) => {
@@ -1162,48 +1246,109 @@ export class VrmCharacterEngine {
     //   Upper Arms:       Rz(±sFwd * down) lowers arm to side FIRST, then Rx(+sFwd * fwd) swings lowered arm FORWARD!
     //   Elbows:           rightLowerArm Ry(+sFwd * elbow), leftLowerArm Ry(-sFwd * elbow) flex forearm FORWARD!
     if (archetype === "blood_cult") {
-      // Ominous hovering Blood-Cult Sorcerer: right hand grips upright Soul Banner, left palm cradles Blood Flame!
-      const hover = Math.sin(t * 2.4) * 0.04;
-      moveBoneY("hips", hover);
-      rotBone("spine", -sFwd * (0.04 + breath * 0.02), Math.sin(t * 1.1) * 0.05, 0);
-      rotBone("chest", -sFwd * 0.04, 0, 0);
-      rotBone("head", -sFwd * (0.04 - breath * 0.02), Math.sin(t * 0.8) * 0.07, 0);
-      // Right arm lowered gracefully & elbow bent forward gripping the upright Soul Banner
-      rotBone("rightUpperArm", sFwd * 0.24, -sFwd * 0.14, -sFwd * 1.24);
-      rotBone("rightLowerArm", 0, sFwd * 0.74, 0);
+      // Blood-Cult Sorcerer (grounded menacing walk + ritual Soul Banner hoist & Blood Flame hurl!)
+      // Abyss Sovereign Boss (isBoss=true) glides ominously with commanding banner slam & 7-way barrage!
+      const sw = Math.sin(walkPhase);
+      const cw = Math.cos(walkPhase);
+      const atkMix = Math.min(1, atkWind + atkStrike);
+      if (!isBoss) {
+        const bounce = Math.abs(sw) * 0.042 * sp;
+        moveBoneY("hips", bounce + breath * 0.007 * (1 - sp), atkStrike * 0.08 - atkWind * 0.05);
+        rotBone("hips", 0, sw * 0.11 * sp - atkWind * 0.14 + atkStrike * 0.24, 0);
+        const lHip = sw * 0.58 * sp;
+        const rHip = -sw * 0.58 * sp;
+        const lKnee = -Math.max(0, -cw * 0.80 + 0.24) * sp - 0.04 * (1 - sp);
+        const rKnee = -Math.max(0, cw * 0.80 + 0.24) * sp - 0.04 * (1 - sp);
+        rotBone("leftUpperLeg", sFwd * lHip, 0, -sFwd * 0.04 * (1 - sp));
+        rotBone("rightUpperLeg", sFwd * rHip, 0, sFwd * 0.04 * (1 - sp));
+        rotBone("leftLowerLeg", sFwd * lKnee, 0, 0);
+        rotBone("rightLowerLeg", sFwd * rKnee, 0, 0);
+      } else {
+        moveBoneY("hips", Math.sin(t * 2.4) * 0.045 + atkWind * 0.07, atkStrike * 0.10 - atkWind * 0.05);
+        rotBone("hips", 0, sw * 0.08 * sp - atkWind * 0.14 + atkStrike * 0.24, 0);
+        rotBone("leftUpperLeg", sFwd * (-0.10 + sw * 0.24 * sp), 0, sFwd * 0.04);
+        rotBone("rightUpperLeg", sFwd * (0.08 - sw * 0.24 * sp), 0, -sFwd * 0.04);
+        rotBone("leftLowerLeg", sFwd * (-0.22 - 0.14 * sp), 0, 0);
+        rotBone("rightLowerLeg", sFwd * (-0.16 - 0.14 * sp), 0, 0);
+      }
+      rotBone("spine", -sFwd * (0.04 + 0.12 * sp + breath * 0.02 - atkWind * 0.12 + atkStrike * 0.20), -sw * 0.09 * sp - atkWind * 0.16 + atkStrike * 0.26, 0);
+      rotBone("chest", -sFwd * (0.04 + 0.05 * sp - atkWind * 0.06 + atkStrike * 0.12), -atkWind * 0.10 + atkStrike * 0.16, 0);
+      rotBone("head", sFwd * (-0.02 + 0.06 * sp + atkWind * 0.10 + atkStrike * 0.12), Math.sin(t * 0.8) * 0.06 * (1 - atkMix), 0);
+      // Right arm: keeps Soul Banner cleanly upright at her side during walk & wind-up -> plants forward on release!
+      const rArmDown = 1.24 - atkStrike * 0.06;
+      const rArmFwd = 0.24 - 0.20 * sw * sp - atkWind * 0.08 + atkStrike * 0.34;
+      rotBone("rightUpperArm", sFwd * rArmFwd, -sFwd * 0.14, -sFwd * rArmDown);
+      rotBone("rightLowerArm", 0, sFwd * (0.74 + atkWind * 0.12 - atkStrike * 0.14), 0);
       curlFingers("right", 0.92, false);
-      // Left arm lowered & lifted forward cradling the glowing Blood Flame in front of her chest
-      rotBone("leftUpperArm", sFwd * 0.56, sFwd * 0.24, sFwd * 1.26);
-      rotBone("leftLowerArm", 0, -sFwd * 0.82, 0);
-      rotBone("leftHand", 0, 0, -sFwd * 0.24);
-      curlFingers("left", 0.30, false);
-      // Subtle floating stance in legs
-      rotBone("leftUpperLeg", sFwd * -0.08, 0, sFwd * 0.04);
-      rotBone("rightUpperLeg", sFwd * 0.08, 0, -sFwd * 0.04);
-      rotBone("leftLowerLeg", sFwd * -0.18, 0, 0);
-      rotBone("rightLowerLeg", sFwd * -0.14, 0, 0);
+      // Left arm: cradles Blood Flame -> draws back to chest charging -> thrusts straight forward hurling crimson orb!
+      const lArmDown = 1.24 - atkWind * 0.06 - atkStrike * 0.14;
+      const lArmFwd = 0.54 + 0.26 * sw * sp - atkWind * 0.34 + atkStrike * 0.86;
+      const lElbow = 0.82 + atkWind * 0.44 - atkStrike * 0.66;
+      rotBone("leftUpperArm", sFwd * lArmFwd, sFwd * (0.24 - atkStrike * 0.18), sFwd * lArmDown);
+      rotBone("leftLowerArm", 0, -sFwd * lElbow, 0);
+      rotBone("leftHand", 0, 0, -sFwd * (0.24 - atkStrike * 0.26));
+      curlFingers("left", Math.max(0.05, 0.32 + atkWind * 0.45 - atkStrike * 0.28), false);
     } else if (archetype === "wraith") {
-      // Ethereal Floating Drowned-Bride Wraith: graceful haunted glide, softly lifted wrists, pointed toes!
-      const drift = Math.sin(t * 2.0) * 0.05;
-      moveBoneY("hips", drift);
-      rotBone("spine", -sFwd * (0.05 + breath * 0.02), 0, Math.sin(t * 1.3) * 0.03);
-      rotBone("chest", -sFwd * 0.04, 0, 0);
-      rotBone("head", -sFwd * 0.09, Math.sin(t * 0.9) * 0.06, 0.08);
-      // Graceful floating arms brought gently forward with drooping spectral wrists
-      rotBone("leftUpperArm", sFwd * 0.34, sFwd * 0.14, sFwd * 1.26);
-      rotBone("leftLowerArm", 0, -sFwd * 0.54, 0);
-      rotBone("leftHand", 0, 0, sFwd * 0.34);
-      curlFingers("left", 0.26, false);
-      rotBone("rightUpperArm", sFwd * 0.30, -sFwd * 0.14, -sFwd * 1.26);
-      rotBone("rightLowerArm", 0, sFwd * 0.50, 0);
-      rotBone("rightHand", 0, 0, -sFwd * 0.34);
-      curlFingers("right", 0.26, false);
-      rotBone("leftUpperLeg", sFwd * -0.12, 0, sFwd * 0.03);
-      rotBone("rightUpperLeg", sFwd * -0.04, 0, -sFwd * 0.03);
-      rotBone("leftLowerLeg", sFwd * -0.24, 0, 0);
-      rotBone("rightLowerLeg", sFwd * -0.18, 0, 0);
-      rotBone("leftFoot", sFwd * -0.42, 0, 0);
-      rotBone("rightFoot", sFwd * -0.42, 0, 0);
+      // Drowned-Bride Wraith & Frost Sovereign: haunted gliding stride -> arched twin-claw wind-up -> fierce slash/burst!
+      const sw = Math.sin(walkPhase);
+      const cw = Math.cos(walkPhase);
+      const atkMix = Math.min(1, atkWind + atkStrike);
+      moveBoneY("hips", Math.sin(t * 2.1) * 0.045 + Math.abs(sw) * 0.025 * sp + atkWind * 0.08, -atkWind * 0.08 + atkStrike * 0.14);
+      rotBone("hips", -sFwd * (0.04 * sp - atkWind * 0.10 + atkStrike * 0.08), sw * 0.09 * sp, Math.sin(t * 1.4) * 0.03);
+      rotBone("spine", -sFwd * (0.05 + 0.16 * sp + breath * 0.02 - atkWind * 0.22 + atkStrike * 0.18), -sw * 0.08 * sp, Math.sin(t * 1.3) * 0.03);
+      rotBone("chest", -sFwd * (0.04 + 0.07 * sp - atkWind * 0.14 + atkStrike * 0.10), 0, 0);
+      // Eyes stay locked hauntingly on Han Li throughout the forward lunge!
+      rotBone("head", sFwd * (-0.06 + 0.10 * sp + atkWind * 0.18 + atkStrike * 0.24), Math.sin(t * 0.9) * 0.05 * (1 - atkMix), 0.08 * (1 - atkStrike));
+      // Arms: haunted drifting sway -> raised wide claws on wind-up -> forward crossed twin-claw rip (or Frost Boss wide release!)
+      const lArmDown = 1.26 - atkWind * 0.68 - atkStrike * 0.10;
+      const rArmDown = 1.26 - atkWind * 0.68 - atkStrike * 0.10;
+      const lArmFwd = 0.34 + 0.28 * sw * sp + atkWind * 0.36 + atkStrike * 0.92;
+      const rArmFwd = 0.30 - 0.28 * sw * sp + atkWind * 0.36 + atkStrike * 0.92;
+      const clawIn = isBoss ? (-0.24 * atkStrike) : (0.34 * atkStrike);
+      rotBone("leftUpperArm", sFwd * lArmFwd, sFwd * (0.14 - atkWind * 0.24 + clawIn), sFwd * lArmDown);
+      rotBone("leftLowerArm", 0, -sFwd * (0.54 + atkWind * 0.40 - atkStrike * 0.18), 0);
+      rotBone("leftHand", 0, 0, sFwd * (0.34 - atkWind * 0.22 - atkStrike * 0.28));
+      curlFingers("left", Math.max(0.08, 0.26 + atkWind * 0.58 + (isBoss ? -0.18 * atkStrike : 0.46 * atkStrike)), false);
+      rotBone("rightUpperArm", sFwd * rArmFwd, -sFwd * (0.14 - atkWind * 0.24 + clawIn), -sFwd * rArmDown);
+      rotBone("rightLowerArm", 0, sFwd * (0.50 + atkWind * 0.40 - atkStrike * 0.18), 0);
+      rotBone("rightHand", 0, 0, -sFwd * (0.34 - atkWind * 0.22 - atkStrike * 0.28));
+      curlFingers("right", Math.max(0.08, 0.26 + atkWind * 0.58 + (isBoss ? -0.18 * atkStrike : 0.46 * atkStrike)), false);
+      // Legs: alternating gliding step + swooping trail during lunge
+      const lHip = (-0.12 - 0.14 * sp) + sw * 0.42 * sp - atkStrike * 0.30;
+      const rHip = (-0.04 - 0.14 * sp) - sw * 0.42 * sp - atkStrike * 0.18;
+      rotBone("leftUpperLeg", sFwd * lHip, 0, sFwd * 0.04);
+      rotBone("rightUpperLeg", sFwd * rHip, 0, -sFwd * 0.04);
+      rotBone("leftLowerLeg", sFwd * (-0.24 - Math.max(0, -cw) * 0.38 * sp - atkStrike * 0.26), 0, 0);
+      rotBone("rightLowerLeg", sFwd * (-0.18 - Math.max(0, cw) * 0.38 * sp - atkStrike * 0.20), 0, 0);
+      rotBone("leftFoot", sFwd * -0.44, 0, 0);
+      rotBone("rightFoot", sFwd * -0.44, 0, 0);
+    } else if (archetype === "nangong" || archetype === "elder") {
+      // Friendly Xianxia NPC graceful standing & gentle Daoist greeting sway!
+      const sway = Math.sin(t * 1.15 + phaseOffset);
+      moveBoneY("hips", breath * 0.008, 0);
+      rotBone("hips", 0, sway * 0.04, 0);
+      rotBone("spine", -sFwd * (0.02 + breath * 0.018), -sway * 0.03, 0);
+      rotBone("chest", -sFwd * 0.02, 0, 0);
+      rotBone("head", sFwd * (0.02 + Math.sin(t * 0.9) * 0.03), Math.sin(t * 0.65) * 0.09, archetype === "nangong" ? 0.04 : 0);
+      rotBone("leftUpperLeg", 0, 0, -sFwd * 0.03);
+      rotBone("rightUpperLeg", 0, 0, sFwd * 0.03);
+      if (archetype === "nangong") {
+        // Poised immortal heroine: hands gracefully folded/resting near waist
+        rotBone("leftUpperArm", sFwd * 0.24, sFwd * 0.14, sFwd * 1.16);
+        rotBone("leftLowerArm", 0, -sFwd * 0.76, 0);
+        curlFingers("left", 0.24, false);
+        rotBone("rightUpperArm", sFwd * 0.28, -sFwd * 0.16, -sFwd * 1.16);
+        rotBone("rightLowerArm", 0, sFwd * 0.82, 0);
+        curlFingers("right", 0.22, false);
+      } else {
+        // Wise Sect Elder: left hand behind back, right hand gently raised in Daoist salute
+        rotBone("leftUpperArm", sFwd * -0.18, sFwd * -0.16, sFwd * 1.24);
+        rotBone("leftLowerArm", 0, -sFwd * 0.62, 0);
+        curlFingers("left", 0.40, false);
+        rotBone("rightUpperArm", sFwd * (0.42 + sway * 0.06), -sFwd * 0.18, -sFwd * 1.14);
+        rotBone("rightLowerArm", 0, sFwd * 0.92, 0);
+        curlFingers("right", 0.26, false);
+      }
     } else if (meditating) {
       // Han Li Seated Lotus Meditation (盤腿打坐): hips lowered, legs splayed outward & shins crossed in lotus, hands on knees!
       moveBoneY("hips", -0.64);
@@ -1231,56 +1376,195 @@ export class VrmCharacterEngine {
       rotBone("leftLowerLeg", sFwd * -0.32, 0, 0);
       rotBone("rightUpperLeg", sFwd * -0.12, 0, sFwd * 0.10);
       rotBone("rightLowerLeg", sFwd * -0.24, 0, 0);
-      // Right hand poised forward in two-finger Xianxia sword mudra (clean shoulder, zero crease pinch!)
-      rotBone("rightUpperArm", sFwd * 0.68, -sFwd * 0.08, -sFwd * 1.06);
-      rotBone("rightLowerArm", 0, sFwd * 0.88, 0);
-      curlFingers("right", 0.88, true);
-      rotBone("leftUpperArm", sFwd * -0.22, sFwd * 0.08, sFwd * 1.24);
-      rotBone("leftLowerArm", 0, -sFwd * 0.34, 0);
-      curlFingers("left", 0.32, false);
+      // Right hand poised forward in two-finger Xianxia sword mudra (or 《誅仙》 skyward cast gesture while flying!)
+      let rDownF = 1.06, rFwdF = 0.68, rElbF = 0.88, rMudraF = true;
+      let lDownF = 1.24, lFwdF = -0.22, lElbF = 0.34, lMudraF = false;
+      if (castSkill === 3 && castEnv > 0.04) {
+        // 神劍御雷真訣 mid-flight: right sword-finger straight skyward, left hand Taiji chest seal!
+        rDownF = 1.06 * (1 - castEnv) + 1.24 * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + 2.78 * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + 0.14 * castEnv;
+        lDownF = 1.24 * (1 - castEnv) + 1.18 * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + 0.74 * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + 1.32 * castEnv;
+        lMudraF = true;
+      } else if (castSkill === 2 && castEnv > 0.04) {
+        rDownF = 1.06 * (1 - castEnv) + 1.20 * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + 2.52 * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + 0.20 * castEnv;
+        lDownF = 1.24 * (1 - castEnv) + 1.04 * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + 1.35 * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + 0.34 * castEnv;
+      } else if (castSkill === 4 && castEnv > 0.04) {
+        rDownF = 1.06 * (1 - castEnv) + 1.12 * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + 1.95 * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + 0.68 * castEnv;
+        rMudraF = false;
+        lDownF = 1.24 * (1 - castEnv) + 1.12 * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + 1.95 * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + 0.68 * castEnv;
+      } else if (castSkill === 5 && castEnv > 0.04) {
+        rDownF = 1.06 * (1 - castEnv) + 0.98 * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + 1.48 * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + 0.20 * castEnv;
+        rMudraF = false;
+        lDownF = 1.24 * (1 - castEnv) + 0.98 * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + 1.48 * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + 0.20 * castEnv;
+      }
+      rotBone("rightUpperArm", sFwd * rFwdF, -sFwd * 0.08, -sFwd * rDownF);
+      rotBone("rightLowerArm", 0, sFwd * rElbF, 0);
+      curlFingers("right", rMudraF ? 0.88 : 0.24, rMudraF);
+      rotBone("leftUpperArm", sFwd * lFwdF, sFwd * 0.08, sFwd * lDownF);
+      rotBone("leftLowerArm", 0, -sFwd * lElbF, 0);
+      curlFingers("left", lMudraF ? 0.88 : 0.28, lMudraF);
     } else {
-      // Han Li Standing Idle + Athletic Run Stride + Two-Finger Sword-Seal Casting!
+      // Han Li Standing Idle + Athletic Run Stride + 5 Signature 《誅仙》 Martial Skill Stances!
       const sw = Math.sin(walkPhase);
       const cw = Math.cos(walkPhase);
       const bounce = Math.abs(sw) * 0.045 * sp;
-      moveBoneY("hips", bounce + breath * 0.006 * (1 - sp));
+      const hoverBlend = (castSkill === 3 ? castEnv : (castSkill === 4 ? castEnv * 0.55 : 0)) * (1 - sp * 0.65);
+      moveBoneY("hips", bounce * (1 - hoverBlend) + breath * 0.006 * (1 - sp));
 
-      rotBone("hips", 0, sw * 0.12 * sp, 0);
-      rotBone("spine", -sFwd * (0.02 + 0.14 * sp + breath * 0.015), -sw * 0.10 * sp, 0);
-      rotBone("chest", -sFwd * (0.02 + 0.06 * sp + breath * 0.015), -sw * 0.08 * sp, 0);
-      rotBone("head", sFwd * (0.02 + 0.08 * sp - breath * 0.012), Math.sin(t * 0.6) * 0.05 * (1 - sp), 0);
+      // Torso & head express dramatic martial twist or skyward arch during signature skills
+      const alt = (attackSeq % 2 === 0) ? 1 : -1;
+      let spPitch = -(0.02 + 0.14 * sp + breath * 0.015);
+      let spYaw = -sw * 0.10 * sp;
+      let hdPitch = 0.02 + 0.08 * sp - breath * 0.012;
+      if (castSkill === 1 && castEnv > 0.02) {
+        spYaw += alt * 0.28 * castEnv;
+      } else if (castSkill === 2 && castEnv > 0.02) {
+        spPitch += 0.14 * castEnv;
+        spYaw -= 0.22 * castEnv;
+        hdPitch += 0.12 * castEnv;
+      } else if (castSkill === 3 && castEnv > 0.02) {
+        // 神劍御雷真訣: heroic arched torso gazing skyward to command heavenly thunder!
+        spPitch += 0.20 * castEnv;
+        spYaw -= 0.18 * castEnv;
+        hdPitch += 0.24 * castEnv;
+      } else if (castSkill === 4 && castEnv > 0.02) {
+        spPitch += 0.08 * castEnv;
+        hdPitch += 0.14 * castEnv;
+      } else if (castSkill === 5 && castEnv > 0.02) {
+        spPitch -= 0.10 * castEnv;
+      }
+      rotBone("hips", 0, sw * 0.12 * sp * (1 - hoverBlend) + (castSkill === 3 ? 0.18 * castEnv : 0), 0);
+      rotBone("spine", sFwd * spPitch, spYaw, 0);
+      rotBone("chest", -sFwd * (0.02 + 0.06 * sp + breath * 0.015 - (castSkill === 3 ? 0.10 * castEnv : 0)), -sw * 0.08 * sp + spYaw * 0.35, 0);
+      rotBone("head", sFwd * hdPitch, Math.sin(t * 0.6) * 0.05 * (1 - sp) * (1 - castEnv), 0);
 
-      // Legs: calm grounded martial stance in idle -> full knee-bending anime sprint when moving!
-      const lHip = sw * 0.62 * sp;
-      const rHip = -sw * 0.62 * sp;
-      const lKnee = -Math.max(0, -cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
-      const rKnee = -Math.max(0, cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
-      rotBone("leftUpperLeg", sFwd * lHip, 0, -sFwd * (0.04 * (1 - sp)));
-      rotBone("rightUpperLeg", sFwd * rHip, 0, sFwd * (0.04 * (1 - sp)));
+      // Legs: calm grounded martial stance -> anime sprint -> ethereal airborne hover during 神劍御雷真訣!
+      const lHipRun = sw * 0.62 * sp;
+      const rHipRun = -sw * 0.62 * sp;
+      const lKneeRun = -Math.max(0, -cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
+      const rKneeRun = -Math.max(0, cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
+      const lHip = lHipRun * (1 - hoverBlend) + 0.26 * hoverBlend;
+      const rHip = rHipRun * (1 - hoverBlend) - 0.18 * hoverBlend;
+      const lKnee = lKneeRun * (1 - hoverBlend) - 0.44 * hoverBlend;
+      const rKnee = rKneeRun * (1 - hoverBlend) - 0.26 * hoverBlend;
+      rotBone("leftUpperLeg", sFwd * lHip, 0, -sFwd * (0.04 * (1 - sp) + 0.06 * hoverBlend));
+      rotBone("rightUpperLeg", sFwd * rHip, 0, sFwd * (0.04 * (1 - sp) + 0.06 * hoverBlend));
       rotBone("leftLowerLeg", sFwd * lKnee, 0, 0);
       rotBone("rightLowerLeg", sFwd * rKnee, 0, 0);
+      if (hoverBlend > 0.05) {
+        rotBone("leftFoot", sFwd * -0.36 * hoverBlend, 0, 0);
+        rotBone("rightFoot", sFwd * -0.36 * hoverBlend, 0, 0);
+      }
 
-      // Arms: relaxed heroic cultivator posture -> natural run counter-swing -> dramatic Sword-Seal gesture!
-      const castBlend = Math.min(1.0, Math.max(casting > 0.02 ? 1.0 : 0.0, arrayActive ? 0.92 : 0.0));
-      const rArmDown = 1.33 - castBlend * 0.26 - sp * 0.06;
-      const rArmFwd = (0.06 + 0.56 * sw * sp) * (1 - castBlend) + 0.76 * castBlend;
-      const rTwist = -sFwd * (0.08 + castBlend * 0.06);
-      const rElbow = (0.24 + 0.42 * sp) * (1 - castBlend) + 0.92 * castBlend;
-      rotBone("rightUpperArm", sFwd * rArmFwd, rTwist, -sFwd * rArmDown);
-      rotBone("rightLowerArm", 0, sFwd * rElbow, 0);
-      curlFingers("right", castBlend > 0.3 ? 0.88 : 0.28, castBlend > 0.3);
+      // Arms: base relaxed/run posture cleanly blended into each of the 5 《誅仙》 martial stances!
+      const baseCast = Math.min(1.0, Math.max(casting > 0.02 ? 0.85 : 0.0, arrayActive ? 0.80 : 0.0));
+      let rDown = 1.33 - baseCast * 0.26 - sp * 0.06;
+      let rFwd = (0.06 + 0.56 * sw * sp) * (1 - baseCast) + 0.76 * baseCast;
+      let rTwist = -sFwd * (0.08 + baseCast * 0.06);
+      let rElb = (0.24 + 0.42 * sp) * (1 - baseCast) + 0.92 * baseCast;
+      let rMudra = baseCast > 0.3;
+      let rCurl = rMudra ? 0.88 : 0.28;
 
-      const lArmDown = 1.34 - sp * 0.06 - (arrayActive ? 0.22 : 0);
-      const lArmFwd = (0.04 - 0.56 * sw * sp) * (1 - (arrayActive ? 0.85 : 0)) + (arrayActive ? 0.52 : 0);
-      const lTwist = sFwd * (0.08 + (arrayActive ? 0.06 : 0));
-      const lElbow = 0.22 + 0.42 * sp + (arrayActive ? 0.74 : 0);
-      rotBone("leftUpperArm", sFwd * lArmFwd, lTwist, sFwd * lArmDown);
-      rotBone("leftLowerArm", 0, -sFwd * lElbow, 0);
-      curlFingers("left", arrayActive ? 0.55 : 0.28, false);
+      let lDown = 1.34 - sp * 0.06 - (arrayActive ? 0.22 : 0);
+      let lFwd = (0.04 - 0.56 * sw * sp) * (1 - (arrayActive ? 0.85 : 0)) + (arrayActive ? 0.52 : 0);
+      let lTwist = sFwd * (0.08 + (arrayActive ? 0.06 : 0));
+      let lElb = 0.22 + 0.42 * sp + (arrayActive ? 0.74 : 0);
+      let lMudra = false;
+      let lCurl = arrayActive ? 0.55 : 0.28;
+
+      if (castSkill === 1 && castEnv > 0.02) {
+        // 七劫斬龍 / 御劍訣: alternating crisp right/left sword-finger slash!
+        if (alt > 0) {
+          rDown = rDown * (1 - castEnv) + 1.08 * castEnv;
+          rFwd = rFwd * (1 - castEnv) + 1.52 * castEnv;
+          rElb = rElb * (1 - castEnv) + 0.34 * castEnv;
+          rMudra = true; rCurl = 0.90;
+          lDown = lDown * (1 - castEnv) + 1.22 * castEnv;
+          lFwd = lFwd * (1 - castEnv) - 0.36 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.45 * castEnv;
+        } else {
+          lDown = lDown * (1 - castEnv) + 1.08 * castEnv;
+          lFwd = lFwd * (1 - castEnv) + 1.48 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.38 * castEnv;
+          lMudra = true; lCurl = 0.90;
+          rDown = rDown * (1 - castEnv) + 1.18 * castEnv;
+          rFwd = rFwd * (1 - castEnv) + 0.68 * castEnv;
+          rElb = rElb * (1 - castEnv) + 1.24 * castEnv;
+          rMudra = true; rCurl = 0.90;
+        }
+      } else if (castSkill === 2 && castEnv > 0.02) {
+        // 大庚劍陣 / 萬劍歸宗: right sword-finger thrusts high skyward, left sweeps forward formation arc!
+        rDown = rDown * (1 - castEnv) + 1.20 * castEnv;
+        rFwd = rFwd * (1 - castEnv) + 2.55 * castEnv;
+        rElb = rElb * (1 - castEnv) + 0.18 * castEnv;
+        rMudra = true; rCurl = 0.92;
+        lDown = lDown * (1 - castEnv) + 1.04 * castEnv;
+        lFwd = lFwd * (1 - castEnv) + 1.38 * castEnv;
+        lElb = lElb * (1 - castEnv) + 0.32 * castEnv;
+        lCurl = 0.16;
+      } else if (castSkill === 3 && castEnv > 0.02) {
+        // 神劍御雷真訣: levitating heaven-pointing right sword-seal (straight skyward!) + left Taiji chest mudra!
+        rDown = rDown * (1 - castEnv) + 1.24 * castEnv;
+        rFwd = rFwd * (1 - castEnv) + 2.80 * castEnv;
+        rElb = rElb * (1 - castEnv) + 0.12 * castEnv;
+        rMudra = true; rCurl = 0.94;
+        lDown = lDown * (1 - castEnv) + 1.18 * castEnv;
+        lFwd = lFwd * (1 - castEnv) + 0.74 * castEnv;
+        lElb = lElb * (1 - castEnv) + 1.32 * castEnv;
+        lMudra = true; lCurl = 0.92;
+      } else if (castSkill === 4 && castEnv > 0.02) {
+        // 掌天瓶 · 法寶催動: both arms lift symmetrically forward-up cupping radiant emerald light overhead!
+        rDown = rDown * (1 - castEnv) + 1.12 * castEnv;
+        rFwd = rFwd * (1 - castEnv) + 1.96 * castEnv;
+        rElb = rElb * (1 - castEnv) + 0.68 * castEnv;
+        rMudra = false; rCurl = 0.14;
+        lDown = lDown * (1 - castEnv) + 1.12 * castEnv;
+        lFwd = lFwd * (1 - castEnv) + 1.96 * castEnv;
+        lElb = lElb * (1 - castEnv) + 0.68 * castEnv;
+        lMudra = false; lCurl = 0.14;
+      } else if (castSkill === 5 && castEnv > 0.02) {
+        // 梵聖金光護體 · 真元護體: gather inward at chest then explosive dual-palm Vajra push forward-outward!
+        const push = ss(0.18, 0.42, castProgress);
+        const armD = 1.18 * (1 - push) + 0.98 * push;
+        const armF = 0.90 * (1 - push) + 1.48 * push;
+        const elb = 1.34 * (1 - push) + 0.18 * push;
+        rDown = rDown * (1 - castEnv) + armD * castEnv;
+        rFwd = rFwd * (1 - castEnv) + armF * castEnv;
+        rElb = rElb * (1 - castEnv) + elb * castEnv;
+        rMudra = false; rCurl = 0.10;
+        lDown = lDown * (1 - castEnv) + armD * castEnv;
+        lFwd = lFwd * (1 - castEnv) + armF * castEnv;
+        lElb = lElb * (1 - castEnv) + elb * castEnv;
+        lMudra = false; lCurl = 0.10;
+      }
+
+      rotBone("rightUpperArm", sFwd * rFwd, rTwist, -sFwd * rDown);
+      rotBone("rightLowerArm", 0, sFwd * rElb, 0);
+      curlFingers("right", rCurl, rMudra);
+
+      rotBone("leftUpperArm", sFwd * lFwd, lTwist, sFwd * lDown);
+      rotBone("leftLowerArm", 0, -sFwd * lElb, 0);
+      curlFingers("left", lCurl, lMudra);
     }
 
-    // 2. SpringBone Hair & Cloth Secondary Wind / Flight Lag Motion!
-    const windAmp = 0.032 + sp * 0.095 + (flying ? 0.12 : 0.0);
+    // 2. SpringBone Hair & Cloth Secondary Wind / Flight / Attack / 《誅仙》 Qi-Burst Whip Motion!
+    const castWind = isGrandCast ? (castSkill === 3 ? 0.28 : 0.18) * castEnv : (castSkill === 1 ? 0.08 * castEnv : 0.0);
+    const windAmp = 0.032 + sp * 0.095 + (flying ? 0.12 : 0.0) + (atkWind * 0.08 + atkStrike * 0.18) + castWind;
     for (let i = 0; i < springChains.length; i++) {
       const sc = springChains[i];
       const n = nodes[sc.nodeIdx];
@@ -1322,8 +1606,8 @@ export class VrmCharacterEngine {
     const autoBlink = bc > 0.955 && bc < 0.992 ? Math.sin(((bc - 0.955) / 0.037) * Math.PI) : 0.0;
     const expr = {
       blink: meditating ? 0.92 : (archetype === "blood_cult" ? 0.0 : autoBlink),
-      angry: (archetype === "blood_cult" ? 0.85 : (casting > 0.02 || arrayActive ? 0.65 : 0.0)),
-      sorrow: (archetype === "wraith" ? 0.72 : (hitFlash > 0.02 ? 0.85 : 0.0)),
+      angry: (archetype === "blood_cult" ? (0.72 + Math.min(0.28, (atkWind + atkStrike) * 0.35)) : (archetype === "wraith" && (atkWind + atkStrike) > 0.08 ? 0.92 : (casting > 0.02 || arrayActive || castSkill === 2 || castSkill === 3 || castSkill === 5 ? 0.72 : 0.0))),
+      sorrow: (archetype === "wraith" ? Math.max(0.0, 0.72 - (atkWind + atkStrike) * 0.68) : (hitFlash > 0.02 ? 0.85 : 0.0)),
       joy: 0.0,
     };
     const changed =
