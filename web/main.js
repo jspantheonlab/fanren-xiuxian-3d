@@ -1,4 +1,5 @@
 import { XianxiaRenderer } from "./renderer.js";
+import { P2PBattleNet, normalizeRoomCode } from "./p2p_net.js";
 
 // Input bitflags matching src/world.blood
 const IN_FORWARD = 1;
@@ -61,6 +62,7 @@ const ZONES = [
   { id: 1, zh: "虛天冰殿", en: "Xu Tian Frost Palace" },
   { id: 2, zh: "墜魔古淵", en: "Fallen Demon Abyss" },
   { id: 3, zh: "九霄劍塚", en: "Nine-Heavens Sword Tomb" },
+  { id: 4, zh: "天南論劍台", en: "Tiannan Duel Arena" },
 ];
 
 const BGM_TRACKS = [
@@ -113,6 +115,12 @@ function formatNotice(code, val) {
     }
     case 15:
       return "✦ 空間傳送完成 · 歸返黃楓谷 ✦";
+    case 16:
+      return "⚔ 天南論劍 · 開戰！青竹蜂雲劍一決勝負！";
+    case 17:
+      return `🏆 論劍獲勝！道友承讓了！（總勝場 ${val}）`;
+    case 18:
+      return "⚔ 惜敗一招！調息靈力再戰一局！";
     default:
       return "";
   }
@@ -339,8 +347,87 @@ async function boot() {
   const partPtr = wasm.blood_alloc(PART_FLOATS * 4, 16) >>> 0;
   const lightPtr = wasm.blood_alloc(LIGHT_FLOATS * 4, 16) >>> 0;
   const hudPtr = wasm.blood_alloc(HUD_FLOATS * 4, 16) >>> 0;
+  const remoteInPtr = wasm.blood_alloc(25 * 4, 16) >>> 0;
+  const pvpOutPtr = wasm.blood_alloc(6 * 4, 16) >>> 0;
 
   const audio = new BloodAudioEngine(wasm);
+
+  // ---- WebRTC P2P Multiplayer Battle & Co-op Controller ----
+  let selectedP2pMode = "pvp";
+  let localKoSentForRound = false;
+  let lastSyncedZone = 0;
+  let suppressZoneBroadcast = false;
+  let wasRemoteConnected = false;
+
+  const p2pModal = document.getElementById("p2p-modal");
+  const p2pStatusEl = document.getElementById("p2p-status");
+  const p2pNameInput = document.getElementById("p2p-name-input");
+  const p2pJoinInput = document.getElementById("p2p-join-input");
+  const p2pRoomBox = document.getElementById("p2p-room-box");
+  const p2pRoomCodeEl = document.getElementById("p2p-room-code");
+  const p2pConnectedBar = document.getElementById("p2p-connected-bar");
+  const p2pSdpBox = document.getElementById("p2p-sdp-box");
+  const p2pBtn = document.getElementById("btn-p2p");
+  const p2pBtnBadge = document.getElementById("p2p-btn-badge");
+
+  const updateP2pUi = (summary) => {
+    if (p2pStatusEl) p2pStatusEl.textContent = summary.statusText;
+    if (p2pConnectedBar) p2pConnectedBar.classList.toggle("hidden", !summary.connected);
+    if (p2pBtn) p2pBtn.classList.toggle("connected", summary.connected);
+    if (p2pBtnBadge) {
+      p2pBtnBadge.textContent = summary.connected
+        ? (summary.rttMs > 0 ? `${summary.rttMs}ms` : "LIVE")
+        : "P2P";
+    }
+    const rttEl = document.getElementById("pvp-rtt");
+    if (rttEl) rttEl.textContent = summary.rttMs > 0 ? `P2P ${summary.rttMs} ms` : "P2P LIVE";
+  };
+
+  const p2p = new P2PBattleNet({
+    onStatus: (summary) => updateP2pUi(summary),
+    onConnect: () => {
+      audio.init();
+      p2pModal.classList.add("hidden");
+    },
+    onStartRound: (isHost, isPvp) => {
+      localKoSentForRound = false;
+      audio.init();
+      p2pModal.classList.add("hidden");
+      if (wasm.fanren_pvp_start_round) {
+        wasm.fanren_pvp_start_round(worldPtr, isHost ? 1 : 0, isPvp ? 1 : 0);
+      }
+      lastSyncedZone = isPvp ? 4 : 0;
+    },
+    onPvpHit: (dmg, fx, x, z) => {
+      if (!wasm.fanren_pvp_apply_hit) return;
+      const newHp = wasm.fanren_pvp_apply_hit(worldPtr, dmg, fx >>> 0, x, z);
+      if (newHp <= 0.001 && !localKoSentForRound) {
+        localKoSentForRound = true;
+        p2p.sendLocalKo();
+      }
+    },
+    onRemoteKo: () => {
+      if (wasm.fanren_pvp_local_win) wasm.fanren_pvp_local_win(worldPtr);
+    },
+    onCoopEnemyDmg: (idx, dmg) => {
+      if (wasm.fanren_coop_apply_enemy_dmg) wasm.fanren_coop_apply_enemy_dmg(worldPtr, idx | 0, dmg);
+    },
+    onCoopZone: (zone) => {
+      if (wasm.fanren_enter_zone && zone >= 0 && zone <= 3) {
+        suppressZoneBroadcast = true;
+        wasm.fanren_enter_zone(worldPtr, zone >>> 0);
+        lastSyncedZone = zone;
+        suppressZoneBroadcast = false;
+      }
+    },
+    onDisconnect: () => {
+      localKoSentForRound = false;
+      if (p2pRoomBox) p2pRoomBox.classList.add("hidden");
+      const zeros = new Float32Array(wasm.memory.buffer, remoteInPtr, 25);
+      zeros.fill(0);
+      if (wasm.fanren_net_set_remote) wasm.fanren_net_set_remote(worldPtr, remoteInPtr, 25);
+    },
+  });
 
   // Input state
   const keys = new Set();
@@ -354,7 +441,14 @@ async function boot() {
   let lastMx = 0;
   let lastMy = 0;
 
+  const isTypingField = (target) => {
+    if (!target || !target.tagName) return false;
+    const tag = target.tagName.toUpperCase();
+    return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
+  };
+
   window.addEventListener("keydown", (e) => {
+    if (isTypingField(e.target)) return;
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
@@ -559,9 +653,21 @@ async function boot() {
   });
 
   // DOM buttons
+  const closeAllModals = () => {
+    document.getElementById("vrm-modal").classList.add("hidden");
+    document.getElementById("help-modal").classList.add("hidden");
+    document.getElementById("dungeon-modal").classList.add("hidden");
+    p2pModal.classList.add("hidden");
+  };
   document.getElementById("btn-start").addEventListener("click", () => {
     audio.init();
     pulseMask |= IN_START_GAME;
+  });
+  document.getElementById("btn-start-p2p").addEventListener("click", () => {
+    audio.init();
+    pulseMask |= IN_START_GAME;
+    closeAllModals();
+    p2pModal.classList.remove("hidden");
   });
   document.getElementById("btn-continue").addEventListener("click", () => {
     pulseMask |= IN_START_GAME;
@@ -578,16 +684,127 @@ async function boot() {
   });
   const dungeonModal = document.getElementById("dungeon-modal");
   document.getElementById("btn-help").addEventListener("click", () => {
-    document.getElementById("vrm-modal").classList.add("hidden");
-    dungeonModal.classList.add("hidden");
-    document.getElementById("help-modal").classList.toggle("hidden");
+    const wasHidden = document.getElementById("help-modal").classList.contains("hidden");
+    closeAllModals();
+    if (wasHidden) document.getElementById("help-modal").classList.remove("hidden");
   });
   document.getElementById("btn-dungeons").addEventListener("click", () => {
     audio.init();
-    document.getElementById("vrm-modal").classList.add("hidden");
-    document.getElementById("help-modal").classList.add("hidden");
-    dungeonModal.classList.toggle("hidden");
+    const wasHidden = dungeonModal.classList.contains("hidden");
+    closeAllModals();
+    if (wasHidden) dungeonModal.classList.remove("hidden");
   });
+  p2pBtn.addEventListener("click", () => {
+    audio.init();
+    const wasHidden = p2pModal.classList.contains("hidden");
+    closeAllModals();
+    if (wasHidden) p2pModal.classList.remove("hidden");
+  });
+
+  // P2P Lobby Modal Wiring
+  document.querySelectorAll("[data-p2p-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedP2pMode = btn.dataset.p2pMode === "coop" ? "coop" : "pvp";
+      document.querySelectorAll("[data-p2p-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+  });
+  document.getElementById("btn-p2p-host").addEventListener("click", async () => {
+    audio.init();
+    try {
+      const code = await p2p.hostRoom(selectedP2pMode, p2pNameInput.value);
+      p2pRoomCodeEl.textContent = code;
+      p2pRoomBox.classList.remove("hidden");
+    } catch (err) {
+      p2pStatusEl.textContent = `開房失敗：${err.message || err}`;
+    }
+  });
+  const buildInviteUrl = () => {
+    const param = p2p.mode === "coop" ? "coop" : "duel";
+    return `${location.origin}${location.pathname}?${param}=${encodeURIComponent(p2p.roomCode)}`;
+  };
+  document.getElementById("btn-p2p-copy").addEventListener("click", async () => {
+    if (!p2p.roomCode) return;
+    const url = buildInviteUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      p2pStatusEl.textContent = `✦ 已複製邀戰連結！傳給好友點擊即直連房號 ${p2p.roomCode}`;
+    } catch {
+      p2pStatusEl.textContent = `請手動分享此連結：${url}`;
+    }
+  });
+  document.getElementById("btn-p2p-dualtab").addEventListener("click", () => {
+    if (!p2p.roomCode) return;
+    window.open(buildInviteUrl(), "_blank", "noopener");
+  });
+  document.getElementById("btn-p2p-join").addEventListener("click", async () => {
+    audio.init();
+    const code = normalizeRoomCode(p2pJoinInput.value);
+    p2pJoinInput.value = code;
+    try {
+      await p2p.joinRoom(code, p2pNameInput.value);
+    } catch (err) {
+      p2pStatusEl.textContent = `加入失敗：${err.message || err}`;
+    }
+  });
+  document.getElementById("btn-p2p-start-pvp").addEventListener("click", () => p2p.startRound("pvp"));
+  document.getElementById("btn-p2p-start-coop").addEventListener("click", () => p2p.startRound("coop"));
+  document.getElementById("btn-p2p-disconnect").addEventListener("click", () => {
+    p2p.disconnect();
+    if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, 0);
+  });
+  document.getElementById("btn-pvp-rematch").addEventListener("click", () => {
+    if (p2p.isConnected) p2p.startRound("pvp");
+  });
+  document.getElementById("btn-pvp-leave").addEventListener("click", () => {
+    p2p.disconnect();
+    if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, 0);
+  });
+  // Offline Manual Compressed SDP Direct Connect (Zero Internet / LAN / Tailscale!)
+  document.getElementById("btn-p2p-off-offer").addEventListener("click", async () => {
+    audio.init();
+    try {
+      const token = await p2p.createOfflineOffer(selectedP2pMode, p2pNameInput.value);
+      p2pSdpBox.value = token;
+      p2pSdpBox.select();
+      try { await navigator.clipboard.writeText(token); } catch {}
+    } catch (err) {
+      p2pStatusEl.textContent = `生成失敗：${err.message || err}`;
+    }
+  });
+  document.getElementById("btn-p2p-off-accept").addEventListener("click", async () => {
+    audio.init();
+    try {
+      const ans = await p2p.acceptOfflineOffer(p2pSdpBox.value, p2pNameInput.value);
+      p2pSdpBox.value = ans;
+      p2pSdpBox.select();
+      try { await navigator.clipboard.writeText(ans); } catch {}
+    } catch (err) {
+      p2pStatusEl.textContent = `解碼失敗：${err.message || err}`;
+    }
+  });
+  document.getElementById("btn-p2p-off-apply").addEventListener("click", async () => {
+    audio.init();
+    try {
+      await p2p.applyOfflineAnswer(p2pSdpBox.value);
+    } catch (err) {
+      p2pStatusEl.textContent = `套用失敗：${err.message || err}`;
+    }
+  });
+
+  // Auto-join from shared invite URL (?duel=XXXXXX or ?coop=XXXXXX)
+  const urlParams = new URLSearchParams(location.search);
+  const inviteCode = normalizeRoomCode(urlParams.get("duel") || urlParams.get("coop") || "");
+  if (inviteCode.length >= 4) {
+    const isCoopLink = Boolean(urlParams.get("coop") && !urlParams.get("duel"));
+    selectedP2pMode = isCoopLink ? "coop" : "pvp";
+    p2pNameInput.value = isCoopLink ? "玄骨道友" : "南宮道友";
+    p2pJoinInput.value = inviteCode;
+    pulseMask |= IN_START_GAME;
+    p2pModal.classList.remove("hidden");
+    p2p.joinRoom(inviteCode, p2pNameInput.value).catch((err) => {
+      p2pStatusEl.textContent = `自動加入失敗：${err.message || err}`;
+    });
+  }
   document.querySelectorAll("[data-enter-zone]").forEach((btn) => {
     btn.addEventListener("click", () => {
       audio.init();
@@ -614,9 +831,9 @@ async function boot() {
     wraith: ["./assets/models/wraith.vrm", "wraith", "CC0 VRoid 水魅"],
   };
   document.getElementById("btn-vrm").addEventListener("click", () => {
-    document.getElementById("help-modal").classList.add("hidden");
-    dungeonModal.classList.add("hidden");
-    vrmModal.classList.toggle("hidden");
+    const wasHidden = vrmModal.classList.contains("hidden");
+    closeAllModals();
+    if (wasHidden) vrmModal.classList.remove("hidden");
   });
   const loadCustomVrmFile = async (slot, file) => {
     if (!file) return;
@@ -731,8 +948,10 @@ async function boot() {
       if (wasm.fanren_enter_zone) wasm.fanren_enter_zone(worldPtr, z >>> 0);
     },
     audioEngine: audio,
+    p2p,
     vrmReady: () => vrmBoot.then(() => ({
       han_li: Boolean(renderer.vrm.slots.han_li),
+      rival: Boolean(renderer.vrm.slots.rival),
       blood_cult: Boolean(renderer.vrm.slots.blood_cult),
       wraith: Boolean(renderer.vrm.slots.wraith),
     })),
@@ -777,6 +996,20 @@ async function boot() {
     zoneWave: document.getElementById("zone-wave"),
     zoneBgm: document.getElementById("zone-bgm"),
     dungeonProg: document.getElementById("dungeon-prog"),
+    pvpHud: document.getElementById("pvp-hud"),
+    pvpMeName: document.getElementById("pvp-me-name"),
+    pvpPeerName: document.getElementById("pvp-peer-name"),
+    pvpScoreMe: document.getElementById("pvp-score-me"),
+    pvpScorePeer: document.getElementById("pvp-score-peer"),
+    pvpModeLbl: document.getElementById("pvp-mode-lbl"),
+    pvpRivalStatus: document.getElementById("pvp-rival-status"),
+    pvpRivalShield: document.getElementById("pvp-rival-shield"),
+    pvpRivalHpText: document.getElementById("pvp-rival-hp-text"),
+    pvpRivalFill: document.getElementById("pvp-rival-fill"),
+    pvpCountdown: document.getElementById("pvp-countdown"),
+    pvpResult: document.getElementById("pvp-result"),
+    pvpResultTitle: document.getElementById("pvp-result-title"),
+    pvpResultSub: document.getElementById("pvp-result-sub"),
     tribPanel: document.getElementById("trib-panel"),
     tribSub: document.getElementById("trib-sub"),
     noticeBanner: document.getElementById("notice-banner"),
@@ -871,6 +1104,19 @@ async function boot() {
         ctx.strokeStyle = kind === 4 ? "#4ee8ff" : kind === 5 ? "#f452d6" : kind === 6 ? "#ffd954" : "#3ce8b5";
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(mx, mz, 4.4, 0, Math.PI * 2); ctx.stroke();
+      } else if (kind === 8) {
+        // Connected P2P Rival / Co-op Dao-Fellow Diamond!
+        ctx.fillStyle = p2p.isPvp ? "#ff466e" : "#4ef2ff";
+        ctx.strokeStyle = "#fff4d2";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(mx, mz - 5.2);
+        ctx.lineTo(mx + 5.2, mz);
+        ctx.lineTo(mx, mz + 5.2);
+        ctx.lineTo(mx - 5.2, mz);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
     }
 
@@ -968,13 +1214,54 @@ async function boot() {
     const clearedCount = ((clearedMask & 1) ? 1 : 0) + ((clearedMask & 2) ? 1 : 0) + ((clearedMask & 4) ? 1 : 0);
     if (el.dungeonProg) el.dungeonProg.textContent = `${clearedCount}/3`;
     if (el.zonePill) {
-      el.zonePill.classList.toggle("hidden", curZone === 0);
-      if (curZone > 0) {
+      el.zonePill.classList.toggle("hidden", curZone === 0 || curZone === 4);
+      if (curZone > 0 && curZone !== 4) {
         const zInfo = ZONES[Math.min(curZone, ZONES.length - 1)];
         const tInfo = BGM_TRACKS[audio.activeTrack >= 0 ? audio.activeTrack : desiredTrack] || BGM_TRACKS[0];
         el.zoneName.textContent = zInfo.zh;
         el.zoneWave.textContent = curWave >= 4 ? "✦ 秘境已破 · 南門歸返" : `第 ${curWave}/3 波 · 餘 ${remEnemies} 妖`;
         el.zoneBgm.textContent = `♪ ${tInfo.name}`;
+      }
+    }
+
+    // Live WebRTC P2P Duel / Co-op HUD, Countdown & Victory/Defeat Rematch Overlay!
+    const netOn = hud[138] > 0.5 && p2p.isConnected;
+    const isPvpMode = hud[139] > 0.5;
+    const matchState = Math.round(hud[140] || 0);
+    const matchTimer = hud[141] || 0;
+    if (el.pvpHud) {
+      el.pvpHud.classList.toggle("hidden", !netOn);
+      el.pvpHud.classList.toggle("coop-mode", !isPvpMode);
+      if (netOn) {
+        el.pvpMeName.textContent = p2p.localName;
+        el.pvpPeerName.textContent = p2p.peerName;
+        el.pvpScoreMe.textContent = String(Math.round(hud[142] || 0));
+        el.pvpScorePeer.textContent = String(Math.round(hud[143] || 0));
+        el.pvpModeLbl.textContent = isPvpMode ? "VS" : "共修";
+        const rHp = Math.max(0, hud[144] || 0);
+        const rMax = Math.max(1, hud[145] || 600);
+        el.pvpRivalStatus.textContent = isPvpMode ? `對手氣血 · 天南論劍台` : `道友氣血 · 協力共修`;
+        el.pvpRivalShield.classList.toggle("hidden", (hud[148] || 0) <= 0.05);
+        el.pvpRivalHpText.textContent = `${Math.round(rHp)} / ${Math.round(rMax)}`;
+        el.pvpRivalFill.style.width = `${Math.min(100, (rHp / rMax) * 100)}%`;
+      }
+    }
+    if (el.pvpCountdown) {
+      const showCd = netOn && isPvpMode && matchState === 1;
+      el.pvpCountdown.classList.toggle("hidden", !showCd);
+      if (showCd) {
+        el.pvpCountdown.textContent = String(Math.max(1, Math.ceil(matchTimer)));
+      }
+    }
+    if (el.pvpResult) {
+      const showRes = netOn && isPvpMode && (matchState === 3 || matchState === 4);
+      el.pvpResult.classList.toggle("hidden", !showRes);
+      if (showRes) {
+        const won = matchState === 3;
+        el.pvpResultTitle.textContent = won ? "🏆 論劍獲勝！" : "⚔ 惜敗一招！";
+        el.pvpResultSub.textContent = won
+          ? `【${p2p.localName}】技冠天南，擊破【${p2p.peerName}】！`
+          : `【${p2p.peerName}】劍意凌厲，調息靈力再戰一局！`;
       }
     }
     const defaultTags = { 1: "煉氣後期", 2: "築基~結丹", 3: "結丹~元嬰" };
@@ -999,10 +1286,11 @@ async function boot() {
       el.tribSub.textContent = `閃避紫色雷環或開啟金光護體 [4] · 剩餘天雷 ${left} 道`;
     }
 
-    // Calligraphic Notice Banner
+    // Calligraphic Notice Banner (suppressed while Victory/Defeat rematch card is shown to avoid duplicate text)
     const noticeCode = Math.round(hud[30]);
     const noticeVal = Math.round(hud[31]);
-    if (noticeCode > 0 && hud[32] > 0.05) {
+    const pvpResultVisible = el.pvpResult && !el.pvpResult.classList.contains("hidden");
+    if (noticeCode > 0 && hud[32] > 0.05 && !pvpResultVisible) {
       el.noticeBanner.textContent = formatNotice(noticeCode, noticeVal);
       el.noticeBanner.classList.remove("hidden");
     } else {
@@ -1038,10 +1326,24 @@ async function boot() {
   }
 
   let lastTime = performance.now();
+  let prevPx = 0;
+  let prevPz = 0;
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
+
+    // 1. Push 60 FPS interpolated WebRTC remote player state into Blood WASM!
+    if (p2p.isConnected) {
+      wasRemoteConnected = true;
+      const rFloats = p2p.stepInterpolation(dt);
+      new Float32Array(wasm.memory.buffer, remoteInPtr, 25).set(rFloats);
+      if (wasm.fanren_net_set_remote) wasm.fanren_net_set_remote(worldPtr, remoteInPtr, 25);
+    } else if (wasRemoteConnected) {
+      wasRemoteConnected = false;
+      new Float32Array(wasm.memory.buffer, remoteInPtr, 25).fill(0);
+      if (wasm.fanren_net_set_remote) wasm.fanren_net_set_remote(worldPtr, remoteInPtr, 25);
+    }
 
     // Collect keyboard + mouse + mobile touch buttons
     let buttons = pulseMask;
@@ -1073,6 +1375,16 @@ async function boot() {
     camDpitch = 0;
     camDzoom = 0;
 
+    // 2. Drain outgoing P2P PvP hits & Co-op enemy damage from Blood WASM -> send reliably over WebRTC!
+    if (p2p.isConnected && wasm.fanren_pvp_consume_out) {
+      const hasOut = wasm.fanren_pvp_consume_out(worldPtr, pvpOutPtr, 6) >>> 0;
+      if (hasOut) {
+        const out = new Float32Array(wasm.memory.buffer, pvpOutPtr, 6);
+        if (out[0] > 0.01) p2p.sendPvpHit(out[0], out[1], out[2], out[3]);
+        if (out[5] > 0.01 && out[4] >= 0) p2p.sendCoopEnemyDmg(Math.round(out[4]), out[5]);
+      }
+    }
+
     wasm.fanren_pack_render(
       worldPtr, aspect,
       headerPtr, HEADER_FLOATS,
@@ -1089,6 +1401,41 @@ async function boot() {
     const lights = new Float32Array(mem, lightPtr, LIGHT_FLOATS);
     const hud = new Float32Array(mem, hudPtr, HUD_FLOATS);
 
+    // 3. Broadcast local cultivator state over WebRTC DataChannel (~28 Hz) & sync Co-op dungeon transitions!
+    const px = header[58], py = header[59], pz = header[60];
+    const vx = (px - prevPx) / dt;
+    const vz = (pz - prevPz) / dt;
+    prevPx = px;
+    prevPz = pz;
+    const curZone = Math.round(hud[150] || 0);
+    if (p2p.isConnected) {
+      if (!suppressZoneBroadcast && !p2p.isPvp && curZone !== lastSyncedZone && curZone <= 3) {
+        lastSyncedZone = curZone;
+        p2p.sendZoneSync(curZone);
+      }
+      p2p.sendLocalState({
+        zone: curZone,
+        alive: hud[1] > 0.01,
+        x: px, y: py, z: pz,
+        vx, vz,
+        yaw: hud[46],
+        hp: hud[1], maxHp: hud[2],
+        qi: hud[3], maxQi: hud[4],
+        realm: Math.round(hud[7]),
+        flying: hud[11] > 0.5,
+        meditating: hud[12] > 0.5,
+        shieldTimer: hud[156] || 0,
+        arrayActive: hud[42] > 0.5,
+        arrayX: hud[157] || px,
+        arrayY: hud[158] || py,
+        arrayZ: hud[159] || pz,
+        attackCd: hud[40] || 0,
+        hitFlash: hud[41] || 0,
+        walkPhase: header[61] || 0,
+        moveSpeed: header[57] || 0,
+      }, now);
+    }
+
     audio.playMask(Math.round(hud[29]));
     renderer.render(header, instances, particles, lights, {
       flying: hud[11] > 0.5,
@@ -1097,7 +1444,7 @@ async function boot() {
       hitFlash: hud[41],
       arrayActive: hud[42] > 0.5,
       dashing: hud[43] > 0.02,
-    });
+    }, p2p.isConnected ? p2p.getRemoteVrmState() : null);
     updateHud(hud);
 
     requestAnimationFrame(frame);

@@ -29,6 +29,8 @@ pub fn main() -> u8 {
             state: 0, tick: 0, time: 0.0, rng: 1, prev_buttons: 0, sfx_mask: 0,
             notice_code: 0, notice_timer: 0.0, notice_value: 0, quest_stage: 0, boss_announced: 0, particle_cursor: 0,
             zone: 0, dungeon_wave: 0, dungeon_wave_timer: 0.0, dungeons_cleared: 0, portal_cooldown: 0.0,
+            pvp_out_dmg: 0.0, pvp_out_fx: 0, pvp_out_x: 0.0, pvp_out_z: 0.0, coop_out_idx: -1, coop_out_dmg: 0.0,
+            remote: zero_remote(),
             player: Player {
                 x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, yaw: 0.0,
                 hp: 1.0, max_hp: 1.0, qi: 1.0, max_qi: 1.0, xp: 0.0, xp_need: 1.0,

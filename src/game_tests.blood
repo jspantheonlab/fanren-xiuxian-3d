@@ -5,6 +5,8 @@ priv fn make_test_world() -> World {
         state: 0, tick: 0, time: 0.0, rng: 1, prev_buttons: 0, sfx_mask: 0,
         notice_code: 0, notice_timer: 0.0, notice_value: 0, quest_stage: 0, boss_announced: 0, particle_cursor: 0,
         zone: 0, dungeon_wave: 0, dungeon_wave_timer: 0.0, dungeons_cleared: 0, portal_cooldown: 0.0,
+        pvp_out_dmg: 0.0, pvp_out_fx: 0, pvp_out_x: 0.0, pvp_out_z: 0.0, coop_out_idx: -1, coop_out_dmg: 0.0,
+        remote: zero_remote(),
         player: Player {
             x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, yaw: 0.0,
             hp: 1.0, max_hp: 1.0, qi: 1.0, max_qi: 1.0, xp: 0.0, xp_need: 1.0,
@@ -247,4 +249,83 @@ test "all 3 Secret-Realm Dungeons advance waves, spawn bosses, grant clear seals
     enter_zone(mut w, ZONE_OVERWORLD)
     assert w.zone == ZONE_OVERWORLD
     assert w.dungeon_wave == 0
+}
+
+test "P2P PvP Arena duel runs countdown, homes flying swords & thunder, honors Vajra Shield, and settles KO" {
+    let host = make_test_world()
+    let guest = make_test_world()
+
+    // Start PvP duel on both Host (South) and Guest (North)
+    pvp_start_round(mut host, 1, 1)
+    pvp_start_round(mut guest, 0, 1)
+    assert host.zone == ZONE_PVP_ARENA
+    assert guest.zone == ZONE_PVP_ARENA
+    assert host.player.z > 10.0f32 && guest.player.z < -10.0f32
+    assert host.remote.match_state == MATCH_COUNTDOWN
+    assert guest.remote.match_state == MATCH_COUNTDOWN
+
+    // Advance past 3.0s countdown -> MATCH_FIGHT!
+    for _ in 0..165u64 {
+        world_step(mut host, 0.02, 0, 0.0, 0.0, 0.0)
+        world_step(mut guest, 0.02, 0, 0.0, 0.0, 0.0)
+    }
+    assert host.remote.match_state == MATCH_FIGHT
+    assert guest.remote.match_state == MATCH_FIGHT
+
+    // Position rival within sword/thunder range & sync via net_set_remote
+    let rdata: [f32; 25] = [
+        1.0, 1.0, 1.0, ZONE_PVP_ARENA.to_f32(),
+        0.0, DUNGEON_FLOOR_Y, 4.0, 0.0, 0.0, 0.0,
+        600.0, 600.0, 320.0, 320.0, 5.0,
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    ]
+    net_set_remote(mut host, rdata)
+
+    // Host casts Evil-Warding Thunder + Flying Sword strikes; collect outgoing PvP damage!
+    let total_out = 0.0f32
+    let out: [f32; 6] = [0.0; 6]
+    world_step(mut host, 0.02, IN_SKILL_THUNDER | IN_ATTACK, 0.0, 0.0, 0.0)
+    if pvp_consume_out(mut host, mut out) != 0 { total_out += out[0] }
+    for _ in 0..45u64 {
+        world_step(mut host, 0.02, IN_ATTACK, 0.0, 0.0, 0.0)
+        if pvp_consume_out(mut host, mut out) != 0 { total_out += out[0] }
+    }
+    assert total_out > 40.0f32
+
+    // Guest activates Vajra Shield (70% damage reduction) then absorbs a 100-damage strike -> loses 30 HP
+    guest.player.shield_timer = 5.0
+    let hp_after_shield = pvp_apply_hit(mut guest, 100.0, 2, guest.player.x, guest.player.z)
+    assert (hp_after_shield - 570.0f32).abs() < 1.0f32
+
+    // Guest drops shield & receives lethal strike -> KO & Host records victory!
+    guest.player.shield_timer = 0.0
+    let hp_ko = pvp_apply_hit(mut guest, 700.0, 0, guest.player.x, guest.player.z)
+    assert hp_ko == 0.0f32
+    assert guest.remote.match_state == MATCH_REMOTE_WIN
+    assert guest.remote.score_remote == 1u32
+    pvp_record_local_win(mut host)
+    assert host.remote.match_state == MATCH_LOCAL_WIN
+    assert host.remote.score_local == 1u32
+
+    // Verify PvP Arena render packing & HUD telemetry (including MESH_RIVAL & minimap blip kind 8)
+    let header = Vec.filled<f32>(HEADER_FLOATS, 0.0)
+    let insts = Vec.filled<f32>(MAX_INSTANCES * INST_FLOATS, 0.0)
+    let parts = Vec.filled<f32>(MAX_PARTICLES * PARTICLE_FLOATS, 0.0)
+    let lights = Vec.filled<f32>(MAX_LIGHTS * LIGHT_FLOATS, 0.0)
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    host.remote.alive = 1
+    let n = pack_render_frame(host, 16.0f32 / 9.0f32, mut header, mut insts, mut parts, mut lights)
+    assert n > 30u32
+    let hlen = pack_hud(host, mut hud)
+    assert hlen == HUD_FLOATS.to_u32()
+    assert hud[138] == 1.0f32
+    assert hud[150] == ZONE_PVP_ARENA.to_f32()
+    assert hud[154] == BGM_BATTLE.to_f32()
+
+    // Co-op shared enemy damage works without infinite echo
+    enter_zone(mut host, ZONE_OVERWORLD)
+    let e0_hp = host.enemies[0].hp
+    coop_apply_enemy_dmg(mut host, 0, 25.0)
+    assert host.enemies[0].hp < e0_hp
+    assert host.coop_out_dmg == 0.0f32
 }

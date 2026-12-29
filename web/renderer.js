@@ -1504,6 +1504,7 @@ export class XianxiaRenderer {
     if (this.vrmReadyPromise) return this.vrmReadyPromise;
     this.vrmReadyPromise = Promise.allSettled([
       this.vrm.loadSlotFromUrl("han_li", `${basePath}/han_li.vrm`, "han_li"),
+      this.vrm.loadSlotFromUrl("rival", `${basePath}/han_li.vrm`, "rival"),
       this.vrm.loadSlotFromUrl("blood_cult", `${basePath}/blood_cult.vrm`, "blood_cult"),
       this.vrm.loadSlotFromUrl("wraith", `${basePath}/wraith.vrm`, "wraith"),
     ]);
@@ -1512,6 +1513,7 @@ export class XianxiaRenderer {
 
   _vrmSlotForMesh(meshId) {
     if (meshId === 2 || meshId === 24) return "han_li";
+    if (meshId === 44) return "rival";
     if (meshId === 18) return "blood_cult";
     if (meshId === 19) return "wraith";
     return null;
@@ -1521,11 +1523,12 @@ export class XianxiaRenderer {
     if (!this.vrm.accessoryEnabled[slot]) return [];
     const zBack = model.isVrm0 ? 1 : -1;
     const out = [];
-    if (slot === "han_li") {
+    if (slot === "han_li" || slot === "rival") {
+      const isRival = slot === "rival";
       const mCrown = this.vrm.getBoneWorldMat(model, instanceMat, "head", [0, 0.192, 0.025 * zBack], [0, 0, 0], [1.12, 1.12, 1.12]);
-      if (mCrown) out.push({ meshId: 38, mat: new Float32Array(mCrown), flags: 32 });
+      if (mCrown) out.push({ meshId: 38, mat: new Float32Array(mCrown), flags: 32, tint: isRival ? [1.26, 0.84, 0.72, 1.0] : undefined });
       const mCape = this.vrm.getBoneWorldMat(model, instanceMat, "chest", [0, 0.065, 0.015 * zBack], [0, 0, 0], [1.02, 1.02, 1.02]);
-      if (mCape) out.push({ meshId: 40, mat: new Float32Array(mCape), flags: 32 });
+      if (mCape) out.push({ meshId: 40, mat: new Float32Array(mCape), flags: 32, tint: isRival ? [1.32, 0.44, 0.50, 1.0] : undefined });
       if (!meditating) {
         const mWaist = this.vrm.getBoneWorldMat(model, instanceMat, "hips", [0, -0.02, 0], [0, 0, 0], [1.0, 1.0, 1.0]);
         if (mWaist) out.push({ meshId: 39, mat: new Float32Array(mWaist), flags: 0 });
@@ -1692,7 +1695,7 @@ export class XianxiaRenderer {
     return w / h;
   }
 
-  render(header, instances, particles, lights, charState = null) {
+  render(header, instances, particles, lights, charState = null, remoteState = null) {
     if (this.contextLost) return;
     const gl = this.gl;
     const vp = header.subarray(0, 16);
@@ -1717,9 +1720,11 @@ export class XianxiaRenderer {
       const flags = instances[base + 23];
       const matCopy = new Float32Array(16);
       for (let k = 0; k < 16; k++) matCopy[k] = instances[base + k];
-      const meditating = meshId === 24 || (slot === "han_li" && Boolean(charState?.meditating));
+      const meditating = meshId === 24
+        || (slot === "han_li" && Boolean(charState?.meditating))
+        || (slot === "rival" && Boolean(remoteState?.meditating));
       const hitFlash = (Math.floor(flags) & 2) !== 0;
-      const phaseOffset = slot === "han_li" ? 0 : (i * 1.37);
+      const phaseOffset = slot === "han_li" ? 0 : (slot === "rival" ? 1.7 : (i * 1.37));
       const state = slot === "han_li"
         ? {
             time, moveSpeed, walkPhase,
@@ -1730,6 +1735,19 @@ export class XianxiaRenderer {
             hitFlash: hitFlash ? 1 : (charState?.hitFlash || 0),
             archetype: "han_li",
             phaseOffset: 0,
+          }
+        : slot === "rival"
+        ? {
+            time,
+            moveSpeed: remoteState?.moveSpeed ?? 0,
+            walkPhase: remoteState?.walkPhase ?? (time * 3.0),
+            flying: Boolean(remoteState?.flying),
+            meditating,
+            casting: remoteState?.casting || 0,
+            arrayActive: Boolean(remoteState?.arrayActive),
+            hitFlash: hitFlash ? 1 : (remoteState?.hitFlash || 0),
+            archetype: "rival",
+            phaseOffset: 1.7,
           }
         : {
             time, moveSpeed: 0.25, walkPhase: time * 3.0 + phaseOffset,

@@ -11,6 +11,7 @@ pub const ZONE_OVERWORLD: u32 = 0     // 黃楓谷 · Yellow Maple Valley
 pub const ZONE_FROST_PALACE: u32 = 1  // 虛天冰殿 · Xu Tian Frost Palace
 pub const ZONE_DEMON_ABYSS: u32 = 2   // 墜魔古淵 · Fallen Demon Abyss
 pub const ZONE_SWORD_TOMB: u32 = 3    // 九霄劍塚 · Nine-Heavens Sword Tomb
+pub const ZONE_PVP_ARENA: u32 = 4     // 天南論劍台 · Tiannan P2P PvP Duel Arena
 
 // Overworld Spatial Rift Portal Coordinates (easy to spot & marked on minimap!)
 pub const PORTAL1_X: f32 = 17.5f32

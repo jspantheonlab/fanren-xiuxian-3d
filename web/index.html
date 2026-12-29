@@ -23,7 +23,10 @@
         化身黃楓谷修士<strong>韓立</strong>，御<strong>青竹蜂雲劍</strong>與<strong>大庚劍陣</strong>，踏遍<strong>玄舟</strong>與<strong>血禁</strong>，<br />
         催動<strong>掌天瓶</strong>與<strong>辟邪神雷</strong>，直破<strong>墨蛟王</strong>，渡九霄天劫、飛升靈界！
       </p>
-      <button id="btn-start" class="jade-btn primary-btn">踏入仙途 · Enter Cultivation</button>
+      <div class="title-actions">
+        <button id="btn-start" class="jade-btn primary-btn">踏入仙途 · Enter Cultivation</button>
+        <button id="btn-start-p2p" class="jade-btn pvp-entry-btn">⚔ 天南論劍 · P2P 聯機對戰</button>
+      </div>
       <div class="title-hints desktop-only">
         <span><b>WASD</b> 移動</span>
         <span><b>滑鼠拖曳 / Q E</b> 轉動視角</span>
@@ -103,6 +106,38 @@
 
     <!-- Top Center: Zone/Wave Pill, Boss Bar, Tribulation Bar & Calligraphic Notice -->
     <div class="panel-tc">
+      <div id="pvp-hud" class="pvp-hud hidden">
+        <div class="pvp-top-row">
+          <div class="pvp-fighter pvp-me"><span class="pvp-dot-me"></span><b id="pvp-me-name">韓立</b></div>
+          <div class="pvp-score-box">
+            <span id="pvp-score-me">0</span>
+            <span class="pvp-vs" id="pvp-mode-lbl">VS</span>
+            <span id="pvp-score-peer">0</span>
+          </div>
+          <div class="pvp-fighter pvp-peer"><b id="pvp-peer-name">天南道友</b><span class="pvp-dot-peer"></span></div>
+          <span id="pvp-rtt" class="pvp-rtt">P2P -- ms</span>
+        </div>
+        <div class="pvp-rival-bar">
+          <div class="pvp-rival-meta">
+            <span id="pvp-rival-status">對手氣血</span>
+            <span id="pvp-rival-shield" class="pvp-shield-tag hidden">❖ 金光護體</span>
+            <span id="pvp-rival-hp-text">600 / 600</span>
+          </div>
+          <div class="pvp-rival-track"><div id="pvp-rival-fill" class="pvp-rival-fill"></div></div>
+        </div>
+      </div>
+
+      <div id="pvp-countdown" class="pvp-countdown hidden">3</div>
+
+      <div id="pvp-result" class="pvp-result hidden">
+        <div id="pvp-result-title" class="pvp-result-title">論劍獲勝！</div>
+        <div id="pvp-result-sub" class="pvp-result-sub">青竹蜂雲劍技冠天南</div>
+        <div class="pvp-result-actions">
+          <button id="btn-pvp-rematch" class="jade-btn primary-btn pvp-sm-btn">⚔ 再戰一局 · Rematch</button>
+          <button id="btn-pvp-leave" class="jade-btn pvp-sm-btn">歸返黃楓谷</button>
+        </div>
+      </div>
+
       <div id="zone-pill" class="zone-pill hidden">
         <span id="zone-name">虛天冰殿</span>
         <span class="zone-sep">·</span>
@@ -143,12 +178,71 @@
         <div id="quest-en" class="quest-en">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</div>
       </div>
       <div class="tool-row">
-        <button id="btn-dungeons" class="tool-btn tool-btn-wide" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">⛩ 秘境副本 <span id="dungeon-prog">0/3</span></button>
+        <button id="btn-dungeons" class="tool-btn tool-btn-feature" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">⛩ 秘境 <span id="dungeon-prog">0/3</span></button>
+        <button id="btn-p2p" class="tool-btn tool-btn-pvp" title="WebRTC P2P 雙人論劍對決與協力秘境共修">⚔ 論劍 <span id="p2p-btn-badge">P2P</span></button>
         <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (四曲動態切換)">🔊 仙音</button>
         <button id="btn-vrm" class="tool-btn" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">👤 角色</button>
         <button id="btn-help" class="tool-btn" title="操作說明">? 秘笈</button>
         <button id="btn-reset-top" class="tool-btn" title="重新開始">↻ 重修</button>
       </div>
+    </div>
+
+    <!-- WebRTC P2P Multiplayer Battle & Co-op Modal -->
+    <div id="p2p-modal" class="hud-panel vrm-modal p2p-modal hidden">
+      <button class="modal-close" data-close-modal="p2p-modal" aria-label="關閉">✕</button>
+      <div class="help-title">天南論劍 · WebRTC P2P 聯機對戰</div>
+      <p class="vrm-hint">純瀏覽器 <b>WebRTC 點對點直連</b>（免建伺服器）· 支援跨裝置 6 碼房號與離線區域網路密鑰直連！</p>
+
+      <div class="p2p-mode-bar">
+        <button class="p2p-mode-btn active" data-p2p-mode="pvp">⚔ 天南論劍 (1v1 PvP)</button>
+        <button class="p2p-mode-btn" data-p2p-mode="coop">🤝 道友協力 (Co-op 共修)</button>
+      </div>
+
+      <div class="p2p-name-row">
+        <label for="p2p-name-input">道號：</label>
+        <input id="p2p-name-input" class="p2p-input" type="text" value="韓立" maxlength="14" placeholder="輸入你的道號" />
+      </div>
+
+      <div class="p2p-grid">
+        <div class="p2p-card">
+          <div class="p2p-card-title">建立房間 · Host</div>
+          <button id="btn-p2p-host" class="vrm-btn p2p-action-btn">開啟論劍房間</button>
+          <div id="p2p-room-box" class="p2p-room-box hidden">
+            <div class="p2p-code-lbl">6 碼房號</div>
+            <div id="p2p-room-code" class="p2p-room-code">------</div>
+            <div class="p2p-share-row">
+              <button id="btn-p2p-copy" class="vrm-btn">複製邀戰連結</button>
+              <button id="btn-p2p-dualtab" class="vrm-btn vrm-btn-dim" title="在本機新分頁直接加入測試雙人對戰">雙開測試</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="p2p-card">
+          <div class="p2p-card-title">加入房間 · Join</div>
+          <input id="p2p-join-input" class="p2p-input p2p-code-input" type="text" maxlength="10" placeholder="輸入 6 碼房號" />
+          <button id="btn-p2p-join" class="vrm-btn p2p-action-btn">加入對決</button>
+        </div>
+      </div>
+
+      <div id="p2p-connected-bar" class="p2p-connected-bar hidden">
+        <button id="btn-p2p-start-pvp" class="vrm-btn">⚔ 開始 1v1 論劍</button>
+        <button id="btn-p2p-start-coop" class="vrm-btn">🤝 進入協力共修</button>
+        <button id="btn-p2p-disconnect" class="vrm-btn vrm-btn-danger">✕ 斷開連線</button>
+      </div>
+
+      <details class="p2p-offline-details">
+        <summary>📡 離線 / 區網 / Tailscale 免伺服器直連密鑰 (Manual SDP)</summary>
+        <div class="p2p-offline-body">
+          <div class="p2p-offline-row">
+            <button id="btn-p2p-off-offer" class="vrm-btn">1. 房主生成邀戰密鑰</button>
+            <button id="btn-p2p-off-accept" class="vrm-btn">2. 挑戰者貼上並生成回應</button>
+            <button id="btn-p2p-off-apply" class="vrm-btn">3. 房主套用回應直連</button>
+          </div>
+          <textarea id="p2p-sdp-box" class="p2p-sdp-box" rows="3" placeholder="在此生成或貼上 FR1:... / FR2:... 離線密鑰"></textarea>
+        </div>
+      </details>
+
+      <div id="p2p-status" class="vrm-status">尚未連線 · 建立房間或輸入房號即可開戰</div>
     </div>
 
     <!-- Secret-Realm Dungeons & Adaptive Soundtrack Modal -->

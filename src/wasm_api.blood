@@ -72,3 +72,33 @@ pub fn fanren_synth_bgm_track(track_id: u32, sample_rate: f32, mut out: [f32]) -
 pub fn fanren_enter_zone(mut w: World, zone_id: u32) {
     enter_zone(mut w, zone_id)
 }
+
+@export("fanren_pvp_start_round")
+pub fn fanren_pvp_start_round(mut w: World, is_host: u32, is_pvp: u32) {
+    pvp_start_round(mut w, is_host, is_pvp)
+}
+
+@export("fanren_pvp_apply_hit")
+pub fn fanren_pvp_apply_hit(mut w: World, dmg: f32, fx_kind: u32, fx_x: f32, fx_z: f32) -> f32 {
+    pvp_apply_hit(mut w, dmg, fx_kind, fx_x, fx_z)
+}
+
+@export("fanren_pvp_local_win")
+pub fn fanren_pvp_local_win(mut w: World) {
+    pvp_record_local_win(mut w)
+}
+
+@export("fanren_net_set_remote")
+pub fn fanren_net_set_remote(mut w: World, data: [f32]) {
+    net_set_remote(mut w, data)
+}
+
+@export("fanren_pvp_consume_out")
+pub fn fanren_pvp_consume_out(mut w: World, mut out: [f32]) -> u32 {
+    pvp_consume_out(mut w, mut out)
+}
+
+@export("fanren_coop_apply_enemy_dmg")
+pub fn fanren_coop_apply_enemy_dmg(mut w: World, idx: u32, dmg: f32) {
+    coop_apply_enemy_dmg(mut w, idx, dmg)
+}

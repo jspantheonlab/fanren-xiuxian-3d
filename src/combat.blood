@@ -17,10 +17,14 @@ pub fn damage_player(mut w: World, amount: f32) {
     }
 }
 
-pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32) {
+pub fn damage_enemy_net(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32, sync_coop: bool) {
     if idx >= MAX_ENEMIES || w.enemies[idx].alive == 0 { return }
     w.enemies[idx].hp -= amount
     w.enemies[idx].hit_flash = 0.18
+    if sync_coop && w.remote.connected != 0 && w.remote.pvp_mode == 0 {
+        w.coop_out_idx = idx.to_i32()
+        w.coop_out_dmg += amount
+    }
     let kb_scale = if is_boss_kind(w.enemies[idx].kind.to_u32()) { 0.12f32 } else { 1.0f32 }
     w.enemies[idx].vx += knock_x * kb_scale
     w.enemies[idx].vz += knock_z * kb_scale
@@ -62,6 +66,33 @@ pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: 
     }
 }
 
+pub fn damage_enemy(mut w: World, idx: u64, amount: f32, knock_x: f32, knock_z: f32) {
+    damage_enemy_net(mut w, idx, amount, knock_x, knock_z, true)
+}
+
+pub fn coop_apply_enemy_dmg(mut w: World, idx: u32, dmg: f32) {
+    damage_enemy_net(mut w, idx.to_u64(), dmg, 0.0, 0.0, false)
+}
+
+priv fn queue_pvp_hit(mut w: World, dmg: f32, fx_kind: u32, x: f32, z: f32) {
+    w.pvp_out_dmg += dmg
+    if fx_kind > w.pvp_out_fx { w.pvp_out_fx = fx_kind }
+    w.pvp_out_x = x
+    w.pvp_out_z = z
+    w.player.combo += 1
+    w.player.combo_timer = 3.8f32
+    w.sfx_mask |= SFX_HIT
+    spawn_burst(mut w, 10, 1, x, w.remote.y + 1.25f32, z, 7.2, 0.38, 1.0, 0.80, 0.25, 0.42)
+}
+
+priv fn pvp_rival_targetable(w: World) -> bool {
+    w.remote.connected != 0
+        && w.remote.pvp_mode != 0
+        && w.remote.match_state == MATCH_FIGHT
+        && w.remote.alive != 0
+        && w.remote.zone == w.zone
+}
+
 /// Finds the best enemy target near the hero within `max_dist`, preferring enemies in front of the camera.
 pub fn find_best_target(w: World, max_dist: f32) -> i32 {
     let fwd_x = -std.f32.sin(w.cam.yaw)
@@ -82,6 +113,21 @@ pub fn find_best_target(w: World, max_dist: f32) -> i32 {
         if score < best_score {
             best_score = score
             best_idx = i.to_i32()
+        }
+    }
+    // Also lock onto PvP Duel Rival when fighting in P2P Duel mode!
+    if pvp_rival_targetable(w) {
+        let dx = w.remote.x - w.player.x
+        let dy = w.remote.y - w.player.y
+        let dz = w.remote.z - w.player.z
+        let dist = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+        if dist <= max_dist {
+            let inv = if dist > 0.01f32 { 1.0f32 / dist } else { 1.0f32 }
+            let dot = (dx * fwd_x + dz * fwd_z) * inv
+            let score = dist * (1.20f32 - 0.55f32 * dot)
+            if score < best_score {
+                best_idx = REMOTE_TARGET_IDX
+            }
         }
     }
     best_idx
@@ -118,7 +164,9 @@ pub fn cast_flying_sword_strike(mut w: World) {
         w.player.meditating = 0
         w.sfx_mask |= SFX_SWORD
         // Face toward attack direction
-        if target >= 0 {
+        if target == REMOTE_TARGET_IDX {
+            w.player.yaw = std.f32.atan2(w.remote.x - w.player.x, w.remote.z - w.player.z)
+        } else if target >= 0 {
             let ti = target.to_u64()
             w.player.yaw = std.f32.atan2(w.enemies[ti].x - w.player.x, w.enemies[ti].z - w.player.z)
         } else {
@@ -139,13 +187,17 @@ pub fn cast_sword_array(mut w: World) {
     w.player.array_cd = 6.5f32
     w.player.meditating = 0
 
-    let target = find_best_target(w, 28.0)
-    let cx = if target >= 0 {
+    let target = find_best_target(w, 30.0)
+    let cx = if target == REMOTE_TARGET_IDX {
+        w.remote.x
+    } else if target >= 0 {
         w.enemies[target.to_u64()].x
     } else {
         w.player.x - std.f32.sin(w.cam.yaw) * 9.5f32
     }
-    let cz = if target >= 0 {
+    let cz = if target == REMOTE_TARGET_IDX {
+        w.remote.z
+    } else if target >= 0 {
         w.enemies[target.to_u64()].z
     } else {
         w.player.z - std.f32.cos(w.cam.yaw) * 9.5f32
@@ -194,6 +246,19 @@ pub fn cast_evil_warding_thunder(mut w: World) {
             spawn_burst(mut w, 18, 1, ex, ey + 1.5f32, ez, 11.5, 1.0, 0.90, 0.32, 0.32, 0.55)
             let dir = v3_norm(vec3(ex - w.player.x, 0.0, ez - w.player.z))
             damage_enemy(mut w, i, dmg, dir.x * 7.5f32, dir.z * 7.5f32)
+            hits += 1
+        }
+    }
+    // Strike PvP Rival with Evil-Warding Golden Lightning if in range!
+    if pvp_rival_targetable(w) {
+        let d = v3_dist_xz(w.player.x, w.player.z, w.remote.x, w.remote.z)
+        if d < 34.0f32 {
+            let rx = w.remote.x
+            let ry = w.remote.y
+            let rz = w.remote.z
+            spawn_bolt(mut w, 0, rx, ry, rz, 26.0, 0.48)
+            spawn_burst(mut w, 20, 1, rx, ry + 1.5f32, rz, 12.0, 1.0, 0.90, 0.34, 0.34, 0.55)
+            queue_pvp_hit(mut w, 68.0f32, 2, rx, rz)
             hits += 1
         }
     }
@@ -276,6 +341,12 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                     damage_enemy(mut w, e, dmg, 0.0, 0.0)
                 }
             }
+            if pvp_rival_targetable(w) {
+                let dr = v3_dist_xz(w.array.x, w.array.z, w.remote.x, w.remote.z)
+                if dr <= w.array.radius + 1.1f32 {
+                    queue_pvp_hit(mut w, 24.0f32, 1, w.remote.x, w.remote.z)
+                }
+            }
             spawn_burst(mut w, 8, 1, w.array.x + rng_range(mut w.rng, -4.5, 4.5), w.array.y + 2.0f32, w.array.z + rng_range(mut w.rng, -4.5, 4.5), 6.0, 0.30, 1.0, 0.72, 0.26, 0.45)
         }
         if w.array.timer <= 0.0f32 {
@@ -343,7 +414,13 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
         } else if st == SWORD_STRIKE {
             w.swords[i].timer += dt
             let ti = w.swords[i].target_idx
-            if ti >= 0 && ti.to_u64() < MAX_ENEMIES && w.enemies[ti.to_u64()].alive != 0 {
+            if ti == REMOTE_TARGET_IDX && pvp_rival_targetable(w) {
+                let desired = v3_norm(vec3(w.remote.x - w.swords[i].x, (w.remote.y + 1.25f32) - w.swords[i].y, w.remote.z - w.swords[i].z))
+                let steer = clampf(dt * 12.5f32, 0.0, 1.0)
+                w.swords[i].vx = lerpf(w.swords[i].vx, desired.x * 38.0f32, steer)
+                w.swords[i].vy = lerpf(w.swords[i].vy, desired.y * 38.0f32, steer)
+                w.swords[i].vz = lerpf(w.swords[i].vz, desired.z * 38.0f32, steer)
+            } else if ti >= 0 && ti.to_u64() < MAX_ENEMIES && w.enemies[ti.to_u64()].alive != 0 {
                 let e = w.enemies[ti.to_u64()]
                 let desired = v3_norm(vec3(e.x - w.swords[i].x, (e.y + 1.3f32) - w.swords[i].y, e.z - w.swords[i].z))
                 let steer = clampf(dt * 11.5f32, 0.0, 1.0)
@@ -387,6 +464,16 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                 }
             } else {
                 false
+            }
+            if !hit && pvp_rival_targetable(w) {
+                let dr = v3_dist(
+                    vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z),
+                    vec3(w.remote.x, w.remote.y + 1.2f32, w.remote.z),
+                )
+                if dr < 2.25f32 {
+                    queue_pvp_hit(mut w, 26.0f32, 0, w.remote.x, w.remote.z)
+                    hit = true
+                }
             }
             if hit || w.swords[i].timer > 0.72f32 {
                 w.swords[i].state = SWORD_RETURN
@@ -794,7 +881,20 @@ priv fn step_dungeon_and_portals(mut w: World, dt: f32) {
         return
     }
 
-    // Inside a Dungeon: check Return Portal at south edge
+    // Inside a Dungeon (skip wave logic in PvP Duel Arena!)
+    if w.zone == ZONE_PVP_ARENA {
+        if w.remote.pvp_mode != 0 && w.remote.match_state == MATCH_COUNTDOWN {
+            w.remote.match_timer -= dt
+            if w.remote.match_timer <= 0.0f32 {
+                w.remote.match_timer = 0.0f32
+                w.remote.match_state = MATCH_FIGHT
+                w.sfx_mask |= SFX_BREAKTHROUGH
+                set_notice(mut w, NOTICE_PVP_FIGHT, 0)
+                spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.4f32, w.player.z, 9.0, 0.34, 0.98, 0.80, 0.30, 0.75)
+            }
+        }
+        return
+    }
     if w.portal_cooldown <= 0.0f32 && w.state == STATE_PLAYING {
         if v3_dist_xz(w.player.x, w.player.z, EXIT_PORTAL_X, EXIT_PORTAL_Z) < 2.8f32 {
             enter_zone(mut w, ZONE_OVERWORLD)
@@ -1006,12 +1106,15 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 7.5, 0.30, 0.96, 0.84, 0.25, 0.38)
     }
 
-    // Combat & Artifact actions
-    if (buttons & IN_ATTACK) != 0 { cast_flying_sword_strike(mut w) }
-    if (pressed & IN_SKILL_ARRAY) != 0 { cast_sword_array(mut w) }
-    if (pressed & IN_SKILL_THUNDER) != 0 { cast_evil_warding_thunder(mut w) }
-    if (pressed & IN_SKILL_BOTTLE) != 0 { cast_palm_heaven_bottle(mut w) }
-    if (pressed & IN_SKILL_SHIELD) != 0 { cast_vajra_shield(mut w) }
+    // Combat & Artifact actions (held cleanly until PvP 3-2-1 countdown finishes!)
+    let can_fight = !(w.remote.pvp_mode != 0 && w.remote.match_state != MATCH_FIGHT)
+    if can_fight {
+        if (buttons & IN_ATTACK) != 0 { cast_flying_sword_strike(mut w) }
+        if (pressed & IN_SKILL_ARRAY) != 0 { cast_sword_array(mut w) }
+        if (pressed & IN_SKILL_THUNDER) != 0 { cast_evil_warding_thunder(mut w) }
+        if (pressed & IN_SKILL_BOTTLE) != 0 { cast_palm_heaven_bottle(mut w) }
+        if (pressed & IN_SKILL_SHIELD) != 0 { cast_vajra_shield(mut w) }
+    }
 
     // Apply Meditation Cultivation (打坐吐納)
     if w.player.meditating != 0 {

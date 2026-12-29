@@ -45,7 +45,8 @@ pub const MESH_ACC_CAPE: u32 = 40
 pub const MESH_ACC_SOUL_BANNER: u32 = 41
 pub const MESH_ACC_BLOOD_FLAME: u32 = 42
 pub const MESH_DUNGEON_ARENA: u32 = 43
-pub const MESH_COUNT: u32 = 44
+pub const MESH_RIVAL: u32 = 44
+pub const MESH_COUNT: u32 = 45
 
 pub const VERT_FLOATS: u64 = 12
 
@@ -920,6 +921,7 @@ pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_co
         41 => build_acc_soul_banner_mesh(mut cur, mut verts, mut indices),
         42 => build_acc_blood_flame_mesh(mut cur, mut verts, mut indices),
         43 => build_dungeon_arena_mesh(mut cur, mut verts, mut indices),
+        44 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
         _ => return 0u32,
     }
     if out_counts.len() >= 2 {

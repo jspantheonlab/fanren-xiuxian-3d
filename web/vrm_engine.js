@@ -517,6 +517,44 @@ function restyleTextureCanvas(bmp, matName, preset) {
         }
       }
     }
+  } else if (preset === "rival") {
+    // Rival Sword-Saint (天南論劍對手 · 赤玄雲袍): Imperial obsidian-crimson silk tunic, indigo trousers,
+    // silver-slate cultivator hair & blazing violet-gold eyes — crisp visual contrast against Han Li's azure-jade!
+    if (nm.includes("tops")) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        const t = Math.pow(Math.max(0.02, lum), 1.05);
+        d[i] = Math.min(255, Math.round((0.14 + t * 0.44) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.04 + t * 0.14) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.08 + t * 0.22) * 255));
+      }
+      g.putImageData(img, 0, 0);
+      return c;
+    } else if (nm.includes("bottom") || nm.includes("shoe")) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.round((0.05 + lum * 0.14) * 255);
+        d[i + 1] = Math.round((0.04 + lum * 0.10) * 255);
+        d[i + 2] = Math.round((0.09 + lum * 0.20) * 255);
+      }
+    } else if (isHair) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        d[i] = Math.min(255, Math.round(d[i] * 0.78 + 34));
+        d[i + 1] = Math.min(255, Math.round(d[i + 1] * 0.80 + 36));
+        d[i + 2] = Math.min(255, Math.round(d[i + 2] * 0.90 + 48));
+      }
+    } else if (isIris) {
+      for (let i = 0; i < len; i += 4) {
+        if (d[i + 3] < 4) continue;
+        const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+        d[i] = Math.min(255, Math.round((0.36 + lum * 0.60) * 255));
+        d[i + 1] = Math.min(255, Math.round((0.12 + lum * 0.36) * 255));
+        d[i + 2] = Math.min(255, Math.round((0.40 + lum * 0.55) * 255));
+      }
+    }
   } else if (preset === "blood_cult") {
     // Blood-Cult Sorcerer (血禁妖修 · Vita base): Obsidian-Crimson Robes, Blazing Red Eyes, Cinnabar Cheek Runes!
     if (isCloth) {
@@ -681,10 +719,10 @@ export class VrmCharacterEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
-    // Active loaded slots: han_li, blood_cult, wraith
-    this.slots = { han_li: null, blood_cult: null, wraith: null };
-    this.accessoryEnabled = { han_li: true, blood_cult: true, wraith: true };
-    this.customMeta = { han_li: null, blood_cult: null, wraith: null };
+    // Active loaded slots: han_li, rival (P2P peer), blood_cult, wraith
+    this.slots = { han_li: null, rival: null, blood_cult: null, wraith: null };
+    this.accessoryEnabled = { han_li: true, rival: true, blood_cult: true, wraith: true };
+    this.customMeta = { han_li: null, rival: null, blood_cult: null, wraith: null };
 
     // Scratch math buffers (zero per-frame GC!)
     this._qTmp1 = new Float32Array(4);
@@ -806,14 +844,18 @@ export class VrmCharacterEngine {
       const shCol = [shColRaw[0], shColRaw[1], shColRaw[2]];
       if (restylePreset === "han_li" && cls.matType === 0) {
         shCol[0] = 0.68; shCol[1] = 0.80; shCol[2] = 0.84;
+      } else if (restylePreset === "rival" && cls.matType === 0) {
+        shCol[0] = 0.78; shCol[1] = 0.54; shCol[2] = 0.68;
       } else if (restylePreset === "blood_cult" && cls.matType === 0) {
         shCol[0] = 0.82; shCol[1] = 0.58; shCol[2] = 0.62;
       } else if (restylePreset === "wraith" && cls.matType === 0) {
         shCol[0] = 0.68; shCol[1] = 0.82; shCol[2] = 0.88;
       }
       const emissive = gm.emissiveFactor ? [...gm.emissiveFactor] : [0, 0, 0];
-      // Add subtle spectral/demonic glow on restyled enemy eyes
-      if (restylePreset === "blood_cult" && (gm.name || "").toLowerCase().includes("eyeiris")) {
+      // Add subtle spectral/demonic glow on restyled enemy & rival eyes
+      if (restylePreset === "rival" && (gm.name || "").toLowerCase().includes("eyeiris")) {
+        emissive[0] = Math.max(emissive[0], 0.34); emissive[1] = Math.max(emissive[1], 0.14); emissive[2] = Math.max(emissive[2], 0.42);
+      } else if (restylePreset === "blood_cult" && (gm.name || "").toLowerCase().includes("eyeiris")) {
         emissive[0] = Math.max(emissive[0], 0.55); emissive[1] = Math.max(emissive[1], 0.12);
       } else if (restylePreset === "wraith" && (gm.name || "").toLowerCase().includes("eyeiris")) {
         emissive[1] = Math.max(emissive[1], 0.45); emissive[2] = Math.max(emissive[2], 0.48);
