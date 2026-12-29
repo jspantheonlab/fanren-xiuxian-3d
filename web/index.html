@@ -14,8 +14,9 @@
   <canvas id="gl-canvas"></canvas>
   <canvas id="combat-overlay" class="combat-overlay" aria-hidden="true"></canvas>
 
-  <!-- Title Overlay (floats over live 3D orbiting Xianxia world) -->
+  <!-- Title Overlay (floats over live 3D orbiting Xianxia world + Bloodshot path-traced backdrop) -->
   <div id="title-overlay" class="overlay visible">
+    <video id="title-cinema-bg" class="title-cinema-bg" loop muted playsinline preload="none" aria-hidden="true"></video>
     <div class="title-card">
       <div class="seal-tag">BLOOD WASM · WEBGL2 · 凡人修仙 3D 寫實引擎</div>
       <h1 class="main-title">凡人修仙傳</h1>
@@ -58,6 +59,24 @@
       <div class="end-actions">
         <button id="btn-continue" class="jade-btn primary-btn">繼續遨遊仙界 · Free Roam</button>
         <button id="btn-restart" class="jade-btn">重修仙途 · New Journey</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Skippable Path-Traced Donghua Cutscene Overlay (Bloodshot Cinema) -->
+  <div id="cinema-overlay" class="cinema-overlay hidden" role="dialog" aria-modal="true" aria-label="仙界影院動畫">
+    <video id="cinema-video" class="cinema-video" playsinline preload="none"></video>
+    <div class="cinema-letterbox-top">
+      <span id="cinema-tag" class="cinema-tag">BLOODSHOT PATH-TRACED · 仙界影院</span>
+    </div>
+    <div class="cinema-letterbox-bot">
+      <div class="cinema-caption">
+        <div id="cinema-title" class="cinema-title">破境渡劫 · 飛升大道</div>
+        <div id="cinema-sub" class="cinema-sub">青竹蜂雲劍陣共鳴，靈界仙途更進一步</div>
+      </div>
+      <div class="cinema-controls">
+        <div class="cinema-progress-wrap"><div id="cinema-progress-fill" class="cinema-progress-fill"></div></div>
+        <button id="btn-cinema-skip" class="jade-btn cinema-skip-btn">跳過動畫 · Skip [ESC]</button>
       </div>
     </div>
   </div>
@@ -420,6 +439,20 @@
       </div>
 
       <div id="pav-panel-style" class="pav-panel hidden">
+        <div class="style-section-title">🎞 膠片色調 · Bloodshot Film Stock</div>
+        <div class="sky-picker">
+          <button class="sky-chip active" data-film-stock="0">🎬 AgX 國漫電影</button>
+          <button class="sky-chip" data-film-stock="1">🖌 水墨丹青</button>
+          <button class="sky-chip" data-film-stock="2">✨ 經典 ACES</button>
+        </div>
+
+        <div class="style-section-title">🎬 仙界影院 · Path-Traced Cinematics</div>
+        <div class="sky-picker cinema-picker">
+          <button class="sky-chip" data-cinema-play="opening">🌅 開篇仙景</button>
+          <button class="sky-chip" data-cinema-play="breakthrough">⚡ 破境渡劫</button>
+          <button class="sky-chip" data-cinema-play="sovereign">🔥 秘境魔尊</button>
+        </div>
+
         <div class="style-section-title">☁ 天象與氣候 · Overworld Atmosphere</div>
         <div class="sky-picker">
           <button class="sky-chip active" data-sky-pick="0">🔄 自動輪轉</button>

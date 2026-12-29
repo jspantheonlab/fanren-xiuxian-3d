@@ -1,15 +1,17 @@
 import { createDonghuaTextures } from "./char_textures.js";
 import { VrmCharacterEngine } from "./vrm_engine.js";
+import { createSolidTex, loadBloodshotStudioAssets } from "./studio_assets.js";
 
 // WebGL2 Photorealistic Wuxia + Stylized Donghua Character 3D Renderer (《凡人修仙傳》)
 // Pipeline:
 //   Pass 0: 2048x2048 Hardware-PCF Directional Shadow Map (dappled leaf cutout + feathered hair cards)
-//   Pass 1: Linear HDR Golden-Autumn Dusk Sky Dome + Distant Ink Mountains + Blood Moon
-//   Pass 2: Linear HDR Scene (World PBR + Stylized Donghua Character Shader: 1024px painted faces,
-//           Genshin Face SDF shadow map, Kajiya-Kay angel-ring alpha hair cards & silk gold brocade)
-//   Pass 2b: Crisp Thin Inverted-Hull Ink Outline Pass on Donghua Characters
+//   Pass 1: Linear HDR Bloodshot Physical Sky Panorama + Distant Ink Mountains + Blood Moon
+//   Pass 2: Linear HDR Scene (Baked Bloodshot Mineral/Timber PBR + Hero Artifact GLBs +
+//           VRM Anime Characters with 5-Harness Anisotropic Silk Weave Sheen)
+//   Pass 2b: Crisp Thin Inverted-Hull Ink Outline Pass on Fallback Donghua Characters
 //   Pass 3-5: Beer-Lambert Lake Water, Dusk Clouds, Additive Runes & Premultiplied Leaf/Spark Particles
-//   Pass 6: Full HDR Post-Processing (SSAO, Separable Bloom, Sunset God-Rays, ACES Filmic Grade)
+//   Pass 6: Full HDR Post-Processing (SSAO, Separable Bloom, Sunset God-Rays, Bloodshot OCIO AgX
+//           Film Stocks & InkWater Calligraphic Pulse Transitions)
 
 const SHADOW_SIZE = 2048;
 
@@ -42,6 +44,20 @@ uniform float uTime;
 uniform float uTribulation;
 uniform float uBloodMoon;
 uniform float uRealm;
+uniform float uDayPhase;
+uniform float uRain;
+uniform float uZone;
+uniform float uHasSkies;
+uniform sampler2D uSkyDawn;
+uniform sampler2D uSkyNoon;
+uniform sampler2D uSkyDusk;
+uniform sampler2D uSkyNight;
+
+vec3 decodeSkyHdr(vec3 srgb) {
+  vec3 lin = pow(max(srgb, vec3(0.0)), vec3(2.2));
+  // Invert the soft compression shoulder x / (1 + 0.72*x) applied during bloodshot sky baking
+  return lin / max(vec3(1.0) - lin * 0.72, vec3(0.14));
+}
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -79,6 +95,42 @@ void main() {
   float h = clamp(dir.y, -0.25, 1.0);
   float skyT = pow(clamp(h * 1.15 + 0.03, 0.0, 1.0), 0.55);
   vec3 col = mix(uSkyHorizon, uSkyZenith, skyT);
+
+  // Blend in bloodshot physical Nishita/Hillaire atmospheric + cumulus sky panoramas!
+  if (uHasSkies > 0.5) {
+    float eqU = fract(atan(dir.x, dir.z) / 6.2831853 + 0.5 + uTime * 0.0022);
+    float eqV = clamp(acos(clamp(dir.y, -1.0, 1.0)) / 3.14159265, 0.002, 0.998);
+    vec2 eqUv = vec2(eqU, eqV);
+    vec3 pDawn = decodeSkyHdr(texture(uSkyDawn, eqUv).rgb);
+    vec3 pNoon = decodeSkyHdr(texture(uSkyNoon, eqUv).rgb);
+    vec3 pDusk = decodeSkyHdr(texture(uSkyDusk, eqUv).rgb);
+    vec3 pNight = decodeSkyHdr(texture(uSkyNight, eqUv).rgb);
+    vec3 pano;
+    if (uZone > 0.5 && uZone < 1.5) {
+      // Frost Palace: crisp alpine clouds tinted crystalline glacial azure
+      pano = mix(pNoon, pNight, 0.25) * vec3(0.68, 0.96, 1.18);
+    } else if (uZone >= 1.5 && uZone < 2.5) {
+      // Demon Abyss: brooding crimson-eclipse twilight clouds
+      pano = mix(pDusk, pNight, 0.52) * vec3(1.12, 0.42, 0.52);
+    } else if (uZone >= 2.5 && uZone < 3.5) {
+      // Nine-Heavens Sword Tomb: storm-gold celestial cloud sea
+      pano = mix(pDusk, pDawn, 0.42) * vec3(1.06, 0.92, 0.72);
+    } else {
+      // Overworld & PvP Arena: phase-locked to Blood WASM day_phase (Night -> Dawn -> Noon -> Dusk -> Night)
+      float dp = fract(uDayPhase);
+      if (dp < 0.25) pano = mix(pNight, pDawn, smoothstep(0.0, 0.25, dp));
+      else if (dp < 0.50) pano = mix(pDawn, pNoon, smoothstep(0.25, 0.50, dp));
+      else if (dp < 0.75) pano = mix(pNoon, pDusk, smoothstep(0.50, 0.75, dp));
+      else pano = mix(pDusk, pNight, smoothstep(0.75, 1.0, dp));
+      // Overcast misty silver veil during Spirit Rain
+      float lumP = dot(pano, vec3(0.2126, 0.7152, 0.0722));
+      pano = mix(pano, vec3(lumP) * vec3(0.72, 0.90, 0.94), uRain * 0.58);
+    }
+    // Preserve analytical fog/horizon ground harmony while letting physical upper atmosphere & clouds shine!
+    float upperMask = smoothstep(-0.04, 0.16, dir.y);
+    float panoWeight = mix(0.66, 0.36, uTribulation) * upperMask;
+    col = mix(col, pano * 0.74 + col * 0.24, panoWeight);
+  }
 
   // Physically-inspired warm Rayleigh/Mie sunset horizon scatter
   float sunDot = max(dot(dir, sunD), 0.0);
@@ -505,6 +557,12 @@ uniform sampler2D uFace2;
 uniform sampler2D uFaceSdf;
 uniform sampler2D uHairTex;
 uniform sampler2D uBrocadeTex;
+uniform sampler2D uStoneAlbedo;
+uniform sampler2D uStoneNormal;
+uniform sampler2D uStoneRough;
+uniform sampler2D uTimberAlbedo;
+uniform sampler2D uTimberNormal;
+uniform float uHasStudioPbr;
 
 uniform vec4 uTint;
 uniform float uEmissive;
@@ -844,6 +902,34 @@ void main() {
       float rockCavity = mix(1.0, 0.78 + 0.22 * smoothstep(0.15, 0.75, fbmRock), steep);
       cavityAO = mix(1.0, mix(rockCavity, 1.0 - grout * 0.32, flatStoneM), isRockMat);
       roughMod = (-nHi * 0.10 + grout * 0.14) * flatStoneM + (woodGrain - 0.5) * 0.14 * isWood + (patina - 0.5) * 0.12 * isGloss;
+
+      // Bloodshot-baked seamless metric PBR textures (Limestone/Basalt mineral + Song cedar timber!)
+      if (uHasStudioPbr > 0.5) {
+        float pbrFade = smoothstep(75.0, 10.0, dist);
+        // Smooth triplanar-style UV prevents stretching on vertical pagoda pillars, terraces & cliffs
+        vec2 stUv = mix(vWorldPos.xz * 0.36, (abs(N.x) > abs(N.z) ? vWorldPos.zy : vWorldPos.xy) * 0.34, steep);
+        vec3 stAlb = pow(max(texture(uStoneAlbedo, stUv).rgb, vec3(0.0)), vec3(2.2));
+        vec3 stNrm = texture(uStoneNormal, stUv).rgb * 2.0 - 1.0;
+        float stR = texture(uStoneRough, stUv).r;
+        float stMask = isRockMat * (0.45 + 0.55 * max(flatStoneM, steep)) * pbrFade;
+        // Modulate around neutral stone reflectance (mean ~0.46) so artistic zone palettes remain crisp
+        vec3 stMod = clamp(stAlb / 0.44, vec3(0.70), vec3(1.28));
+        baseCol = mix(baseCol, baseCol * stMod, stMask * 0.48);
+        roughMod += (stR - 0.55) * 0.26 * stMask;
+
+        vec2 wdUv = (abs(N.y) > 0.7 ? vWorldPos.xz : (abs(N.x) > abs(N.z) ? vWorldPos.zy : vWorldPos.xy)) * 0.45;
+        vec3 wdAlb = pow(max(texture(uTimberAlbedo, wdUv).rgb, vec3(0.0)), vec3(2.2));
+        vec3 wdNrm = texture(uTimberNormal, wdUv).rgb * 2.0 - 1.0;
+        float wdMask = isWood * pbrFade;
+        baseCol = mix(baseCol, baseCol * clamp(wdAlb / 0.62, vec3(0.72), vec3(1.25)), wdMask * 0.52);
+
+        // Apply tangent micro-relief normals from baked mineral & cedar maps
+        vec3 upRef = abs(N.y) > 0.90 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        vec3 tA = normalize(cross(upRef, N));
+        vec3 bA = cross(N, tA);
+        vec2 nXY = stNrm.xy * (0.38 * stMask) + wdNrm.xy * (0.28 * wdMask);
+        N = normalize(N + tA * nXY.x + bA * nXY.y);
+      }
     }
   }
   N = perturbNormal(N, vWorldPos, bumpH, bumpStr);
@@ -1130,6 +1216,9 @@ uniform vec2 uSunUv;
 uniform float uSunVis;
 uniform vec3 uSunColor;
 uniform float uTime;
+uniform float uFilmStock; // 0 = Bloodshot OCIO AgX (default), 1 = Ink-Wash Scroll, 2 = Classic ACES
+uniform float uInkPulse;  // 0..1 bloodshot InkWater transition envelope
+uniform vec3 uInkTint;    // InkWater plume pigment (jade / wine-crimson / sovereign gold)
 
 // Linearize OpenGL perspective depth [0..1] for near=0.25, far=260.0
 float linearDepth(float d) {
@@ -1139,6 +1228,88 @@ float linearDepth(float d) {
 
 float ign(vec2 px) {
   return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+}
+
+float inkHash(vec2 p) {
+  p = fract(p * vec2(127.1, 311.7));
+  p += dot(p, p + 34.23);
+  return fract(p.x * p.y);
+}
+
+float inkNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(inkHash(i), inkHash(i + vec2(1.0, 0.0)), f.x),
+    mix(inkHash(i + vec2(0.0, 1.0)), inkHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+// Exact Blender 5.2.2 LTS OCIO AgX Base Rec.1886 ported from anomalyco/bloodshot (hdr_film.metal.inc)
+float agxOcioHue(vec3 c) {
+  float mx = max(c.r, max(c.g, c.b));
+  float mn = min(c.r, min(c.g, c.b));
+  float d = mx - mn;
+  if (d <= 0.0) return 0.0;
+  float h = (mx == c.r) ? (c.g - c.b) / d : (mx == c.g) ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
+  h *= (1.0 / 6.0);
+  return h < 0.0 ? h + 1.0 : h;
+}
+
+float agxOcioCurve(float x) {
+  const float xp = 0.606060606;
+  const float yp = 0.489437090;
+  float s = x < xp ? -0.565675607 : 0.715198286;
+  float t = max(2.4 * (x - xp) / s, 0.0);
+  return s * (t / pow(1.0 + t * sqrt(t), 2.0 / 3.0)) + yp;
+}
+
+vec3 agxOcio(vec3 x, float slope) {
+  const mat3 inset = mat3(
+    vec3(0.544812996, 0.140415538, 0.088811903),
+    vec3(0.373796137, 0.754143246, 0.178885106),
+    vec3(0.081390866, 0.105441215, 0.732302991)
+  );
+  const mat3 outset = mat3(
+    vec3( 1.964894029, -0.299309079, -0.164356444),
+    vec3(-0.856007909,  1.326391892, -0.238207402),
+    vec3(-0.108886120, -0.027082813,  1.402563846)
+  );
+  vec3 c = inset * max(x, vec3(0.0));
+  float preH = agxOcioHue(c);
+  vec3 l = (log2(max(c, vec3(1e-10))) + 12.47393119) * (1.0 / 16.5);
+  if (slope != 1.0) l = (l - (10.0 / 16.5)) * slope + (10.0 / 16.5);
+  l = clamp(l, vec3(-10.0), vec3(10.0));
+  vec3 sg = max(vec3(agxOcioCurve(l.r), agxOcioCurve(l.g), agxOcioCurve(l.b)), vec3(0.0));
+  vec3 y = pow(sg, vec3(2.4));
+  // Retain 40% of per-channel HSV hue shift (60% restored to pre-inset hue)
+  float mx = max(y.r, max(y.g, y.b));
+  float mn = min(y.r, min(y.g, y.b));
+  float d = mx - mn;
+  if (d > 1e-6 && mx > 0.0) {
+    float postH = agxOcioHue(y);
+    float dh = postH - preH;
+    if (dh > 0.5) postH -= 1.0;
+    else if (dh < -0.5) postH += 1.0;
+    float h = fract(preH + 0.4 * (postH - preH)) * 6.0;
+    vec3 rgb = clamp(abs(mod(h + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    y = vec3(mn) + rgb * d;
+  }
+  y = outset * y;
+  // Lower sRGB guard rail (CIE 2015 D65 luminance preservation)
+  float yMn = min(y.r, min(y.g, y.b));
+  if (yMn < 0.0) {
+    const vec3 lumW = vec3(0.21035114, 0.64979777, 0.13985109);
+    float Y = dot(y, lumW);
+    Y = mix(2.0 * Y - yMn, Y, Y > 0.0 ? clamp(pow(Y, 0.08), 0.0, 1.0) : 0.0);
+    vec3 yo = y - yMn;
+    float Yn = dot(yo, lumW);
+    Yn = mix(2.0 * Yn, Yn, Yn > 0.0 ? clamp(pow(Yn, 0.08), 0.0, 1.0) : 0.0);
+    y = yo * (Yn > Y ? Y / max(Yn, 1e-6) : 1.0);
+  }
+  return clamp(y, 0.0, 1.0);
 }
 
 void main() {
@@ -1215,21 +1386,57 @@ void main() {
   // 3. Add velvety multi-scale HDR Bloom halation
   hdr += bloom * 0.34;
 
-  // 4. ACES Filmic Tone Mapping
-  vec3 col = (hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14);
-  col = clamp(col, 0.0, 1.0);
+  // 4. Bloodshot OCIO AgX Film Stocks vs Classic ACES
+  vec3 col;
+  if (uFilmStock > 1.5) {
+    // Stock 2: Classic ACES Filmic
+    col = (hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14);
+    col = clamp(col, 0.0, 1.0);
+    float lumA = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col *= mix(vec3(0.94, 0.98, 1.04), vec3(1.03, 1.01, 0.96), smoothstep(0.12, 0.78, lumA));
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
+  } else if (uFilmStock > 0.5) {
+    // Stock 1: 水墨丹青 (Song Shanshui Ink-Wash Scroll — AgX base + mineral jade/vermilion selective color + Xuan parchment!)
+    col = agxOcio(hdr * 1.12, 1.12);
+    float lumI = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    // Preserve crimson cinnabar/maple & emerald sword glow while desaturating mid-tones to silk ink-wash
+    float redPop = clamp((col.r - max(col.g, col.b)) * 2.8, 0.0, 1.0);
+    float jadePop = clamp((col.g - col.r) * 2.2, 0.0, 1.0);
+    float keepSat = clamp(0.42 + max(redPop, jadePop) * 0.58, 0.0, 1.0);
+    vec3 parchment = vec3(lumI) * mix(vec3(0.76, 0.84, 0.88), vec3(1.06, 1.00, 0.88), smoothstep(0.10, 0.82, lumI));
+    col = mix(parchment, col, keepSat);
+    // Subtle woven Xuan-paper fiber texture
+    float paper = (inkNoise(gl_FragCoord.xy * 0.35) - 0.5) * 0.024;
+    col = clamp(col + paper, 0.0, 1.0);
+  } else {
+    // Stock 0 (Default): Bloodshot OCIO AgX Donghua Cinema (organic pearl highlight roll-off, rich jade-ink shadows!)
+    col = agxOcio(hdr * 1.15, 1.08);
+    float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    // Gentle Donghua color-separation punch (keeps emerald flying swords & warm maple leaves lush under AgX)
+    col = mix(vec3(lum), col, 1.12);
+    col *= mix(vec3(0.95, 0.99, 1.04), vec3(1.03, 1.00, 0.95), smoothstep(0.14, 0.80, lum));
+    col = clamp(col, 0.0, 1.0);
+  }
 
-  // 5. Cinematic 《凡人修仙傳》 Color Grade (crisp sunlit highlights, luminous azure-ink shadows)
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  vec3 shadowTint = vec3(0.94, 0.98, 1.04);
-  vec3 hiTint = vec3(1.03, 1.01, 0.96);
-  col *= mix(shadowTint, hiTint, smoothstep(0.12, 0.78, lum));
-  // Micro-contrast S-curve for rich tactile depth
-  col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
+  // 5. Bloodshot InkWater Calligraphic Plume & Radial Shockwave Transition (teleports, Boss Phase 2 & Breakthrough!)
+  if (uInkPulse > 0.004) {
+    float p = clamp(uInkPulse, 0.0, 1.0);
+    float rDist = length(vNdc * vec2(1.0, 0.82));
+    vec2 flowUv = vNdc * 3.1 + vec2(uTime * 0.42, -uTime * 0.34);
+    float plume = inkNoise(flowUv) * 0.62 + inkNoise(flowUv * 2.25 + vec2(3.7, -2.1)) * 0.38;
+    // Silk ink curtain rolling smoothly around screen rim + expanding calligraphic pulse ring
+    float edgeCurtain = smoothstep(0.45, 1.38, rDist + (plume - 0.5) * 0.42) * p;
+    float waveRad = (1.0 - p) * 1.75;
+    float waveRing = exp(-pow((rDist - waveRad + (plume - 0.5) * 0.16) * 7.5, 2.0)) * p * 0.85;
+    vec3 sumiGround = vec3(0.015, 0.018, 0.022) + uInkTint * (0.28 + 0.72 * plume);
+    col = mix(col, sumiGround, clamp(edgeCurtain * 0.76, 0.0, 0.82));
+    col += uInkTint * waveRing * 1.35;
+  }
 
-  // 6. Gentle optical lens vignette & subtle photographic film grain (eliminates 8-bit sky banding)
-  float vig = 1.0 - dot(vNdc * vec2(0.54, 0.64), vNdc * vec2(0.54, 0.64)) * 0.24;
-  col *= clamp(vig, 0.76, 1.0);
+  // 6. Gentle optical lens vignette & subtle IGN film grain (eliminates 8-bit sky banding)
+  float vigStr = (uFilmStock > 0.5 && uFilmStock < 1.5) ? 0.34 : 0.24;
+  float vig = 1.0 - dot(vNdc * vec2(0.54, 0.64), vNdc * vec2(0.54, 0.64)) * vigStr;
+  col *= clamp(vig, 0.68, 1.0);
   col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
   float grain = (ign(gl_FragCoord.xy + fract(uTime) * 137.0) - 0.5) * 0.016;
   col = clamp(col + grain, 0.0, 1.0);
@@ -1432,6 +1639,14 @@ export class XianxiaRenderer {
       trib: gl.getUniformLocation(this.skyProg, "uTribulation"),
       bloodMoon: gl.getUniformLocation(this.skyProg, "uBloodMoon"),
       realm: gl.getUniformLocation(this.skyProg, "uRealm"),
+      dayPhase: gl.getUniformLocation(this.skyProg, "uDayPhase"),
+      rain: gl.getUniformLocation(this.skyProg, "uRain"),
+      zone: gl.getUniformLocation(this.skyProg, "uZone"),
+      hasSkies: gl.getUniformLocation(this.skyProg, "uHasSkies"),
+      skyDawn: gl.getUniformLocation(this.skyProg, "uSkyDawn"),
+      skyNoon: gl.getUniformLocation(this.skyProg, "uSkyNoon"),
+      skyDusk: gl.getUniformLocation(this.skyProg, "uSkyDusk"),
+      skyNight: gl.getUniformLocation(this.skyProg, "uSkyNight"),
     };
 
     this.shadowU = {
@@ -1479,6 +1694,12 @@ export class XianxiaRenderer {
       faceSdf: gl.getUniformLocation(this.sceneProg, "uFaceSdf"),
       hairTex: gl.getUniformLocation(this.sceneProg, "uHairTex"),
       brocadeTex: gl.getUniformLocation(this.sceneProg, "uBrocadeTex"),
+      stoneAlbedo: gl.getUniformLocation(this.sceneProg, "uStoneAlbedo"),
+      stoneNormal: gl.getUniformLocation(this.sceneProg, "uStoneNormal"),
+      stoneRough: gl.getUniformLocation(this.sceneProg, "uStoneRough"),
+      timberAlbedo: gl.getUniformLocation(this.sceneProg, "uTimberAlbedo"),
+      timberNormal: gl.getUniformLocation(this.sceneProg, "uTimberNormal"),
+      hasStudioPbr: gl.getUniformLocation(this.sceneProg, "uHasStudioPbr"),
       tint: gl.getUniformLocation(this.sceneProg, "uTint"),
       emissive: gl.getUniformLocation(this.sceneProg, "uEmissive"),
       rimPower: gl.getUniformLocation(this.sceneProg, "uRimPower"),
@@ -1514,7 +1735,32 @@ export class XianxiaRenderer {
       sunVis: gl.getUniformLocation(this.compProg, "uSunVis"),
       sunColor: gl.getUniformLocation(this.compProg, "uSunColor"),
       time: gl.getUniformLocation(this.compProg, "uTime"),
+      filmStock: gl.getUniformLocation(this.compProg, "uFilmStock"),
+      inkPulse: gl.getUniformLocation(this.compProg, "uInkPulse"),
+      inkTint: gl.getUniformLocation(this.compProg, "uInkTint"),
     };
+
+    // Bloodshot Studio Baked Textures (1x1 neutral defaults replaced async by loadBloodshotStudioAssets)
+    this.studioTex = {
+      stoneAlbedo: createSolidTex(gl, 180, 180, 180),
+      stoneNormal: createSolidTex(gl, 128, 128, 255),
+      stoneRough: createSolidTex(gl, 140, 140, 140),
+      timberAlbedo: createSolidTex(gl, 200, 194, 186),
+      timberNormal: createSolidTex(gl, 128, 128, 255),
+      silkNormal: createSolidTex(gl, 128, 128, 255),
+      silkWeave: createSolidTex(gl, 96, 128, 128, 255),
+      skyDawn: createSolidTex(gl, 120, 96, 80),
+      skyNoon: createSolidTex(gl, 80, 130, 180),
+      skyDusk: createSolidTex(gl, 90, 62, 54),
+      skyNight: createSolidTex(gl, 18, 26, 46),
+    };
+    this.hasStudioPbr = false;
+    this.hasStudioSkies = false;
+    this.studioReadyPromise = null;
+    this.filmStock = 0; // Default: Bloodshot OCIO AgX Donghua Cinema
+    this.inkPulse = 0.0;
+    this.inkTint = [0.08, 0.30, 0.26];
+    this._lastRenderTime = 0.0;
 
     // Instanced particle VAO
     this.partVao = gl.createVertexArray();
@@ -1555,8 +1801,24 @@ export class XianxiaRenderer {
       vp: null, lightVp: null, camPos: new Float32Array(3), sunDir: new Float32Array(3),
       sunColor: new Float32Array(3), skyZenith: new Float32Array(3), skyHorizon: new Float32Array(3),
       fogColor: new Float32Array(3), fogDensity: 0, time: 0, shadowTex: null,
+      silkNormal: null, silkWeave: null, hasSilk: false,
       lightCount: 0, lightPosRad: null, lightColInt: null,
     };
+  }
+
+  initStudioAssets(assetsRoot = "./assets") {
+    if (this.studioReadyPromise) return this.studioReadyPromise;
+    this.studioReadyPromise = loadBloodshotStudioAssets(this.gl, this, assetsRoot);
+    return this.studioReadyPromise;
+  }
+
+  setFilmStock(idx) {
+    this.filmStock = Math.max(0, Math.min(2, Math.round(idx || 0)));
+  }
+
+  triggerInkPulse(r = 0.08, g = 0.30, b = 0.26, strength = 1.0) {
+    this.inkTint = [r, g, b];
+    this.inkPulse = Math.max(this.inkPulse, Math.min(1.0, strength));
   }
 
   initDefaultVrms(basePath = "/web/assets/models") {
@@ -1919,7 +2181,7 @@ export class XianxiaRenderer {
     gl.clearDepth(1.0);
     gl.clear(gl.DEPTH_BUFFER_BIT);
 
-    // ---- Pass 1: Linear HDR Golden-Autumn Dusk Sky Dome ----
+    // ---- Pass 1: Linear HDR Bloodshot Physical Sky Dome ----
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.useProgram(this.skyProg);
@@ -1934,6 +2196,14 @@ export class XianxiaRenderer {
     gl.uniform1f(this.skyU.trib, header[52]);
     gl.uniform1f(this.skyU.bloodMoon, header[53]);
     gl.uniform1f(this.skyU.realm, header[62]);
+    gl.uniform1f(this.skyU.dayPhase, charState?.dayPhase ?? 0.58);
+    gl.uniform1f(this.skyU.rain, charState?.rain ?? 0.0);
+    gl.uniform1f(this.skyU.zone, charState?.zone ?? 0.0);
+    gl.uniform1f(this.skyU.hasSkies, this.hasStudioSkies ? 1.0 : 0.0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.skyDawn);  gl.uniform1i(this.skyU.skyDawn, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.skyNoon);  gl.uniform1i(this.skyU.skyNoon, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.skyDusk);  gl.uniform1i(this.skyU.skyDusk, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.skyNight); gl.uniform1i(this.skyU.skyNight, 3);
     gl.bindVertexArray(this.fsVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -1978,6 +2248,15 @@ export class XianxiaRenderer {
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, this.charTex.brocade);
     gl.uniform1i(this.sceneU.brocadeTex, 6);
+    const bindStudioPbr = () => {
+      gl.activeTexture(gl.TEXTURE7);  gl.bindTexture(gl.TEXTURE_2D, this.studioTex.stoneAlbedo);  gl.uniform1i(this.sceneU.stoneAlbedo, 7);
+      gl.activeTexture(gl.TEXTURE8);  gl.bindTexture(gl.TEXTURE_2D, this.studioTex.stoneNormal);  gl.uniform1i(this.sceneU.stoneNormal, 8);
+      gl.activeTexture(gl.TEXTURE9);  gl.bindTexture(gl.TEXTURE_2D, this.studioTex.stoneRough);   gl.uniform1i(this.sceneU.stoneRough, 9);
+      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.timberAlbedo); gl.uniform1i(this.sceneU.timberAlbedo, 10);
+      gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, this.studioTex.timberNormal); gl.uniform1i(this.sceneU.timberNormal, 11);
+      gl.uniform1f(this.sceneU.hasStudioPbr, this.hasStudioPbr ? 1.0 : 0.0);
+    };
+    bindStudioPbr();
 
     for (let i = 0; i < lightCount; i++) {
       const o = i * 8;
@@ -2036,6 +2315,9 @@ export class XianxiaRenderer {
       vEnv.fogDensity = header[50];
       vEnv.time = time;
       vEnv.shadowTex = this.shadowTex;
+      vEnv.silkNormal = this.studioTex.silkNormal;
+      vEnv.silkWeave = this.studioTex.silkWeave;
+      vEnv.hasSilk = this.hasStudioPbr;
       vEnv.lightCount = lightCount;
       vEnv.lightPosRad = this.tmpLightPosRad;
       vEnv.lightColInt = this.tmpLightColInt;
@@ -2048,8 +2330,9 @@ export class XianxiaRenderer {
         for (const a of accs) accDraws.push(a);
       }
 
-      // Restore world PBR shader to render bone-attached 3D Blood Xianxia accessories cleanly!
+      // Restore world PBR shader & studio textures (VRM uses units 7..11 for bones/base/shade/silk)
       gl.useProgram(this.sceneProg);
+      bindStudioPbr();
       gl.uniform1f(this.sceneU.atkProg, 0.0);
       gl.disable(gl.BLEND);
       gl.depthMask(true);
@@ -2216,6 +2499,12 @@ export class XianxiaRenderer {
     gl.uniform1f(this.compU.sunVis, sunVis);
     gl.uniform3f(this.compU.sunColor, header[38], header[39], header[40]);
     gl.uniform1f(this.compU.time, header[51]);
+    gl.uniform1f(this.compU.filmStock, this.filmStock);
+    const dtR = this._lastRenderTime > 0 ? Math.min(0.1, Math.max(0, time - this._lastRenderTime)) : 0.016;
+    this._lastRenderTime = time;
+    if (this.inkPulse > 0) this.inkPulse = Math.max(0, this.inkPulse - dtR * 0.72);
+    gl.uniform1f(this.compU.inkPulse, this.inkPulse);
+    gl.uniform3f(this.compU.inkTint, this.inkTint[0], this.inkTint[1], this.inkTint[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.depthMask(true);

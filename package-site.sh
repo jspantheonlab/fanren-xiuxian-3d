@@ -4,11 +4,19 @@ cd "$(dirname "$0")"
 
 OUT_DIR="${1:-deploy-site}"
 rm -rf "$OUT_DIR"
-mkdir -p "$OUT_DIR/assets/models"
+mkdir -p "$OUT_DIR/assets/models" "$OUT_DIR/assets/textures" "$OUT_DIR/assets/skies" "$OUT_DIR/assets/audio" "$OUT_DIR/assets/cinema"
 
-cp web/index.html web/style.css web/main.js web/renderer.js web/vrm_engine.js web/char_textures.js web/p2p_net.js "$OUT_DIR/"
+cp web/index.html web/style.css web/main.js web/renderer.js web/vrm_engine.js web/char_textures.js web/p2p_net.js web/studio_assets.js "$OUT_DIR/"
 cp dist/fanren.wasm "$OUT_DIR/fanren.wasm"
-cp web/assets/models/*.vrm web/assets/models/CREDITS.md "$OUT_DIR/assets/models/"
+cp web/assets/models/*.vrm web/assets/models/*.glb web/assets/models/CREDITS.md "$OUT_DIR/assets/models/"
+cp web/assets/textures/*.webp "$OUT_DIR/assets/textures/"
+cp web/assets/skies/*.webp "$OUT_DIR/assets/skies/"
+if ls web/assets/audio/*.ogg >/dev/null 2>&1; then
+  cp web/assets/audio/*.ogg "$OUT_DIR/assets/audio/"
+fi
+if ls web/assets/cinema/*.webm >/dev/null 2>&1; then
+  cp web/assets/cinema/*.webm "$OUT_DIR/assets/cinema/"
+fi
 
 du -sh "$OUT_DIR"
-ls -lh "$OUT_DIR" "$OUT_DIR/assets/models"
+ls -lh "$OUT_DIR" "$OUT_DIR/assets/models" "$OUT_DIR/assets/textures" "$OUT_DIR/assets/skies" "$OUT_DIR/assets/audio" "$OUT_DIR/assets/cinema"

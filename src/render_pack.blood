@@ -505,6 +505,31 @@ pub fn pack_render_frame(
         MESH_RUNE_RING, 1.0, 0.84, 0.36, 0.44, 0.62, 0.8, FLAG_ADDITIVE,
     )
 
+    // 6d-2b. Sculpted 虛天鼎 (Xutian Immortal Cauldron) landmarks at Taiji Altar West & Pavilion Elder Alchemy Dais!
+    let has_cauldron = (w.player.relics & 2u32) != 0
+    let cd1_x = -6.0f32
+    let cd1_z = -3.4f32
+    let cd1_y = terrain_height(cd1_x, cd1_z)
+    let cd1_bob = if has_cauldron { 0.18f32 + std.f32.sin(w.time * 2.0f32) * 0.07f32 } else { 0.0f32 }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd1_x, cd1_y + cd1_bob, cd1_z), w.time * (if has_cauldron { 0.38f32 } else { 0.10f32 }), 0.0, 0.0, 1.08, 1.08, 1.08),
+        MESH_CAULDRON, 1.0, 1.0, 1.0, 1.0, if has_cauldron { 0.16f32 } else { 0.04f32 }, 0.68, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd1_x, cd1_y + 0.08f32, cd1_z), w.time * 0.7f32, 0.0, 0.0, 1.35, 1.0, 1.35),
+        MESH_RUNE_RING, 0.32, 0.96, 0.78, if has_cauldron { 0.62f32 } else { 0.36f32 }, 0.72, 0.8, FLAG_ADDITIVE,
+    )
+    let cd2_x = -7.6f32
+    let cd2_z = -22.0f32
+    let cd2_y = terrain_height(cd2_x, cd2_z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd2_x, cd2_y, cd2_z), 0.35f32, 0.0, 0.0, 1.22, 1.22, 1.22),
+        MESH_CAULDRON, 1.0, 1.0, 1.0, 1.0, 0.08, 0.64, FLAG_NONE,
+    )
+
     // 6d-3. 8 Hidden 古修洞府寶箱 (Ancient Cultivator Spirit Treasure Chests across Valley & Floating Peaks!)
     for ci in 0..MAX_CHESTS {
         let (cx, cy, cz) = chest_pos(ci)

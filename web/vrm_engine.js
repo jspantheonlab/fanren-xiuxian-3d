@@ -248,6 +248,9 @@ uniform float uTime;
 uniform sampler2DShadow uShadowMap;
 uniform sampler2D uBaseTex;
 uniform sampler2D uShadeTex;
+uniform sampler2D uSilkNormal;
+uniform sampler2D uSilkWeave;
+uniform float uHasSilk;
 
 uniform vec4 uBaseColor;
 uniform vec3 uShadeColor;
@@ -332,13 +335,38 @@ void main() {
     float rim = pow(1.0 - ndotv, 3.8) * smoothstep(-0.25, 0.55, ndotl) * (0.4 + 0.6 * shadow);
     col = fBase * envIrrad + uSunColor * rim * 0.22 + uEmissive;
   } else {
-    // 0. Cloth / Robes / Armor / Boots — crisp MToon 2-band cel shading + silk sheen + sunset rim!
-    float cCel = smoothstep(-0.24, 0.24, kDot) * (0.52 + 0.48 * shadow);
-    vec3 cBase = mix(shTex * 0.68, litTex, cCel);
+    // 0. Cloth / Robes / Armor / Boots — MToon 2-band cel shading + bloodshot 5-harness anisotropic silk weave sheen!
+    vec3 clothN = N;
+    float silkAo = 1.0;
+    float silkAniso = 0.0;
+    float silkRough = 0.34;
+    if (uHasSilk > 0.5) {
+      float camDist = length(uCamPos - vWorldPos);
+      float weaveFade = smoothstep(16.0, 2.5, camDist);
+      vec2 wUv = vUv * 22.0;
+      vec3 sn = texture(uSilkNormal, wUv).rgb * 2.0 - 1.0;
+      vec4 sw = texture(uSilkWeave, wUv); // R=roughness, G=sheen, B=warp(0..1), A=inter-yarn AO
+      vec3 upAxis = abs(N.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+      vec3 T = normalize(cross(upAxis, N));
+      vec3 B = cross(N, T);
+      clothN = normalize(N + (T * sn.x + B * sn.y) * 0.22 * weaveFade);
+      silkAo = mix(1.0, 0.84 + 0.16 * sw.a, weaveFade);
+      silkRough = mix(0.36, sw.r, weaveFade);
+      // Directional micro-cylinder warp/weft silk luster (inspired by bloodshot cloth_microcyl)
+      vec3 Hw = normalize(Lkey + V);
+      vec3 yarnDir = normalize(mix(T, B, sw.b));
+      float sinYH = sqrt(max(0.0, 1.0 - pow(clamp(dot(yarnDir, Hw), -1.0, 1.0), 2.0)));
+      silkAniso = pow(sinYH, mix(14.0, 34.0, 1.0 - silkRough)) * sw.g * (0.32 + 0.68 * shadow) * weaveFade;
+    }
+    float cDot = dot(clothN, Lkey);
+    float cCel = smoothstep(-0.24, 0.24, cDot) * (0.52 + 0.48 * shadow);
+    vec3 cBase = mix(shTex * 0.68, litTex, cCel) * silkAo;
     vec3 H = normalize(Lkey + V);
-    float sheen = pow(1.0 - ndotv, 3.2) * (0.35 + 0.65 * shadow);
-    float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.14 * (0.4 + 0.6 * shadow);
-    col = cBase * envIrrad + uSunColor * spec + mix(litTex, uSunColor, 0.52) * sheen * 0.26 + uEmissive;
+    float ndotvC = max(dot(clothN, V), 0.001);
+    float sheen = pow(1.0 - ndotvC, 3.0) * (0.35 + 0.65 * shadow);
+    float spec = pow(max(dot(clothN, H), 0.0), mix(18.0, 38.0, 1.0 - silkRough)) * 0.16 * (0.4 + 0.6 * shadow);
+    vec3 silkLuster = mix(litTex * 1.15 + vec3(0.08), uSunColor, 0.45) * (silkAniso * 0.24 + sheen * 0.26);
+    col = cBase * envIrrad + uSunColor * spec + silkLuster + uEmissive;
   }
 
   // Soft dynamic world point-light bounce (lanterns, sword wheel, blood moon)
@@ -776,7 +804,8 @@ export class VrmCharacterEngine {
     this.mnU = loc(this.mainProg, [
       "uViewProj", "uLightVP", "uModel", "uSkinned", "uBoneTex",
       "uCamPos", "uSunDir", "uSunColor", "uSkyZenith", "uSkyHorizon", "uFogColor", "uFogDensity", "uTime",
-      "uShadowMap", "uBaseTex", "uShadeTex", "uBaseColor", "uShadeColor", "uEmissive",
+      "uShadowMap", "uBaseTex", "uShadeTex", "uSilkNormal", "uSilkWeave", "uHasSilk",
+      "uBaseColor", "uShadeColor", "uEmissive",
       "uAlphaCutoff", "uAlphaMode", "uMatType", "uHitFlash", "uLightCount", "uLightPosRad", "uLightColInt",
     ]);
 
@@ -1724,6 +1753,17 @@ export class VrmCharacterEngine {
     gl.uniform1i(this.mnU.uBoneTex, 7);
     gl.uniform1i(this.mnU.uBaseTex, 8);
     gl.uniform1i(this.mnU.uShadeTex, 9);
+    if (env.silkNormal && env.silkWeave) {
+      gl.activeTexture(gl.TEXTURE10);
+      gl.bindTexture(gl.TEXTURE_2D, env.silkNormal);
+      gl.uniform1i(this.mnU.uSilkNormal, 10);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, env.silkWeave);
+      gl.uniform1i(this.mnU.uSilkWeave, 11);
+      gl.uniform1f(this.mnU.uHasSilk, env.hasSilk ? 1.0 : 0.0);
+    } else {
+      gl.uniform1f(this.mnU.uHasSilk, 0.0);
+    }
 
     let inBlend = false;
     gl.disable(gl.BLEND);

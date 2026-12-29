@@ -73,7 +73,9 @@ body.touch-mode #gl-canvas {
   width: 100%;
   padding: 28px 34px 24px;
   text-align: center;
-  background: linear-gradient(180deg, rgba(11, 21, 26, 0.80) 0%, rgba(12, 14, 20, 0.86) 100%);
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(11, 21, 26, 0.76) 0%, rgba(12, 14, 20, 0.84) 100%);
   border: 1px solid rgba(232, 198, 120, 0.48);
   border-radius: 12px;
   box-shadow: 0 24px 72px rgba(0, 0, 0, 0.68), inset 0 0 36px rgba(89, 212, 176, 0.09);
@@ -2175,5 +2177,149 @@ body.touch-mode .mobile-controls {
     max-width: calc(100vw - 24px);
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+/* ============================================================================
+   Milestone 2: Bloodshot Path-Traced Title Backdrop & Fullscreen Cinema Player
+   ============================================================================ */
+.title-cinema-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  filter: saturate(1.06) brightness(0.88);
+  transition: opacity 0.85s ease;
+}
+.title-cinema-bg.ready {
+  opacity: 0.56;
+}
+
+.cinema-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #05080d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+.cinema-overlay.hidden {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.cinema-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #05080d;
+}
+.cinema-letterbox-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 18px;
+  background: linear-gradient(180deg, rgba(4, 7, 12, 0.84) 0%, rgba(4, 7, 12, 0) 100%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.cinema-tag {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  border: 1px solid rgba(240, 202, 107, 0.48);
+  background: rgba(12, 22, 30, 0.65);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.cinema-letterbox-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 28px calc(22px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(4, 7, 12, 0.92) 0%, rgba(4, 7, 12, 0.56) 62%, rgba(4, 7, 12, 0) 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.cinema-caption {
+  max-width: 640px;
+}
+.cinema-title {
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff6dc 0%, #f0ca6b 65%, #c48c32 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 6px 24px rgba(240, 202, 107, 0.28);
+  margin-bottom: 4px;
+}
+.cinema-sub {
+  font-size: clamp(12.5px, 1.5vw, 15px);
+  letter-spacing: 0.10em;
+  color: #d6ebe4;
+}
+.cinema-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 190px;
+}
+.cinema-progress-wrap {
+  width: 210px;
+  max-width: 44vw;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.cinema-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--jade), var(--gold));
+  transition: width 0.08s linear;
+}
+.cinema-skip-btn {
+  padding: 8px 18px;
+  font-size: 13px;
+  background: rgba(16, 30, 38, 0.88);
+}
+
+@media (max-width: 640px) {
+  .cinema-letterbox-bot {
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .cinema-controls {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cinema-progress-wrap {
+    flex: 1;
+    max-width: none;
+  }
+  .cinema-skip-btn {
+    padding: 7px 14px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 }

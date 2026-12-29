@@ -1,0 +1,670 @@
+/// 《凡人修仙傳 · 黃楓血禁》 Offline Studio Asset Generator built on `anomalyco/bloodshot`.
+///
+/// Generates all Milestone 1 static assets in pure Blood (zero GPU required):
+///   1. Four sculpted multi-material PBR `.glb` hero artifacts:
+///        - `models/flying_sword.glb`    (青竹蜂雲劍 — bamboo-segmented emerald flying sword)
+///        - `models/heaven_bottle.glb`   (掌天瓶 — Song Longquan celadon spirit gourd + gold vines)
+///        - `models/spirit_chest.glb`    (古修洞府寶箱 — beveled lacquered coffer + bronze bands + jade lock)
+///        - `models/xutian_cauldron.glb` (虛天鼎 — three-legged ancient bronze & celadon immortal ding)
+///   2. Seven seamless tileable 512×512 PBR surface maps (PNG -> WebP via build-studio.sh):
+///        - `textures/stone_albedo.png`, `stone_normal.png`, `stone_rough.png` (Limestone + Basalt)
+///        - `textures/silk_normal.png`, `silk_weave.png` (5-harness satin weave height/rough/sheen/warp/ao)
+///        - `textures/timber_albedo.png`, `timber_normal.png` (weathered Song cedar & cinnabar lacquer)
+///   3. Four physical atmospheric equirectangular sky panoramas (1024×512 PNG -> WebP):
+///        - `skies/sky_dawn.png`  (🌅 晨曦 Golden Mountain Dawn)
+///        - `skies/sky_noon.png`  (☀ 晴空 High Immortal Azure Noon)
+///        - `skies/sky_dusk.png`  (🍁 楓霞 Yellow Maple Crimson-Gold Dusk)
+///        - `skies/sky_night.png` (🌙 霜月 Frost Moonlit Blue-Hour)
+namespace bloodshot.fanren_assets
+
+priv const HALF_PI: f32 = 1.5707964
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn p(r: f32, y: f32) -> bloodshot.Profile3D { bloodshot.profile3d(r, y) }
+priv fn sec(x: f32, y: f32, z: f32, w: f32, d: f32) -> bloodshot.Sweep3D {
+    bloodshot.section3d(v(x, y, z), w, d)
+}
+
+priv fn write_file(path: str, bytes: [u8]) needs { std.sys.Fs } fails { bloodshot.Error } {
+    try {
+        std.sys.Fs.write_atomic(path, bytes)?
+    } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "failed writing $path")
+    }
+}
+
+priv fn save_srgb_png(path: str, img: bloodshot.Color2D) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let rgba = img.to_srgb_rgba8()
+    let png = bloodshot.measure.encode_png_rgba(img.w, img.h, rgba.view_of())
+    write_file(path, png.view_of())?
+}
+
+priv fn save_linear_png(path: str, img: bloodshot.Color2D) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let rgba = img.to_linear_rgba8()
+    let png = bloodshot.measure.encode_png_rgba(img.w, img.h, rgba.view_of())
+    write_file(path, png.view_of())?
+}
+
+priv fn save_normal_png(path: str, nrm: bloodshot.Color2D) needs { std.sys.Fs } fails { bloodshot.Error } {
+    // Convert signed [-1, 1] tangent normals into [0, 1] linear RGBA8 with alpha = 1.0
+    let n = (nrm.w.to_u64()) * (nrm.h.to_u64())
+    let r = Vec.with_capacity<f32>(n)
+    let g = Vec.with_capacity<f32>(n)
+    let b = Vec.with_capacity<f32>(n)
+    let a = Vec.filled<f32>(n, 1.0f32)
+    let rv = nrm.r.view_of()
+    let gv = nrm.g.view_of()
+    let bv = nrm.b.view_of()
+    for i in 0u64..n {
+        r.push(ui.clamp01(rv[i] * 0.5f32 + 0.5f32))
+        g.push(ui.clamp01(gv[i] * 0.5f32 + 0.5f32))
+        b.push(ui.clamp01(bv[i] * 0.5f32 + 0.5f32))
+    }
+    let packed = bloodshot.Color2D { w: nrm.w, h: nrm.h, r, g, b, a }
+    save_linear_png(path, packed)?
+}
+
+priv fn save_field_png(path: str, f: bloodshot.Field2D) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let rgba = f.to_linear_rgba8()
+    let png = bloodshot.measure.encode_png_rgba(f.w, f.h, rgba.view_of())
+    write_file(path, png.view_of())?
+}
+
+priv fn default_scene() -> bloodshot.Scene3D {
+    let cam = bloodshot.Camera3D {
+        eye: v(0.0, 1.2, 4.0)
+        target: v(0.0, 0.5, 0.0)
+        fov_y_deg: 40.0
+        focus_distance: 4.0
+    }
+    let s = bloodshot.Scene3D {}
+    s.begin(cam, bloodshot.Trace3D {})
+    s
+}
+
+// ============================================================================
+// 1. 青竹蜂雲劍 (Azure Bamboo Cloud-Swarm Flying Sword) — tip along +Z
+//    Blade albedo kept luminous pearl-neutral so all 4 in-game Sword Auras
+//    (Emerald, Geng-Gold, Qianslan Ice, Crimson Devil) tint cleanly via uTint!
+// ============================================================================
+priv fn bake_flying_sword(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Diamond-section bamboo-segmented blade (+Z from -0.18 to +1.66)
+    let blade_m = bloodshot.Mesh3D {}
+    blade_m.sweep([
+        sec(0.0, 0.0, -0.18, 0.064, 0.028)
+        sec(0.0, 0.0,  0.04, 0.082, 0.030)
+        sec(0.0, 0.0,  0.46, 0.074, 0.026)
+        sec(0.0, 0.0,  0.94, 0.068, 0.023)
+        sec(0.0, 0.0,  1.26, 0.056, 0.019)
+        sec(0.0, 0.0,  1.48, 0.032, 0.012)
+        sec(0.0, 0.0,  1.66, 0.002, 0.002)
+    ], v(1.0, 0.0, 0.0), 4u64, 6u64)
+    let blade_id = g.add(blade_m)
+
+    // Raised luminous spirit fuller spine along center of blade
+    let fuller_m = bloodshot.Mesh3D {}
+    fuller_m.sweep([
+        sec(0.0, 0.0, -0.06, 0.014, 0.033)
+        sec(0.0, 0.0,  0.45, 0.012, 0.030)
+        sec(0.0, 0.0,  1.05, 0.009, 0.024)
+        sec(0.0, 0.0,  1.34, 0.003, 0.012)
+    ], v(1.0, 0.0, 0.0), 6u64, 4u64)
+    let fuller_id = g.add(fuller_m)
+
+    // Antique-gold bamboo-joint collars along the blade (3 raised rings)
+    let joint_m = bloodshot.Mesh3D.ring(0.018, 0.088, 0.026, 0.006, 20u64)
+    let joint_id = g.add(joint_m)
+
+    // Swept cloud-scroll crossguard wings (+X and -X)
+    let guard_r = bloodshot.Mesh3D {}
+    guard_r.sweep([
+        sec(0.00, 0.0, -0.19, 0.044, 0.040)
+        sec(0.11, 0.0, -0.22, 0.042, 0.034)
+        sec(0.21, 0.0, -0.13, 0.034, 0.024)
+        sec(0.26, 0.0, -0.01, 0.022, 0.016)
+        sec(0.18, 0.0,  0.07, 0.006, 0.006)
+    ], v(0.0, 1.0, 0.0), 12u64, 5u64)
+    let guard_r_id = g.add(guard_r)
+
+    let guard_l = bloodshot.Mesh3D {}
+    guard_l.sweep([
+        sec( 0.00, 0.0, -0.19, 0.044, 0.040)
+        sec(-0.11, 0.0, -0.22, 0.042, 0.034)
+        sec(-0.21, 0.0, -0.13, 0.034, 0.024)
+        sec(-0.26, 0.0, -0.01, 0.022, 0.016)
+        sec(-0.18, 0.0,  0.07, 0.006, 0.006)
+    ], v(0.0, 1.0, 0.0), 12u64, 5u64)
+    let guard_l_id = g.add(guard_l)
+
+    // Central spirit gem set into guard + pommel orb
+    let gem_id = g.add(bloodshot.Mesh3D.icosphere(1.0, 2u32))
+
+    // Fluted bamboo-jade hilt (revolved around Y, rotated to -Z)
+    let hilt_m = bloodshot.mesh_lathe_fluted([
+        p(0.000, 0.00), p(0.046, 0.00), p(0.042, 0.04), p(0.035, 0.14)
+        p(0.045, 0.16), p(0.035, 0.18), p(0.036, 0.30), p(0.048, 0.34)
+        p(0.052, 0.38), p(0.034, 0.41), p(0.000, 0.42)
+    ], 24u64, 8u32, 0.0035)
+    let hilt_id = g.add(hilt_m)
+
+    // Crimson silk tassel ribbons streaming past pommel (-Z)
+    let tassel_m = bloodshot.Mesh3D {}
+    for k in 0..4u64 {
+        let a = k.to_f32() * std.f32.TAU * 0.25f32 + 0.4f32
+        let ox = std.f32.cos(a) * 0.040f32
+        let oy = std.f32.sin(a) * 0.040f32
+        tassel_m.sweep([
+            sec(0.0, 0.0, -0.63, 0.009, 0.009)
+            sec(ox * 0.65f32, oy * 0.65f32, -0.78, 0.013, 0.013)
+            sec(ox, oy, -0.98, 0.003, 0.003)
+        ], v(1.0, 0.0, 0.0), 6u64, 3u64)
+    }
+    let tassel_id = g.add(tassel_m)
+
+    let mat_blade = bloodshot.Material3D {
+        albedo: v(0.86, 0.91, 0.90), metallic: 0.42, roughness: 0.18
+        clearcoat: 0.55, coat_roughness: 0.10
+    }
+    let mat_fuller = bloodshot.Material3D {
+        albedo: v(0.92, 0.98, 0.96), metallic: 0.12, roughness: 0.15
+        emission: v(0.70, 0.95, 0.90)
+    }
+    let mat_gold = bloodshot.Material3D {
+        albedo: v(0.82, 0.60, 0.20), metallic: 0.88, roughness: 0.24
+    }
+    let mat_hilt = bloodshot.Material3D {
+        albedo: v(0.14, 0.24, 0.21), metallic: 0.18, roughness: 0.36
+    }
+    let mat_tassel = bloodshot.Material3D {
+        albedo: v(0.68, 0.10, 0.10), metallic: 0.0, roughness: 0.68
+    }
+
+    s.instance(blade_id, bloodshot.Transform3D {}, mat_blade)
+    s.instance(fuller_id, bloodshot.Transform3D {}, mat_fuller)
+    for j in 0..3u64 {
+        let zj = 0.14f32 + j.to_f32() * 0.36f32
+        let xf = bloodshot.Transform3D.at(v(0.0, 0.0, zj)).pitch(HALF_PI).scaled(1.0, 1.0, 0.44)
+        s.instance(joint_id, xf, mat_gold)
+    }
+    s.instance(guard_r_id, bloodshot.Transform3D {}, mat_gold)
+    s.instance(guard_l_id, bloodshot.Transform3D {}, mat_gold)
+    s.instance(gem_id, bloodshot.Transform3D.at(v(0.0, 0.0, -0.19)).scaled(0.062, 0.056, 0.044), mat_fuller)
+    s.instance(hilt_id, bloodshot.Transform3D.at(v(0.0, 0.0, -0.21)).pitch(-HALF_PI), mat_hilt)
+    s.instance(gem_id, bloodshot.Transform3D.at(v(0.0, 0.0, -0.61)).scaled(0.046, 0.046, 0.036), mat_gold)
+    s.instance(tassel_id, bloodshot.Transform3D {}, mat_tassel)
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
+// 2. 掌天瓶 (Heaven-Controlling Bottle) — Song Longquan celadon gourd + gold vines
+//    Matches MESH_BOTTLE bounds (y: 0.0..1.18, max radius ~0.31)
+// ============================================================================
+priv fn bake_heaven_bottle(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Turned celadon-emerald porcelain spirit gourd with recessed foot & flared lotus lip
+    let body_m = bloodshot.Mesh3D.lathe([
+        p(0.000, 0.015), p(0.115, 0.015), p(0.145, 0.000), p(0.172, 0.000)
+        p(0.178, 0.028), p(0.152, 0.055), p(0.215, 0.115), p(0.285, 0.215)
+        p(0.312, 0.320), p(0.298, 0.430), p(0.236, 0.535), p(0.148, 0.625)
+        p(0.098, 0.700), p(0.088, 0.790), p(0.104, 0.885), p(0.148, 0.960)
+        p(0.164, 1.005), p(0.154, 1.028), p(0.128, 1.032), p(0.102, 1.010)
+        p(0.084, 0.920), p(0.000, 0.890)
+    ], 48u64)
+    let body_id = g.add(body_m)
+
+    // Fluted imperial gold neck collar & base band
+    let collar_m = bloodshot.mesh_lathe_fluted([
+        p(0.100, 0.680), p(0.124, 0.695), p(0.132, 0.718), p(0.124, 0.740), p(0.096, 0.752)
+    ], 32u64, 12u32, 0.005)
+    let collar_id = g.add(collar_m)
+
+    let foot_ring_id = g.add(bloodshot.Mesh3D.ring(0.145, 0.184, 0.036, 0.008, 36u64))
+
+    // Sculpted curling gold spirit-vine & leaf reliefs (repeated 3x around bottle)
+    let vine_m = bloodshot.Mesh3D {}
+    vine_m.sweep([
+        sec( 0.000, 0.08,  0.175, 0.011, 0.008)
+        sec( 0.215, 0.20,  0.188, 0.018, 0.012)
+        sec( 0.314, 0.32,  0.020, 0.020, 0.013)
+        sec( 0.252, 0.44, -0.172, 0.018, 0.012)
+        sec( 0.025, 0.56, -0.232, 0.014, 0.010)
+        sec(-0.112, 0.66, -0.062, 0.011, 0.008)
+        sec(-0.062, 0.80,  0.072, 0.004, 0.004)
+    ], v(0.0, 1.0, 0.0), 10u64, 6u64)
+    let vine_id = g.add(vine_m)
+
+    let leaf_m = bloodshot.Mesh3D.icosphere(1.0, 2u32)
+    let leaf_id = g.add(leaf_m)
+
+    // Luminous emerald-gold heavenly liquid orb stopper at top
+    let stopper_m = bloodshot.Mesh3D.lathe([
+        p(0.000, 0.990), p(0.075, 1.005), p(0.095, 1.050), p(0.092, 1.105)
+        p(0.062, 1.148), p(0.026, 1.175), p(0.000, 1.185)
+    ], 32u64)
+    let stopper_id = g.add(stopper_m)
+
+    let mat_celadon = bloodshot.Material3D {
+        albedo: v(0.07, 0.36, 0.24), metallic: 0.05, roughness: 0.18
+        clearcoat: 0.85, coat_roughness: 0.08
+    }
+    let mat_gold = bloodshot.Material3D {
+        albedo: v(0.84, 0.64, 0.22), metallic: 0.90, roughness: 0.22
+    }
+    let mat_jade_leaf = bloodshot.Material3D {
+        albedo: v(0.24, 0.72, 0.42), metallic: 0.15, roughness: 0.24
+        emission: v(0.14, 0.46, 0.24)
+    }
+    let mat_stopper = bloodshot.Material3D {
+        albedo: v(0.92, 0.84, 0.40), metallic: 0.20, roughness: 0.12
+        emission: v(0.72, 0.88, 0.36)
+    }
+
+    s.instance(body_id, bloodshot.Transform3D {}, mat_celadon)
+    s.instance(collar_id, bloodshot.Transform3D {}, mat_gold)
+    s.instance(foot_ring_id, bloodshot.Transform3D.at(v(0.0, 0.022, 0.0)), mat_gold)
+    s.instance(stopper_id, bloodshot.Transform3D {}, mat_stopper)
+
+    for k in 0..3u64 {
+        let ang = k.to_f32() * std.f32.TAU / 3.0f32
+        let xf = bloodshot.Transform3D.at(v(0.0, 0.0, 0.0)).yaw(ang)
+        s.instance(vine_id, xf, mat_gold)
+        let l1 = bloodshot.Transform3D.compose(xf, bloodshot.Transform3D.at(v(0.285, 0.25, 0.145)).scaled(0.032, 0.058, 0.022))
+        let l2 = bloodshot.Transform3D.compose(xf, bloodshot.Transform3D.at(v(0.285, 0.41, -0.105)).scaled(0.028, 0.052, 0.020))
+        s.instance(leaf_id, l1, mat_jade_leaf)
+        s.instance(leaf_id, l2, mat_jade_leaf)
+    }
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
+// 3. 古修洞府寶箱 (Ancient Cultivator Spirit Treasure Chest)
+//    Matches MESH_SPIRIT_CHEST bounds (width ~1.34, height ~0.92, depth ~0.90)
+// ============================================================================
+priv fn bake_spirit_chest(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Carved dark basalt plinth base
+    let plinth_m = bloodshot.Mesh3D {}
+    plinth_m.push_beveled_aabb(v(-0.67, 0.00, -0.46), v(0.67, 0.13, 0.46), 0.028, 3u64)
+    let plinth_id = g.add(plinth_m)
+
+    // Lacquered cinnabar-mahogany coffer body + 2-tier Xianxia vaulted roof lid
+    let lacquer_m = bloodshot.Mesh3D {}
+    lacquer_m.push_beveled_aabb(v(-0.60, 0.12, -0.39), v(0.60, 0.56, 0.39), 0.024, 3u64)
+    lacquer_m.push_beveled_aabb(v(-0.65, 0.54, -0.43), v(0.65, 0.72, 0.43), 0.032, 3u64)
+    lacquer_m.push_beveled_aabb(v(-0.52, 0.70, -0.32), v(0.52, 0.83, 0.32), 0.028, 3u64)
+    let lacquer_id = g.add(lacquer_m)
+
+    // Hammered antique-gold reinforcement bands, trim & roof ridge finial
+    let gold_m = bloodshot.Mesh3D {}
+    gold_m.push_beveled_aabb(v(-0.49, 0.13, -0.45), v(-0.37, 0.82, 0.45), 0.015, 2u64)
+    gold_m.push_beveled_aabb(v( 0.37, 0.13, -0.45), v( 0.49, 0.82, 0.45), 0.015, 2u64)
+    gold_m.push_beveled_aabb(v(-0.66, 0.51, -0.44), v( 0.66, 0.58, 0.44), 0.012, 2u64)
+    gold_m.push_beveled_aabb(v(-0.38, 0.81, -0.10), v( 0.38, 0.89, 0.10), 0.018, 2u64)
+    // Four upturned gold roof-corner scrolls
+    for sx in 0..2u64 {
+        let fx = if sx == 0 { -0.62f32 } else { 0.62f32 }
+        for sz in 0..2u64 {
+            let fz = if sz == 0 { -0.40f32 } else { 0.40f32 }
+            gold_m.push_beveled_aabb(v(fx - 0.05, 0.68, fz - 0.05), v(fx + 0.05, 0.79, fz + 0.05), 0.015, 2u64)
+        }
+    }
+    let gold_id = g.add(gold_m)
+
+    // Sculpted bronze-gold side pull rings (torus)
+    let ring_id = g.add(bloodshot.mesh_torus(0.11, 0.022, 20u64, 10u64))
+
+    // Circular emerald-jade Taiji spirit lock medallion (front & back)
+    let lock_ring_id = g.add(bloodshot.Mesh3D.ring(0.095, 0.150, 0.055, 0.010, 28u64))
+    let lock_gem_id = g.add(bloodshot.Mesh3D.icosphere(0.105, 2u32))
+
+    let mat_stone = bloodshot.Material3D {
+        albedo: v(0.16, 0.14, 0.13), metallic: 0.08, roughness: 0.62
+    }
+    let mat_lacquer = bloodshot.Material3D {
+        albedo: v(0.46, 0.11, 0.09), metallic: 0.06, roughness: 0.24
+        clearcoat: 0.78, coat_roughness: 0.12
+    }
+    let mat_gold = bloodshot.Material3D {
+        albedo: v(0.86, 0.66, 0.22), metallic: 0.90, roughness: 0.24
+    }
+    let mat_jade_glow = bloodshot.Material3D {
+        albedo: v(0.24, 0.95, 0.72), metallic: 0.10, roughness: 0.14
+        emission: v(0.22, 0.92, 0.68)
+    }
+
+    s.instance(plinth_id, bloodshot.Transform3D {}, mat_stone)
+    s.instance(lacquer_id, bloodshot.Transform3D {}, mat_lacquer)
+    s.instance(gold_id, bloodshot.Transform3D {}, mat_gold)
+    s.instance(ring_id, bloodshot.Transform3D.at(v(-0.63, 0.37, 0.0)).yaw(HALF_PI), mat_gold)
+    s.instance(ring_id, bloodshot.Transform3D.at(v( 0.63, 0.37, 0.0)).yaw(HALF_PI), mat_gold)
+
+    // Front (+Z) & Back (-Z) jade Taiji seal clasps
+    let f_rot = bloodshot.Transform3D.at(v(0.0, 0.52, 0.415)).pitch(HALF_PI)
+    let b_rot = bloodshot.Transform3D.at(v(0.0, 0.52, -0.415)).pitch(HALF_PI)
+    s.instance(lock_ring_id, f_rot, mat_gold)
+    s.instance(lock_ring_id, b_rot, mat_gold)
+    s.instance(lock_gem_id, bloodshot.Transform3D.at(v(0.0, 0.52, 0.425)).scaled(1.0, 1.0, 0.48), mat_jade_glow)
+    s.instance(lock_gem_id, bloodshot.Transform3D.at(v(0.0, 0.52, -0.425)).scaled(1.0, 1.0, 0.48), mat_jade_glow)
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
+// 4. 虛天鼎 (Xutian Immortal Cauldron — Ancient Three-Legged Bronze-Jade Ding)
+//    Unit-scale landmark (height ~1.72, radius ~0.68), placed in courtyard & altar
+// ============================================================================
+priv fn bake_xutian_cauldron(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Stepped octagonal jade-stone ritual pedestal
+    let ped_m = bloodshot.Mesh3D.lathe([
+        p(0.00, 0.00), p(0.76, 0.00), p(0.74, 0.09), p(0.64, 0.12)
+        p(0.62, 0.18), p(0.56, 0.21), p(0.00, 0.21)
+    ], 8u64)
+    let ped_id = g.add(ped_m)
+
+    // Fluted celadon-bronze cauldron vessel belly (y: 0.46..1.24)
+    let belly_m = bloodshot.mesh_lathe_fluted([
+        p(0.00, 0.46), p(0.26, 0.47), p(0.45, 0.54), p(0.58, 0.68)
+        p(0.62, 0.84), p(0.58, 1.00), p(0.49, 1.12), p(0.55, 1.18)
+        p(0.56, 1.23), p(0.48, 1.25), p(0.44, 1.18), p(0.42, 0.96), p(0.00, 0.90)
+    ], 48u64, 16u32, 0.014)
+    let belly_id = g.add(belly_m)
+
+    // Relief imperial-gold cloud-scroll bands encircling belly & rim
+    let band_lo_id = g.add(bloodshot.Mesh3D.ring(0.56, 0.645, 0.075, 0.014, 40u64))
+    let band_hi_id = g.add(bloodshot.Mesh3D.ring(0.47, 0.585, 0.065, 0.014, 40u64))
+
+    // Three arched tripod beast legs supporting the cauldron from pedestal
+    let leg_m = bloodshot.Mesh3D {}
+    leg_m.sweep([
+        sec(0.46, 0.18, 0.0, 0.072, 0.068)
+        sec(0.49, 0.34, 0.0, 0.064, 0.060)
+        sec(0.45, 0.52, 0.0, 0.088, 0.082)
+        sec(0.38, 0.66, 0.0, 0.092, 0.085)
+    ], v(0.0, 0.0, 1.0), 12u64, 5u64)
+    let leg_id = g.add(leg_m)
+
+    // Twin upright arched dragon-ear handles (+X and -X)
+    let ear_m = bloodshot.Mesh3D {}
+    ear_m.sweep([
+        sec(0.46, 1.10, 0.0, 0.044, 0.056)
+        sec(0.62, 1.20, 0.0, 0.042, 0.050)
+        sec(0.64, 1.38, 0.0, 0.038, 0.044)
+        sec(0.54, 1.48, 0.0, 0.036, 0.042)
+        sec(0.45, 1.36, 0.0, 0.036, 0.044)
+        sec(0.44, 1.20, 0.0, 0.040, 0.050)
+    ], v(0.0, 0.0, 1.0), 10u64, 5u64)
+    let ear_id = g.add(ear_m)
+
+    // Pierced lotus-dome lid floating slightly ajar so emerald elixir core radiates out!
+    let lid_m = bloodshot.mesh_lathe_fluted([
+        p(0.49, 1.29), p(0.46, 1.36), p(0.36, 1.47), p(0.20, 1.56), p(0.08, 1.60), p(0.00, 1.61)
+    ], 36u64, 12u32, 0.010)
+    let lid_id = g.add(lid_m)
+
+    // Golden lotus-bud finial & glowing inner spirit elixir core
+    let orb_id = g.add(bloodshot.Mesh3D.icosphere(1.0, 2u32))
+
+    let mat_stone = bloodshot.Material3D {
+        albedo: v(0.28, 0.30, 0.29), metallic: 0.06, roughness: 0.56
+    }
+    let mat_bronze_jade = bloodshot.Material3D {
+        albedo: v(0.08, 0.24, 0.20), metallic: 0.72, roughness: 0.24
+        clearcoat: 0.55, coat_roughness: 0.14
+    }
+    let mat_gold = bloodshot.Material3D {
+        albedo: v(0.92, 0.68, 0.20), metallic: 0.92, roughness: 0.20
+    }
+    let mat_elixir = bloodshot.Material3D {
+        albedo: v(0.30, 0.96, 0.80), metallic: 0.05, roughness: 0.12
+        emission: v(0.35, 1.15, 0.92)
+    }
+
+    s.instance(ped_id, bloodshot.Transform3D {}, mat_stone)
+    s.instance(belly_id, bloodshot.Transform3D {}, mat_bronze_jade)
+    s.instance(band_lo_id, bloodshot.Transform3D.at(v(0.0, 0.84, 0.0)), mat_gold)
+    s.instance(band_hi_id, bloodshot.Transform3D.at(v(0.0, 1.18, 0.0)), mat_gold)
+    s.instance(lid_id, bloodshot.Transform3D {}, mat_bronze_jade)
+    s.instance(orb_id, bloodshot.Transform3D.at(v(0.0, 1.69, 0.0)).scaled(0.082, 0.105, 0.082), mat_gold)
+    s.instance(orb_id, bloodshot.Transform3D.at(v(0.0, 1.24, 0.0)).scaled(0.32, 0.14, 0.32), mat_elixir)
+
+    for k in 0..3u64 {
+        let ang = k.to_f32() * std.f32.TAU / 3.0f32 + 0.52f32
+        s.instance(leg_id, bloodshot.Transform3D.at(v(0.0, 0.0, 0.0)).yaw(ang), mat_gold)
+    }
+    s.instance(ear_id, bloodshot.Transform3D {}, mat_gold)
+    s.instance(ear_id, bloodshot.Transform3D.at(v(0.0, 0.0, 0.0)).yaw(std.f32.PI), mat_gold)
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
+// 5. Seamless 512×512 PBR Surface Maps (Limestone/Basalt Stone, Satin Silk, Cedar Timber)
+// ============================================================================
+priv fn bake_pbr_textures(tex_dir: str) needs { std.sys.Fs, std.tasks.Tasks } fails { bloodshot.Error } {
+    // 5a. Honed Xianxia sect stone (Limestone blended with fine basalt mineral grain)
+    let lime = bloodshot.mineral_tile(bloodshot.MineralKind.Limestone, bloodshot.MineralSpec {
+        px: 512u32, size_m: .Some(1.2), tint: v(0.92, 0.94, 0.90), age: 0.42, seed: 42u32
+    })
+    let basalt = bloodshot.mineral_tile(bloodshot.MineralKind.Basalt, bloodshot.MineralSpec {
+        px: 512u32, size_m: .Some(0.9), tint: v(0.86, 0.90, 0.88), age: 0.38, seed: 99u32
+    })
+    let stone_alb = lime.albedo.lerp(basalt.albedo, 0.28f32)
+    let stone_h = lime.height.lerp(basalt.height, 0.32f32)
+    let stone_rough = lime.roughness.lerp(basalt.roughness, 0.30f32)
+    let stone_nrm = stone_h.to_normal(520.0f32, .Repeat)
+
+    save_srgb_png("$tex_dir/stone_albedo.png", stone_alb)?
+    save_normal_png("$tex_dir/stone_normal.png", stone_nrm)?
+    save_field_png("$tex_dir/stone_rough.png", stone_rough)?
+
+    // 5b. 5-harness Xianxia silk-satin weave (for VRM robes & banners)
+    let silk = bloodshot.weave_satin(512u32, 512u32, bloodshot.WeaveSpec {
+        warp_count: 45u32
+        weft_count: 45u32
+        yarn_width: 0.88f32
+        rough_warp: 0.22f32
+        rough_weft: 0.44f32
+        rough_gap: 0.86f32
+        harness: 5u32
+        step: 2u32
+    })
+    let silk_nrm = silk.height.to_normal(4.2f32, .Repeat)
+    save_normal_png("$tex_dir/silk_normal.png", silk_nrm)?
+    // Pack linear RGBA8: R=roughness, G=sheen, B=warp(aniso axis), A=inter-yarn AO
+    let silk_pack = bloodshot.pack_rgba8(silk.roughness, silk.sheen, silk.warp, silk.ao)?
+    let silk_pack_png = bloodshot.measure.encode_png_rgba(512u32, 512u32, silk_pack.view_of())
+    write_file("$tex_dir/silk_weave.png", silk_pack_png.view_of())?
+
+    // 5c. Weathered Song cedar / lacquer timber grain (anisotropic stretched fBm)
+    let base_fbm = bloodshot.fbm_tile_par(512u32, 512u32, 6u32, 5u32, 701u32)
+    let fine_fbm = bloodshot.fbm_tile_par(512u32, 512u32, 24u32, 4u32, 709u32)
+    let n_px = 512u64 * 512u64
+    let tw_h = Vec.with_capacity<f32>(n_px)
+    let tw_r = Vec.with_capacity<f32>(n_px)
+    let tw_g = Vec.with_capacity<f32>(n_px)
+    let tw_b = Vec.with_capacity<f32>(n_px)
+    let tw_a = Vec.filled<f32>(n_px, 1.0f32)
+    for y in 0u32..512u32 {
+        let vf = y.to_f32() / 512.0f32
+        for x in 0u32..512u32 {
+            let uf = x.to_f32() / 512.0f32
+            // Anisotropic vertical wood-fiber grain along V with subtle knot ripple
+            let n0 = base_fbm.sample(uf * 4.0f32, vf * 0.5f32, .Repeat, .Bilinear)
+            let n1 = fine_fbm.sample(uf * 6.0f32, vf * 1.0f32, .Repeat, .Bilinear)
+            let ring = std.f32.sin((uf * 14.0f32 + n0 * 2.2f32) * std.f32.TAU) * 0.5f32 + 0.5f32
+            let grain = ui.clamp01(ring * 0.62f32 + n1 * 0.38f32)
+            tw_h.push(grain)
+            // Neutral warm wood-modulation albedo (0.62..1.0) so vertex timber/lacquer colors shine through!
+            let tone = 0.64f32 + grain * 0.34f32
+            tw_r.push(tone)
+            tw_g.push(tone * 0.94f32)
+            tw_b.push(tone * 0.87f32)
+        }
+    }
+    let timber_h = bloodshot.Field2D { w: 512u32, h: 512u32, data: tw_h }
+    let timber_alb = bloodshot.Color2D { w: 512u32, h: 512u32, r: tw_r, g: tw_g, b: tw_b, a: tw_a }
+    let timber_nrm = timber_h.to_normal(3.6f32, .Repeat)
+    save_srgb_png("$tex_dir/timber_albedo.png", timber_alb)?
+    save_normal_png("$tex_dir/timber_normal.png", timber_nrm)?
+}
+
+// ============================================================================
+// 6. Four Physical Equirectangular Sky Panoramas (1024×512) via `bake_physical_sky`
+//    Soft-filmic compressed linear -> sRGB PNG so WebGL2 lifts HDR cleanly with zero clipping.
+// ============================================================================
+priv fn compress_sky_for_ldr(sky: bloodshot.Color2D, gain: f32) -> bloodshot.Color2D {
+    let n = sky.w.to_u64() * sky.h.to_u64()
+    let r = Vec.with_capacity<f32>(n)
+    let g = Vec.with_capacity<f32>(n)
+    let b = Vec.with_capacity<f32>(n)
+    let a = Vec.filled<f32>(n, 1.0f32)
+    let rv = sky.r.view_of()
+    let gv = sky.g.view_of()
+    let bv = sky.b.view_of()
+    for i in 0u64..n {
+        let cr = std.num.max<f32>(rv[i] * gain, 0.0f32)
+        let cg = std.num.max<f32>(gv[i] * gain, 0.0f32)
+        let cb = std.num.max<f32>(bv[i] * gain, 0.0f32)
+        // Smooth luminance-preserving shoulder: x / (1 + x) keeps hue & rich cloud gradients intact
+        r.push(ui.clamp01(cr / (1.0f32 + cr * 0.72f32)))
+        g.push(ui.clamp01(cg / (1.0f32 + cg * 0.72f32)))
+        b.push(ui.clamp01(cb / (1.0f32 + cb * 0.72f32)))
+    }
+    bloodshot.Color2D { w: sky.w, h: sky.h, r, g, b, a }
+}
+
+priv fn bake_skies(sky_dir: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    // 🌅 Dawn (晨曦): Golden low sun with rosy cumulus & high silk cirrus
+    let dawn = bloodshot.bake_physical_sky(1024u32, 512u32, bloodshot.PhysicalSkyOptions {
+        sun_elevation_deg: 9.5
+        sun_azimuth_deg: 42.0
+        turbidity: 3.2
+        air_density: 1.08
+        dust_density: 1.35
+        ozone_density: 1.45
+        altitude_m: 1200.0
+        ground_albedo: v(0.22, 0.16, 0.13)
+        sun_disc: false
+        exposure: 1.15
+        clouds: bloodshot.CloudLayerOptions {
+            coverage: 0.44, density: 1.05, scale: 1.15, altitude_m: 2100.0
+            detail_octaves: 5u32, wind_x: 0.35, wind_z: 0.18, cirrus: 0.52, seed: 101u32
+        }
+    })
+    save_srgb_png("$sky_dir/sky_dawn.png", compress_sky_for_ldr(dawn, 1.05f32))?
+
+    // ☀ Noon (晴空): Crisp alpine immortal azure with luminous white-jade cumulus
+    let noon = bloodshot.bake_physical_sky(1024u32, 512u32, bloodshot.PhysicalSkyOptions {
+        sun_elevation_deg: 52.0
+        sun_azimuth_deg: 28.0
+        turbidity: 2.0
+        air_density: 0.96
+        dust_density: 0.80
+        ozone_density: 1.35
+        altitude_m: 1800.0
+        ground_albedo: v(0.18, 0.24, 0.20)
+        sun_disc: false
+        exposure: 0.92
+        clouds: bloodshot.CloudLayerOptions {
+            coverage: 0.38, density: 0.92, scale: 1.05, altitude_m: 2400.0
+            detail_octaves: 5u32, wind_x: 0.80, wind_z: 0.42, cirrus: 0.40, seed: 202u32
+        }
+    })
+    save_srgb_png("$sky_dir/sky_noon.png", compress_sky_for_ldr(noon, 0.85f32))?
+
+    // 🍁 Dusk (楓霞): Iconic Yellow Maple Valley amber-crimson sunset sea of clouds
+    let dusk = bloodshot.bake_physical_sky(1024u32, 512u32, bloodshot.PhysicalSkyOptions {
+        sun_elevation_deg: 4.0
+        sun_azimuth_deg: -46.0
+        turbidity: 4.2
+        air_density: 1.15
+        dust_density: 1.75
+        ozone_density: 1.80
+        altitude_m: 1200.0
+        ground_albedo: v(0.24, 0.12, 0.08)
+        sun_disc: false
+        exposure: 1.35
+        clouds: bloodshot.CloudLayerOptions {
+            coverage: 0.52, density: 1.18, scale: 1.10, altitude_m: 1900.0
+            detail_octaves: 5u32, wind_x: 1.25, wind_z: -0.30, cirrus: 0.60, seed: 303u32
+        }
+    })
+    save_srgb_png("$sky_dir/sky_dusk.png", compress_sky_for_ldr(dusk, 1.20f32))?
+
+    // 🌙 Night (霜月): Deep Chappuis-ozone frost twilight & silver moonlit cirrus veil
+    let night = bloodshot.bake_physical_sky(1024u32, 512u32, bloodshot.PhysicalSkyOptions {
+        sun_elevation_deg: -3.0
+        sun_azimuth_deg: -30.0
+        turbidity: 2.2
+        air_density: 1.05
+        dust_density: 0.70
+        ozone_density: 2.40
+        altitude_m: 2000.0
+        ground_albedo: v(0.05, 0.08, 0.14)
+        sun_disc: false
+        exposure: 2.20
+        clouds: bloodshot.CloudLayerOptions {
+            coverage: 0.34, density: 0.80, scale: 1.25, altitude_m: 2600.0
+            detail_octaves: 4u32, wind_x: -0.45, wind_z: 0.65, cirrus: 0.65, seed: 404u32
+        }
+    })
+    save_srgb_png("$sky_dir/sky_night.png", compress_sky_for_ldr(night, 1.55f32))?
+}
+
+priv fn run_bake(out_root: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { bloodshot.Error } {
+    let models_dir = "$out_root/models"
+    let tex_dir = "$out_root/textures"
+    let sky_dir = "$out_root/skies"
+    try {
+        std.sys.Fs.make_dir_all(models_dir)?
+        std.sys.Fs.make_dir_all(tex_dir)?
+        std.sys.Fs.make_dir_all(sky_dir)?
+    } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "failed creating output dirs under $out_root")
+    }
+
+    std.sys.Stdio.eprintln("[bloodshot-studio] Baking 4 hero artifact GLBs...")
+    bake_flying_sword("$models_dir/flying_sword.glb")?
+    bake_heaven_bottle("$models_dir/heaven_bottle.glb")?
+    bake_spirit_chest("$models_dir/spirit_chest.glb")?
+    bake_xutian_cauldron("$models_dir/xutian_cauldron.glb")?
+
+    std.sys.Stdio.eprintln("[bloodshot-studio] Baking 7 seamless 512x512 PBR surface maps...")
+    bake_pbr_textures(tex_dir)?
+
+    std.sys.Stdio.eprintln("[bloodshot-studio] Baking 4 physical atmospheric 1024x512 sky panoramas...")
+    bake_skies(sky_dir)?
+
+    std.sys.Stdio.eprintln("[bloodshot-studio] Done! Assets written under $out_root")
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemStdio, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        let out_root = if args.len() >= 1 && args[0] != "" { args[0] } else { "target/fanren_assets" }
+        try {
+            run_bake(out_root)?
+            0u8
+        } catch {
+            bloodshot.Error { detail, .. } => {
+                std.sys.Stdio.eprintln("fanren_assets error: $detail")
+                1u8
+            }
+        }
+    }
+}

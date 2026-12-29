@@ -217,16 +217,29 @@ onmessage = ({ data }) => {
   postMessage({ trackId: data, pcm }, [pcm.buffer]);
 };`;
 
+const STUDIO_HERO_SFX = [
+  [0, "sfx_sword"],
+  [2, "sfx_thunder"],
+  [7, "sfx_breakthrough"],
+  [16, "sfx_chest"],
+];
+
 class BloodAudioEngine {
   constructor(wasm, module) {
     this.wasm = wasm;
     this.module = module;
     this.ctx = null;
     this.muted = false;
+    this.ducked = false;
     this.sfxBuffers = new Map();
+    this.studioSfxBuffers = new Map();
     this.bgmBuffers = new Map();
+    this.studioBgmBuffers = new Map();
+    this.studioBgmPending = new Set();
     this.bgmMaster = null;
+    this.bgmTone = null;
     this.activeTrack = -1;
+    this.activeIsStudio = false;
     this.overrideTrack = -1;
     this.activeNode = null;
     this.activeGain = null;
@@ -234,13 +247,54 @@ class BloodAudioEngine {
     this.sr = 22050;
   }
 
-  // Returns the piece if it is ready; otherwise asks the worker for it. setTrack runs every frame, so it retries.
+  _targetBgmGain() {
+    if (this.muted) return 0;
+    return this.ducked ? BGM_VOLUME * 0.14 : BGM_VOLUME;
+  }
+
+  _requestStudioBgm(trackId) {
+    if (!this.ctx || this.studioBgmBuffers.has(trackId) || this.studioBgmPending.has(trackId)) return;
+    this.studioBgmPending.add(trackId);
+    fetch(`./assets/audio/bgm_${trackId}.ogg`)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+      .then((buf) => {
+        if (!buf) return;
+        this.studioBgmBuffers.set(trackId, buf);
+        // Seamlessly upgrade the live track from 22 kHz WASM fallback to 44.1 kHz Bloodshot studio master
+        const wanted = this.overrideTrack >= 0 ? this.overrideTrack : this.activeTrack;
+        if (this.ready && trackId === wanted && !this.activeIsStudio) {
+          this._startBuffer(trackId, buf, true, 0.85);
+        }
+      })
+      .catch(() => {});
+  }
+
+  _prefetchStudioSfx() {
+    if (!this.ctx) return;
+    for (const [id, name] of STUDIO_HERO_SFX) {
+      if (this.studioSfxBuffers.has(id)) continue;
+      fetch(`./assets/audio/${name}.ogg`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+        .then((buf) => {
+          if (buf) this.studioSfxBuffers.set(id, buf);
+        })
+        .catch(() => {});
+    }
+  }
+
+  // Returns studio-mastered 44.1 kHz stereo buffer if decoded; else instant Blood WASM fallback while fetching OGG.
   _trackBuffer(trackId) {
+    this._requestStudioBgm(trackId);
+    const studio = this.studioBgmBuffers.get(trackId);
+    if (studio) return { buf: studio, isStudio: true };
     if (!this.bgmBuffers.has(trackId)) {
       this.bgmBuffers.set(trackId, null);
       this.bgmWorker.postMessage(trackId);
     }
-    return this.bgmBuffers.get(trackId);
+    const fallback = this.bgmBuffers.get(trackId);
+    return fallback ? { buf: fallback, isStudio: false } : null;
   }
 
   _startBgmWorker() {
@@ -267,7 +321,7 @@ class BloodAudioEngine {
     this.ctx = new AudioCtx();
     const sr = this.sr;
 
-    // Synthesize all 18 SFX buffers directly inside Blood WASM!
+    // Synthesize all 18 SFX buffers directly inside Blood WASM (instant offline fallback)!
     const sfxMax = Math.floor(sr * 1.9);
     const sfxPtr = this.wasm.blood_alloc(sfxMax * 4, 16) >>> 0;
     for (let id = 0; id < 18; id++) {
@@ -281,43 +335,42 @@ class BloodAudioEngine {
     }
     this.wasm.blood_free(sfxPtr, sfxMax * 4);
 
-    // Master BGM bus with warm high-shelf softening & smooth crossfade support
+    // Master BGM bus with smooth crossfade & gentle lowpass (opens to 18.5 kHz for 44.1 kHz studio OGGs)
     this.bgmMaster = this.ctx.createGain();
-    this.bgmMaster.gain.value = this.muted ? 0 : BGM_VOLUME;
-    const tone = this.ctx.createBiquadFilter();
-    tone.type = "lowpass";
-    tone.frequency.value = 9000;
-    this.bgmMaster.connect(tone);
-    tone.connect(this.ctx.destination);
+    this.bgmMaster.gain.value = this._targetBgmGain();
+    this.bgmTone = this.ctx.createBiquadFilter();
+    this.bgmTone.type = "lowpass";
+    this.bgmTone.frequency.value = 18500;
+    this.bgmMaster.connect(this.bgmTone);
+    this.bgmTone.connect(this.ctx.destination);
 
     this._startBgmWorker();
+    this._prefetchStudioSfx();
     this.ready = true;
     this.setTrack(this.overrideTrack >= 0 ? this.overrideTrack : 0);
   }
 
-  setTrack(trackId) {
-    const target = this.overrideTrack >= 0 ? this.overrideTrack : trackId;
-    if (!this.ready || target === this.activeTrack) return;
-    const buf = this._trackBuffer(target);
-    if (!buf) return;
+  _startBuffer(target, buf, isStudio, fadeSec = 1.35) {
     const now = this.ctx.currentTime;
+    if (this.bgmTone) {
+      this.bgmTone.frequency.setTargetAtTime(isStudio ? 18500 : 9000, now, 0.2);
+    }
 
-    // Fade out previous track smoothly over 1.35s
+    // Fade out previous track smoothly
     if (this.activeNode && this.activeGain) {
       const oldNode = this.activeNode;
       const oldGain = this.activeGain;
       try {
         oldGain.gain.cancelScheduledValues(now);
         oldGain.gain.setValueAtTime(oldGain.gain.value, now);
-        oldGain.gain.linearRampToValueAtTime(0.0001, now + 1.35);
-        oldNode.stop(now + 1.45);
+        oldGain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+        oldNode.stop(now + fadeSec + 0.1);
       } catch {}
     }
 
-    // Fade in new Blood-synthesized Xianxia track smoothly over 1.35s
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(1.0, now + 1.35);
+    g.gain.linearRampToValueAtTime(1.0, now + fadeSec);
     g.connect(this.bgmMaster);
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
@@ -327,6 +380,17 @@ class BloodAudioEngine {
     this.activeNode = src;
     this.activeGain = g;
     this.activeTrack = target;
+    this.activeIsStudio = isStudio;
+  }
+
+  setTrack(trackId) {
+    const target = this.overrideTrack >= 0 ? this.overrideTrack : trackId;
+    if (!this.ready) return;
+    if (target === this.activeTrack && this.activeIsStudio) return;
+    const picked = this._trackBuffer(target);
+    if (!picked) return;
+    if (target === this.activeTrack && !picked.isStudio) return;
+    this._startBuffer(target, picked.buf, picked.isStudio, target === this.activeTrack ? 0.85 : 1.35);
   }
 
   setOverride(trackId) {
@@ -334,12 +398,29 @@ class BloodAudioEngine {
     if (this.ready && trackId >= 0) this.setTrack(trackId);
   }
 
+  setDuck(ducked) {
+    this.ducked = Boolean(ducked);
+    if (this.bgmMaster && this.ctx) {
+      this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), this.ctx.currentTime, 0.14);
+    }
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     if (this.bgmMaster && this.ctx) {
-      this.bgmMaster.gain.setTargetAtTime(this.muted ? 0 : BGM_VOLUME, this.ctx.currentTime, 0.08);
+      this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), this.ctx.currentTime, 0.08);
     }
     return this.muted;
+  }
+
+  getStudioStatus() {
+    return {
+      ready: this.ready,
+      activeTrack: this.activeTrack,
+      activeIsStudio: this.activeIsStudio,
+      studioBgmLoaded: Array.from(this.studioBgmBuffers.keys()).sort((a, b) => a - b),
+      studioSfxLoaded: Array.from(this.studioSfxBuffers.keys()).sort((a, b) => a - b),
+    };
   }
 
   playMask(mask) {
@@ -367,7 +448,7 @@ class BloodAudioEngine {
     ];
     for (const [bit, id, vol] of map) {
       if ((mask & bit) !== 0) {
-        const b = this.sfxBuffers.get(id);
+        const b = this.studioSfxBuffers.get(id) || this.sfxBuffers.get(id);
         if (!b) continue;
         const src = this.ctx.createBufferSource();
         src.buffer = b;
@@ -430,6 +511,27 @@ async function boot() {
   wasm.blood_free(vertPtr, maxVertFloats * 4);
   wasm.blood_free(idxPtr, maxIndices * 4);
   wasm.blood_free(cntPtr, 8);
+
+  // Kick off async loading of bloodshot-baked hero artifact GLBs, seamless PBR maps & physical skies!
+  const studioBoot = renderer.initStudioAssets("./assets");
+  const FILM_STOCK_KEY = "fanren_film_stock_v1";
+  const FILM_STOCK_NAMES = ["AgX 國漫電影", "水墨丹青", "經典 ACES"];
+  const applyFilmStock = (stockIdx, persist = true) => {
+    const s = Math.max(0, Math.min(2, Math.round(stockIdx || 0)));
+    renderer.setFilmStock(s);
+    document.querySelectorAll("[data-film-stock]").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.filmStock) === s);
+    });
+    if (persist) {
+      try { localStorage.setItem(FILM_STOCK_KEY, String(s)); } catch {}
+    }
+  };
+  try {
+    const savedStock = localStorage.getItem(FILM_STOCK_KEY);
+    applyFilmStock(savedStock !== null ? Number(savedStock) : 0, false);
+  } catch {
+    applyFilmStock(0, false);
+  }
 
   const HEADER_FLOATS = 64;
   const INST_FLOATS = 960 * 28;
@@ -643,6 +745,8 @@ async function boot() {
   const anyOverlayOrModalOpen = () => {
     const titleOpen = document.getElementById("title-overlay").classList.contains("visible");
     const endOpen = document.getElementById("end-overlay").classList.contains("visible");
+    const cinemaEl = document.getElementById("cinema-overlay");
+    const cinemaOpen = Boolean(cinemaEl && !cinemaEl.classList.contains("hidden"));
     const helpOpen = !document.getElementById("help-modal").classList.contains("hidden");
     const vrmOpen = !document.getElementById("vrm-modal").classList.contains("hidden");
     const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
@@ -651,7 +755,7 @@ async function boot() {
     const p2pOpen = !p2pModal.classList.contains("hidden");
     const pvpRes = document.getElementById("pvp-result");
     const pvpResOpen = Boolean(pvpRes && !pvpRes.classList.contains("hidden"));
-    return titleOpen || endOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen || pvpResOpen;
+    return titleOpen || endOpen || cinemaOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen || pvpResOpen;
   };
   const syncFullscreenUi = () => {
     const fs = isFullscreen();
@@ -746,6 +850,14 @@ async function boot() {
 
   window.addEventListener("keydown", (e) => {
     if (isTypingField(e.target)) return;
+    const cinemaEl = document.getElementById("cinema-overlay");
+    if (cinemaEl && !cinemaEl.classList.contains("hidden")) {
+      if (e.code === "Escape" || e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        closeCutscene();
+      }
+      return;
+    }
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
@@ -1074,9 +1186,130 @@ async function boot() {
       }
     });
   }
+  // Milestone 2: Bloodshot Path-Traced Title Backdrop & Fullscreen Skippable Cutscene Player
+  const CINEMAS = {
+    opening: {
+      src: "./assets/cinema/title_opening.webm",
+      tag: "BLOODSHOT PATH-TRACED · 開篇仙景",
+      title: "黃楓血禁 · 仙途初啟",
+      sub: "虛天鼎鎮壇，掌天瓶凌空，青竹蜂雲劍陣護道",
+      muted: true,
+      ink: [0.06, 0.32, 0.28],
+    },
+    breakthrough: {
+      src: "./assets/cinema/breakthrough_ascension.webm",
+      tag: "BLOODSHOT PATH-TRACED · 破境渡劫",
+      title: "破境渡劫 · 飛升大道",
+      sub: "十二青竹劍陣沖霄，掌天瓶引九霄天光淬鍊元神",
+      muted: false,
+      ink: [0.46, 0.34, 0.08],
+    },
+    sovereign: {
+      src: "./assets/cinema/sovereign_climax.webm",
+      tag: "BLOODSHOT PATH-TRACED · 秘境魔尊",
+      title: "秘境魔尊 · 劍斬蒼穹",
+      sub: "赤金劍影橫空破煞，古修洞府寶箱與虛天鼎共鳴",
+      muted: false,
+      ink: [0.42, 0.06, 0.12],
+    },
+  };
+  const titleCinemaBg = document.getElementById("title-cinema-bg");
+  const cinemaOverlay = document.getElementById("cinema-overlay");
+  const cinemaVideo = document.getElementById("cinema-video");
+  const cinemaTagEl = document.getElementById("cinema-tag");
+  const cinemaTitleEl = document.getElementById("cinema-title");
+  const cinemaSubEl = document.getElementById("cinema-sub");
+  const cinemaProgressEl = document.getElementById("cinema-progress-fill");
+  const btnCinemaSkip = document.getElementById("btn-cinema-skip");
+  let activeCinemaId = null;
+  const playedBreakthroughCutscenes = new Set();
+  let playedSovereignCutscene = false;
+
+  if (titleCinemaBg) {
+    const markTitleBgReady = () => titleCinemaBg.classList.add("ready");
+    titleCinemaBg.addEventListener("loadeddata", markTitleBgReady);
+    titleCinemaBg.addEventListener("canplay", markTitleBgReady);
+    // Attach lazily AFTER WebGL2 + Blood WASM boot so video decode never competes with engine init
+    setTimeout(() => {
+      if (!document.getElementById("title-overlay").classList.contains("visible")) return;
+      titleCinemaBg.src = "./assets/cinema/title_opening.webm";
+      const p = titleCinemaBg.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }, 180);
+  }
+  const pauseTitleBackdrop = () => {
+    if (titleCinemaBg && !titleCinemaBg.paused) {
+      try { titleCinemaBg.pause(); } catch {}
+    }
+  };
+  const closeCutscene = () => {
+    if (!cinemaOverlay || cinemaOverlay.classList.contains("hidden")) return;
+    const prev = CINEMAS[activeCinemaId];
+    activeCinemaId = null;
+    if (cinemaVideo) {
+      try { cinemaVideo.pause(); } catch {}
+      cinemaVideo.removeAttribute("src");
+      try { cinemaVideo.load(); } catch {}
+    }
+    if (cinemaProgressEl) cinemaProgressEl.style.width = "0%";
+    cinemaOverlay.classList.add("hidden");
+    audio.setDuck(false);
+    if (prev && prev.ink) {
+      renderer.triggerInkPulse(prev.ink[0], prev.ink[1], prev.ink[2], 0.85);
+    }
+    syncFpsUi();
+  };
+  const playCutscene = (id) => {
+    const cfg = CINEMAS[id];
+    if (!cfg || !cinemaOverlay || !cinemaVideo) return false;
+    closeAllModals();
+    exitFpsPointerLock();
+    activeCinemaId = id;
+    if (cinemaTagEl) cinemaTagEl.textContent = cfg.tag;
+    if (cinemaTitleEl) cinemaTitleEl.textContent = cfg.title;
+    if (cinemaSubEl) cinemaSubEl.textContent = cfg.sub;
+    if (cinemaProgressEl) cinemaProgressEl.style.width = "0%";
+    cinemaVideo.muted = Boolean(cfg.muted || audio.muted);
+    cinemaVideo.loop = false;
+    cinemaVideo.src = cfg.src;
+    cinemaVideo.currentTime = 0;
+    cinemaOverlay.classList.remove("hidden");
+    if (!cfg.muted) audio.setDuck(true);
+    syncFpsUi();
+    const playPromise = cinemaVideo.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        // Autoplay with audio blocked -> retry muted cleanly so the visual still plays!
+        cinemaVideo.muted = true;
+        const p2 = cinemaVideo.play();
+        if (p2 && typeof p2.catch === "function") p2.catch(() => {});
+      });
+    }
+    return true;
+  };
+  if (cinemaVideo) {
+    cinemaVideo.addEventListener("timeupdate", () => {
+      if (!cinemaProgressEl || !cinemaVideo.duration || !isFinite(cinemaVideo.duration)) return;
+      const pct = Math.min(100, Math.max(0, (cinemaVideo.currentTime / cinemaVideo.duration) * 100));
+      cinemaProgressEl.style.width = `${pct.toFixed(1)}%`;
+    });
+    cinemaVideo.addEventListener("ended", () => closeCutscene());
+    cinemaVideo.addEventListener("error", () => {
+      if (activeCinemaId) closeCutscene();
+    });
+    cinemaVideo.addEventListener("click", () => closeCutscene());
+  }
+  if (btnCinemaSkip) {
+    btnCinemaSkip.addEventListener("click", (e) => {
+      e.stopPropagation();
+      closeCutscene();
+    });
+  }
+
   document.getElementById("btn-start").addEventListener("click", () => {
     audio.init();
     applyPendingSaveIfAny();
+    pauseTitleBackdrop();
     pulseMask |= IN_START_GAME;
     document.getElementById("title-overlay").classList.remove("visible");
     if (isDesktopMode()) {
@@ -1089,6 +1322,7 @@ async function boot() {
     btnStartNew.addEventListener("click", () => {
       audio.init();
       clearSavedProgress();
+      pauseTitleBackdrop();
       wasm.fanren_init(worldPtr, (Date.now() & 0xffffffff) >>> 0, 1);
       refreshTitleSaveBanner();
       document.getElementById("title-overlay").classList.remove("visible");
@@ -1098,6 +1332,7 @@ async function boot() {
   }
   document.getElementById("btn-start-p2p").addEventListener("click", () => {
     audio.init();
+    pauseTitleBackdrop();
     pulseMask |= IN_START_GAME;
     document.getElementById("title-overlay").classList.remove("visible");
     closeAllModals();
@@ -1166,6 +1401,20 @@ async function boot() {
         const panel = document.getElementById(`pav-panel-${name}`);
         if (panel) panel.classList.toggle("hidden", name !== tab);
       }
+    });
+  });
+  document.querySelectorAll("[data-film-stock]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const s = Number(btn.dataset.filmStock);
+      applyFilmStock(s, true);
+      if (pavStatusEl) pavStatusEl.textContent = `🎞 已切換膠片色調：【${FILM_STOCK_NAMES[s] || "AgX"}】`;
+    });
+  });
+  document.querySelectorAll("[data-cinema-play]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      playCutscene(btn.dataset.cinemaPlay);
     });
   });
   document.querySelectorAll("[data-sky-pick]").forEach((btn) => {
@@ -1569,6 +1818,26 @@ async function boot() {
     interact: () => triggerWorldInteract(),
     setSkyPreset: (p) => (wasm.fanren_set_sky_preset ? (wasm.fanren_set_sky_preset(worldPtr, p >>> 0) >>> 0) : 0),
     setAuraStyle: (a) => (wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, a >>> 0) >>> 0) : 0),
+    setFilmStock: (s) => { applyFilmStock(s, false); return renderer.filmStock; },
+    triggerInkPulse: (kind = 0) => {
+      if (kind === 1) renderer.triggerInkPulse(0.42, 0.06, 0.12, 1.0); // Crimson Abyss / Boss Phase 2
+      else if (kind === 2) renderer.triggerInkPulse(0.46, 0.34, 0.08, 1.0); // Sovereign Gold Breakthrough
+      else renderer.triggerInkPulse(0.06, 0.32, 0.28, 1.0); // Jade-Ink Teleport
+    },
+    studioReady: () => studioBoot,
+    playCutscene: (id = "breakthrough") => playCutscene(id),
+    closeCutscene: () => closeCutscene(),
+    getCinemaState: () => ({
+      open: Boolean(cinemaOverlay && !cinemaOverlay.classList.contains("hidden")),
+      currentId: activeCinemaId,
+      paused: cinemaVideo ? cinemaVideo.paused : true,
+      readyState: cinemaVideo ? cinemaVideo.readyState : 0,
+      currentTime: cinemaVideo ? cinemaVideo.currentTime : 0,
+      duration: cinemaVideo ? (cinemaVideo.duration || 0) : 0,
+      titleBgReadyState: titleCinemaBg ? titleCinemaBg.readyState : 0,
+      titleBgPlaying: Boolean(titleCinemaBg && !titleCinemaBg.paused && titleCinemaBg.readyState >= 2),
+    }),
+    getStudioAudioStatus: () => audio.getStudioStatus(),
     closeModals: () => { closeAllModals(); syncFpsUi(); },
     audioEngine: audio,
     p2p,
@@ -2571,6 +2840,33 @@ async function boot() {
     }
 
     audio.playMask(Math.round(hud[29]));
+    // Trigger bloodshot InkWater calligraphic pulse on Zone Teleport, Boss Phase 2 Enrage & Realm Breakthrough!
+    const realmNow = Math.round(hud[7] || 0);
+    const bossP2Now = (hud[36] > 0.5 && (hud[174] || 0) >= 1.5);
+    if (window._prevInkZone !== undefined && curZone !== window._prevInkZone) {
+      if (curZone === 2) renderer.triggerInkPulse(0.42, 0.06, 0.12, 0.95);
+      else if (curZone === 3) renderer.triggerInkPulse(0.42, 0.32, 0.08, 0.95);
+      else renderer.triggerInkPulse(0.06, 0.32, 0.30, 0.95);
+    }
+    if (window._prevInkRealm !== undefined && realmNow > window._prevInkRealm) {
+      renderer.triggerInkPulse(0.48, 0.36, 0.08, 1.0);
+      // Auto-play skippable Breakthrough Ascension cinematic on major realm leaps (結丹 / 元嬰 / 化神)
+      if ((realmNow === 5 || realmNow === 7 || realmNow === 9) && !playedBreakthroughCutscenes.has(realmNow)) {
+        playedBreakthroughCutscenes.add(realmNow);
+        playCutscene("breakthrough");
+      }
+    }
+    if (bossP2Now && !window._prevInkBossP2) {
+      renderer.triggerInkPulse(0.48, 0.06, 0.10, 1.0);
+      if (!playedSovereignCutscene && !p2p.isConnected) {
+        playedSovereignCutscene = true;
+        playCutscene("sovereign");
+      }
+    }
+    window._prevInkZone = curZone;
+    window._prevInkRealm = realmNow;
+    window._prevInkBossP2 = bossP2Now;
+
     renderer.render(header, instances, particles, lights, {
       flying: hud[11] > 0.5,
       meditating: hud[12] > 0.5,
@@ -2581,6 +2877,9 @@ async function boot() {
       castSkill: Math.round(hud[160] || 0),
       castProgress: hud[161] || 0,
       attackSeq: Math.round(hud[162] || 0),
+      dayPhase: hud[187] || 0.56,
+      rain: hud[189] || 0.0,
+      zone: curZone,
     }, p2p.isConnected ? p2p.getRemoteVrmState() : null);
     renderCombatOverlay(header, hud, enemiesHud, enemyHudCount, combatEvents, combatEvCount, dt);
     updateHud(hud);

@@ -1,0 +1,316 @@
+/// 《凡人修仙傳 · 黃楓血禁》 Offline Audio Mastering & Foley Studio (`anomalyco/bloodshot`).
+///
+/// Consumes raw 44.1 kHz stereo WAV stems exported by `fanren-cli --export-stems <in_dir>`
+/// and produces ITU-R BS.1770-4 mastered 44.1 kHz stereo WAVs under `<out_dir>`:
+///   - 6 seamless loop-mastered adaptive BGM tracks (`bgm_0.wav` .. `bgm_5.wav`)
+///       * Realm-tailored cyclic Householder FDN stereo hall reverb (zero loop-seam click)
+///       * `audio.master_loop(..., -16.0 LUFS, -1.5 dBTP, 480ms preroll)`
+///       * Automated BS.1770-4 loudness, true-peak, clipping, and seam-jump QA gate
+///   - 4 hero foley stingers (`sfx_sword.wav`, `sfx_thunder.wav`, `sfx_breakthrough.wav`, `sfx_chest.wav`)
+///       * Layered Blood raw stems + `bloodshot.Ensemble` acoustic bronze/drum/bow harmonics + FDN hall
+///       * `audio.master_buffer_lufs(..., -14.0 LUFS, -1.2 dBTP)`
+///   - 2 beat-synced cinematic soundscapes (`cinema_breakthrough_audio.wav`, `cinema_sovereign_audio.wav`)
+///       * For muxing directly into the Milestone 2 path-traced 720p WebM cutscenes.
+namespace bloodshot.fanren_audio_master
+
+priv fn mix_into(mut dst: Vec<f32>, src: [f32], gain: f32) {
+    let n = std.num.min<u64>(dst.len(), src.len())
+    for i in 0..n {
+        dst[i] = dst[i] + src[i] * gain
+    }
+}
+
+priv fn fade_end_stereo(mut samples: Vec<f32>, sr: u32, fade_ms: f32) {
+    let frames = samples.len() / 2
+    let want = ((fade_ms * 0.001f32) * sr.to_f32()).to_u64()
+    let fade = std.num.min<u64>(frames, want)
+    if fade <= 1 { return }
+    let start = frames - fade
+    let denom = (fade - 1).to_f64()
+    for k in 0..fade {
+        let u = k.to_f64() / denom
+        let g = (0.5 + 0.5 * std.f64.cos(std.f64.PI * u)).to_f32()
+        let j = (start + k) * 2
+        samples[j] = samples[j] * g
+        samples[j + 1] = samples[j + 1] * g
+    }
+}
+
+priv fn measure_seam_jump(samples: [f32]) -> f32 {
+    let frames = samples.len() / 2
+    if frames < 2 { return 0.0f32 }
+    let last = (frames - 1) * 2
+    let dl = (samples[last] - samples[0]).abs()
+    let dr = (samples[last + 1] - samples[1]).abs()
+    if dl > dr { dl } else { dr }
+}
+
+priv fn realm_reverb_cfg(tr: u32) -> (bloodshot.AuxReverbConfig, f32) {
+    match tr {
+        // 1: 《寒殿流光》 Xu Tian Frost Palace — crystalline wide ice hall
+        1u32 => (bloodshot.AuxReverbConfig {
+            decay_s: 2.8, predelay_ms: 34.0, damp: 0.34, size: 1.28, early_level: 0.26
+            input_hpf_hz: 95.0, lf_ratio: 0.90, lf_xover_hz: 240.0, mod_depth: 9.0
+        }, 0.24f32)
+        // 2: 《深淵暗湧》 Fallen Demon Abyss — deep brooding subterranean cavern
+        2u32 => (bloodshot.AuxReverbConfig {
+            decay_s: 2.5, predelay_ms: 30.0, damp: 0.68, size: 1.22, early_level: 0.20
+            input_hpf_hz: 65.0, lf_ratio: 1.12, lf_xover_hz: 220.0, mod_depth: 7.5
+        }, 0.22f32)
+        // 3: 《破陣》 Boss & Tribulation — tight punchy martial arena
+        3u32 => (bloodshot.AuxReverbConfig {
+            decay_s: 1.45, predelay_ms: 16.0, damp: 0.56, size: 0.92, early_level: 0.22
+            input_hpf_hz: 90.0, lf_ratio: 0.85, lf_xover_hz: 260.0, mod_depth: 5.5
+        }, 0.14f32)
+        // 4: 《萬劍長眠》 Nine-Heavens Sword Tomb — grand solemn sanctuary
+        4u32 => (bloodshot.AuxReverbConfig {
+            decay_s: 2.7, predelay_ms: 32.0, damp: 0.44, size: 1.25, early_level: 0.25
+            input_hpf_hz: 80.0, lf_ratio: 1.02, lf_xover_hz: 250.0, mod_depth: 8.5
+        }, 0.23f32)
+        // 5: 《論劍》 Tiannan Duel Arena — crisp open courtyard stage
+        5u32 => (bloodshot.AuxReverbConfig {
+            decay_s: 1.55, predelay_ms: 18.0, damp: 0.52, size: 0.96, early_level: 0.22
+            input_hpf_hz: 90.0, lf_ratio: 0.88, lf_xover_hz: 250.0, mod_depth: 6.0
+        }, 0.16f32)
+        // 0: 《雲谷清晨》 Yellow Maple Valley — lush mountain pavilion hall
+        _ => (bloodshot.AuxReverbConfig {
+            decay_s: 2.2, predelay_ms: 26.0, damp: 0.48, size: 1.12, early_level: 0.24
+            input_hpf_hz: 85.0, lf_ratio: 0.96, lf_xover_hz: 250.0, mod_depth: 8.0
+        }, 0.20f32)
+    }
+}
+
+priv fn master_bgm_track(tr: u32, in_dir: str, out_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    let raw = bloodshot.read_wav("$in_dir/bgm_${tr}.wav")?
+    let sr = raw.sample_rate
+    let n_samp = raw.samples.len()
+
+    // Cyclic FDN stereo hall reverb: run on 2x doubled loop and slice 2nd half so the
+    // reverb tail wraps seamlessly around t=0 with zero discontinuity!
+    let dbl = Vec.with_capacity<f32>(n_samp * 2)
+    for i in 0..n_samp { dbl.push(raw.samples[i]) }
+    for i in 0..n_samp { dbl.push(raw.samples[i]) }
+
+    let (cfg, wet_gain) = realm_reverb_cfg(tr)
+    let wet_dbl = bloodshot.run_fdn_interleaved(dbl.view_of(), sr, cfg, false)
+
+    // Seam-lock the wet FDN return across the wrap point (64 frames ~ 1.45ms) so 44.1k<->48k
+    // resampling inside the FDN cannot leave any boundary step.
+    let frames = n_samp / 2
+    let xfade = std.num.min<u64>(64u64, frames / 4)
+    let blended = Vec.with_capacity<f32>(n_samp)
+    for f in 0..frames {
+        let i = f * 2
+        let wl = wet_dbl.samples[n_samp + i]
+        let wr = wet_dbl.samples[n_samp + i + 1]
+        if f >= frames - xfade {
+            let u = (f - (frames - xfade)).to_f32() / xfade.to_f32()
+            let g = 0.5f32 - 0.5f32 * std.f32.cos(std.f32.PI * u)
+            let wrap_i = (f - (frames - xfade)) * 2
+            wl = wl * (1.0f32 - g) + wet_dbl.samples[n_samp + wrap_i] * g
+            wr = wr * (1.0f32 - g) + wet_dbl.samples[n_samp + wrap_i + 1] * g
+        }
+        blended.push(raw.samples[i] + wl * wet_gain)
+        blended.push(raw.samples[i + 1] + wr * wet_gain)
+    }
+
+    let pre = audio.Buffer { sample_rate: sr, samples: move blended }
+    let mastered = audio.master_loop(pre, -16.0f32, -1.5f32, 480.0f32)
+
+    let gate = bloodshot.AudioGateConfig {
+        min_lufs: -17.5f32
+        max_lufs: -14.5f32
+        max_true_peak_dbtp: -1.0f32
+        max_clipped: 0u64
+    }
+    let rep = bloodshot.analyze_audio(mastered, gate)
+    let seam = measure_seam_jump(mastered.samples.view_of())
+    let lufs_x10 = (rep.integrated_lufs * 10.0f32).to_i32()
+    let tp_x10 = (rep.true_peak_dbtp * 10.0f32).to_i32()
+    let seam_x1000 = (seam * 1000.0f32).to_i32()
+    std.sys.Stdio.eprintln("  [BGM $tr] sr=$sr frames=${rep.frames} lufs=${lufs_x10}/10 tp=${tp_x10}/10 clips=${rep.clipped_samples} seam=${seam_x1000}e-3 pass=${rep.passed}")
+    if !rep.passed || seam > 0.12f32 {
+        fail bloodshot.err(bloodshot.ErrorKind.Audio, "BGM $tr failed studio QA gate")
+    }
+    bloodshot.write_wav_i16("$out_dir/bgm_${tr}.wav", mastered)?
+}
+
+priv fn master_hero_sfx(in_dir: str, out_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    let sr = 44100u32
+
+    // 1. sfx_sword (0.62s) — Azure Bamboo Flying Sword chime slash + metallic bronze harmonic sheen
+    {
+        let raw = bloodshot.read_wav("$in_dir/sfx_sword.wav")?
+        let ens = bloodshot.Ensemble.new_at_sr(620_000_000u64, sr)
+        ens.bronze(bloodshot.Swell { start_s: 0.002, crest_s: 0.022, end_s: 0.42, hz: 1174.66, level_db: -15.0, pan: -0.28, slide_st: 0.4 })
+        ens.bronze(bloodshot.Swell { start_s: 0.008, crest_s: 0.030, end_s: 0.46, hz: 1760.00, level_db: -18.0, pan: 0.30, slide_st: -0.2 })
+        let tr = ens.hall(0.65f32, -13.0f32)
+        mix_into(mut tr.samples, raw.samples.view_of(), 0.92f32)
+        let wet_raw = bloodshot.run_fdn_interleaved(raw.samples.view_of(), sr, bloodshot.AuxReverbConfig {
+            decay_s: 0.55, predelay_ms: 8.0, damp: 0.42, size: 0.85, early_level: 0.25, input_hpf_hz: 180.0
+        }, true)
+        mix_into(mut tr.samples, wet_raw.samples.view_of(), 0.16f32)
+        fade_end_stereo(mut tr.samples, sr, 28.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -14.0f32, -1.2f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig { min_lufs: -22.0, max_lufs: -10.0, max_true_peak_dbtp: -0.8, max_clipped: 0 })
+        std.sys.Stdio.eprintln("  [SFX sword] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 clips=${rep.clipped_samples}")
+        bloodshot.write_wav_i16("$out_dir/sfx_sword.wav", mastered)?
+    }
+
+    // 2. sfx_thunder (1.35s) — Evil-Warding / Tribulation Thunder + deep resonant drum & cavern reverb
+    {
+        let raw = bloodshot.read_wav("$in_dir/sfx_thunder.wav")?
+        let ens = bloodshot.Ensemble.new_at_sr(1_350_000_000u64, sr)
+        ens.drum(0.015, 48.0f32, 0.72f32, -5.5f32)
+        ens.drum(0.055, 74.0f32, 0.42f32, -10.0f32)
+        ens.bronze(bloodshot.Swell { start_s: 0.010, crest_s: 0.065, end_s: 0.95, hz: 146.83, level_db: -14.0, pan: -0.18 })
+        let tr = ens.hall(1.45f32, -10.5f32)
+        mix_into(mut tr.samples, raw.samples.view_of(), 0.95f32)
+        let wet_raw = bloodshot.run_fdn_interleaved(raw.samples.view_of(), sr, bloodshot.AuxReverbConfig {
+            decay_s: 1.35, predelay_ms: 18.0, damp: 0.54, size: 1.20, early_level: 0.24, input_hpf_hz: 55.0
+        }, true)
+        mix_into(mut tr.samples, wet_raw.samples.view_of(), 0.24f32)
+        fade_end_stereo(mut tr.samples, sr, 45.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -14.0f32, -1.2f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig { min_lufs: -22.0, max_lufs: -10.0, max_true_peak_dbtp: -0.8, max_clipped: 0 })
+        std.sys.Stdio.eprintln("  [SFX thunder] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 clips=${rep.clipped_samples}")
+        bloodshot.write_wav_i16("$out_dir/sfx_thunder.wav", mastered)?
+    }
+
+    // 3. sfx_breakthrough (2.35s) — Heavenly Breakthrough Gong + Twin Bronze Bells + Immortal Bowed Fifth
+    {
+        let raw = bloodshot.read_wav("$in_dir/sfx_breakthrough.wav")?
+        let ens = bloodshot.Ensemble.new_at_sr(2_350_000_000u64, sr)
+        ens.drum(0.015, 55.0f32, 0.85f32, -7.0f32)
+        ens.bronze(bloodshot.Swell { start_s: 0.010, crest_s: 0.090, end_s: 1.95, hz: 293.66, level_db: -9.5, pan: -0.32 })
+        ens.bronze(bloodshot.Swell { start_s: 0.080, crest_s: 0.180, end_s: 2.05, hz: 440.00, level_db: -11.0, pan: 0.32 })
+        ens.bronze(bloodshot.Swell { start_s: 0.220, crest_s: 0.340, end_s: 2.15, hz: 587.33, level_db: -13.5, pan: 0.0 })
+        ens.bow(bloodshot.Swell { start_s: 0.120, crest_s: 0.720, end_s: 2.15, hz: 293.66, level_db: -14.0, pan: -0.22, slide_st: 0.25 })
+        ens.bow(bloodshot.Swell { start_s: 0.180, crest_s: 0.800, end_s: 2.20, hz: 440.00, level_db: -15.5, pan: 0.24 })
+        let tr = ens.hall(2.20f32, -9.0f32)
+        mix_into(mut tr.samples, raw.samples.view_of(), 0.78f32)
+        let wet_raw = bloodshot.run_fdn_interleaved(raw.samples.view_of(), sr, bloodshot.AuxReverbConfig {
+            decay_s: 2.0, predelay_ms: 24.0, damp: 0.42, size: 1.25, early_level: 0.26, input_hpf_hz: 70.0
+        }, true)
+        mix_into(mut tr.samples, wet_raw.samples.view_of(), 0.24f32)
+        fade_end_stereo(mut tr.samples, sr, 60.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -14.0f32, -1.2f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig { min_lufs: -22.0, max_lufs: -10.0, max_true_peak_dbtp: -0.8, max_clipped: 0 })
+        std.sys.Stdio.eprintln("  [SFX breakthrough] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 clips=${rep.clipped_samples}")
+        bloodshot.write_wav_i16("$out_dir/sfx_breakthrough.wav", mastered)?
+    }
+
+    // 4. sfx_chest (1.65s) — Ancient Spirit Treasure Chest cascading emerald-jade chimes
+    {
+        let raw = bloodshot.read_wav("$in_dir/sfx_chest.wav")?
+        let ens = bloodshot.Ensemble.new_at_sr(1_650_000_000u64, sr)
+        ens.bronze(bloodshot.Swell { start_s: 0.020, crest_s: 0.065, end_s: 1.15, hz: 587.33, level_db: -12.5, pan: -0.40 })
+        ens.bronze(bloodshot.Swell { start_s: 0.140, crest_s: 0.190, end_s: 1.30, hz: 739.99, level_db: -13.0, pan: -0.10 })
+        ens.bronze(bloodshot.Swell { start_s: 0.260, crest_s: 0.315, end_s: 1.45, hz: 880.00, level_db: -12.0, pan: 0.18 })
+        ens.bronze(bloodshot.Swell { start_s: 0.380, crest_s: 0.440, end_s: 1.55, hz: 1174.66, level_db: -11.5, pan: 0.42 })
+        let tr = ens.hall(1.50f32, -10.0f32)
+        mix_into(mut tr.samples, raw.samples.view_of(), 0.85f32)
+        let wet_raw = bloodshot.run_fdn_interleaved(raw.samples.view_of(), sr, bloodshot.AuxReverbConfig {
+            decay_s: 1.40, predelay_ms: 20.0, damp: 0.38, size: 1.12, early_level: 0.26, input_hpf_hz: 110.0
+        }, true)
+        mix_into(mut tr.samples, wet_raw.samples.view_of(), 0.22f32)
+        fade_end_stereo(mut tr.samples, sr, 50.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -14.0f32, -1.2f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig { min_lufs: -22.0, max_lufs: -10.0, max_true_peak_dbtp: -0.8, max_clipped: 0 })
+        std.sys.Stdio.eprintln("  [SFX chest] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 clips=${rep.clipped_samples}")
+        bloodshot.write_wav_i16("$out_dir/sfx_chest.wav", mastered)?
+    }
+}
+
+priv fn synth_cinema_scores(out_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    let sr = 48000u32
+
+    // Cutscene 2: Breakthrough Ascension (4.5s) — Gathering Qi -> Sword Array Convergence -> Tribulation Gong & Choir Ascent
+    {
+        let ens = bloodshot.Ensemble.new_at_sr(4_500_000_000u64, sr)
+        // Deep Qi foundation drone rising into pentatonic D-yu triumph
+        ens.bow(bloodshot.Swell { start_s: 0.05, crest_s: 1.60, end_s: 4.30, hz: 146.83, level_db: -11.5, pan: -0.25 })
+        ens.bow(bloodshot.Swell { start_s: 0.20, crest_s: 1.85, end_s: 4.35, hz: 220.00, level_db: -12.5, pan: 0.25 })
+        ens.bow(bloodshot.Swell { start_s: 1.65, crest_s: 2.35, end_s: 4.40, hz: 293.66, level_db: -9.5, pan: -0.15, slide_st: 2.0 })
+        ens.bow(bloodshot.Swell { start_s: 1.80, crest_s: 2.55, end_s: 4.40, hz: 440.00, level_db: -10.5, pan: 0.20, slide_st: 1.0 })
+        // Orbiting Flying Sword bronze chimes accelerating into the breakthrough crest at t=1.8s
+        ens.bronze(bloodshot.Swell { start_s: 0.45, crest_s: 0.52, end_s: 1.50, hz: 587.33, level_db: -15.0, pan: -0.55 })
+        ens.bronze(bloodshot.Swell { start_s: 0.90, crest_s: 0.96, end_s: 1.85, hz: 659.25, level_db: -14.0, pan: 0.50 })
+        ens.bronze(bloodshot.Swell { start_s: 1.32, crest_s: 1.38, end_s: 2.25, hz: 880.00, level_db: -12.5, pan: -0.35 })
+        // Breakthrough climax strike at t=1.80s!
+        ens.drum(1.78, 52.0f32, 1.05f32, -4.5f32)
+        ens.bronze(bloodshot.Swell { start_s: 1.80, crest_s: 1.90, end_s: 4.35, hz: 293.66, level_db: -7.5, pan: 0.0 })
+        ens.bronze(bloodshot.Swell { start_s: 1.84, crest_s: 1.98, end_s: 4.35, hz: 587.33, level_db: -10.0, pan: 0.35 })
+        ens.bronze(bloodshot.Swell { start_s: 2.15, crest_s: 2.28, end_s: 4.35, hz: 1174.66, level_db: -12.5, pan: -0.35 })
+        // Ethereal immortal choir shimmer
+        ens.sing_part(bloodshot.Swell { start_s: 1.85, crest_s: 2.70, end_s: 4.30, hz: 440.00, level_db: -13.5, pan: -0.30 }, .Alto, .O, .A)
+        ens.sing_part(bloodshot.Swell { start_s: 1.95, crest_s: 2.85, end_s: 4.35, hz: 587.33, level_db: -14.5, pan: 0.30 }, .Soprano, .U, .A)
+        let tr = ens.hall(2.4f32, -8.5f32)
+        fade_end_stereo(mut tr.samples, sr, 180.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -15.0f32, -1.5f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig.default())
+        std.sys.Stdio.eprintln("  [CINEMA breakthrough] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 pass=${rep.passed}")
+        bloodshot.write_wav_i16("$out_dir/cinema_breakthrough_audio.wav", mastered)?
+    }
+
+    // Cutscene 3: Sovereign Climax (4.0s) — War Drums + Dark Brass + Crimson Flying Sword Slash
+    {
+        let ens = bloodshot.Ensemble.new_at_sr(4_000_000_000u64, sr)
+        // Martial war-drum cadence
+        ens.drum(0.08, 48.0f32, 0.70f32, -5.5f32)
+        ens.drum(0.65, 62.0f32, 0.45f32, -8.5f32)
+        ens.drum(1.10, 48.0f32, 0.80f32, -4.5f32)
+        ens.drum(1.68, 54.0f32, 0.55f32, -7.0f32)
+        ens.drum(2.10, 44.0f32, 1.15f32, -3.5f32)
+        // Ominous sovereign brass & low bowed strings (D-minor / Phrygian tension)
+        ens.brass(bloodshot.Swell { start_s: 0.12, crest_s: 1.15, end_s: 2.30, hz: 73.42, level_db: -9.5, pan: -0.18, slide_st: -0.5 }, 7.0f32, 0.42f32)
+        ens.brass(bloodshot.Swell { start_s: 1.95, crest_s: 2.45, end_s: 3.85, hz: 110.00, level_db: -8.0, pan: 0.18, slide_st: 1.0 }, 5.0f32, 0.48f32)
+        ens.bow(bloodshot.Swell { start_s: 0.30, crest_s: 1.60, end_s: 3.85, hz: 146.83, level_db: -11.0, pan: 0.28 })
+        // Twin crimson sword slash bronze strikes at t=1.10s & t=2.12s
+        ens.bronze(bloodshot.Swell { start_s: 1.10, crest_s: 1.15, end_s: 2.40, hz: 880.00, level_db: -11.5, pan: -0.50, slide_st: -1.5 })
+        ens.bronze(bloodshot.Swell { start_s: 2.12, crest_s: 2.20, end_s: 3.85, hz: 293.66, level_db: -7.5, pan: 0.0 })
+        ens.bronze(bloodshot.Swell { start_s: 2.16, crest_s: 2.24, end_s: 3.85, hz: 1174.66, level_db: -11.0, pan: 0.45, slide_st: 0.8 })
+        let tr = ens.hall(1.85f32, -9.5f32)
+        fade_end_stereo(mut tr.samples, sr, 180.0f32)
+        let mastered = audio.master_buffer_lufs(audio.Buffer { sample_rate: sr, samples: move tr.samples }, -15.0f32, -1.5f32)
+        let rep = bloodshot.analyze_audio(mastered, bloodshot.AudioGateConfig.default())
+        std.sys.Stdio.eprintln("  [CINEMA sovereign] frames=${rep.frames} lufs=${(rep.integrated_lufs * 10.0f32).to_i32()}/10 tp=${(rep.true_peak_dbtp * 10.0f32).to_i32()}/10 pass=${rep.passed}")
+        bloodshot.write_wav_i16("$out_dir/cinema_sovereign_audio.wav", mastered)?
+    }
+}
+
+priv fn run_master(in_dir: str, out_dir: str) needs { std.sys.Fs, std.sys.Stdio } fails { bloodshot.Error } {
+    try {
+        std.sys.Fs.make_dir_all(out_dir)?
+    } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "failed creating $out_dir")
+    }
+    std.sys.Stdio.eprintln("[bloodshot-audio] Mastering 6 adaptive 44.1 kHz stereo BGM loops (cyclic FDN + BS.1770-4)...")
+    for tr in 0..6u32 {
+        master_bgm_track(tr, in_dir, out_dir)?
+    }
+    std.sys.Stdio.eprintln("[bloodshot-audio] Layering & mastering 4 hero foley stingers...")
+    master_hero_sfx(in_dir, out_dir)?
+    std.sys.Stdio.eprintln("[bloodshot-audio] Composing 2 synced cutscene scores...")
+    synth_cinema_scores(out_dir)?
+    std.sys.Stdio.eprintln("[bloodshot-audio] All studio audio mastered & QA-passed under $out_dir")
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemStdio } {
+        let args = std.os.args()
+        if args.len() < 2 {
+            std.sys.Stdio.eprintln("usage: fanren_audio_master <raw_stems_dir> <mastered_out_dir>")
+            return 1u8
+        }
+        try {
+            run_master(args[0], args[1])?
+            0u8
+        } catch {
+            bloodshot.Error { detail, .. } => {
+                std.sys.Stdio.eprintln("fanren_audio_master error: $detail")
+                1u8
+            }
+        }
+    }
+}

@@ -5,6 +5,7 @@ deploy-site/
 dist/fanren-cli
 
 # Blood / OS / temporary artifacts
+.bloodshot-stage/
 target/
 .blood-cache/
 *.log

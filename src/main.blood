@@ -1,10 +1,120 @@
 namespace fanren
 
+priv fn push_u16_le(mut b: Vec<u8>, v: u16) {
+    b.push((v & 0xFFu16).to_u8())
+    b.push(((v >> 8) & 0xFFu16).to_u8())
+}
+
+priv fn push_u32_le(mut b: Vec<u8>, v: u32) {
+    b.push((v & 0xFFu32).to_u8())
+    b.push(((v >> 8) & 0xFFu32).to_u8())
+    b.push(((v >> 16) & 0xFFu32).to_u8())
+    b.push(((v >> 24) & 0xFFu32).to_u8())
+}
+
+priv fn push_tag(mut b: Vec<u8>, c0: u8, c1: u8, c2: u8, c3: u8) {
+    b.push(c0)
+    b.push(c1)
+    b.push(c2)
+    b.push(c3)
+}
+
+priv fn sample_to_i16(x: f32) -> u16 {
+    let clamped = clampf(x, -1.0f32, 1.0f32)
+    let scaled = if clamped >= 0.0f32 { clamped * 32767.0f32 + 0.5f32 } else { clamped * 32767.0f32 - 0.5f32 }
+    scaled.to_i32().to_u16()
+}
+
+priv fn write_wav_stereo(path: str, sr: u32, frames: u64, planar_lr: [f32], is_stereo: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let data_bytes = (frames * 4u64).to_u32()
+    let wav = Vec.with_capacity<u8>(44u64 + frames * 4u64)
+    push_tag(mut wav, 82u8, 73u8, 70u8, 70u8)  // "RIFF"
+    push_u32_le(mut wav, 36u32 + data_bytes)
+    push_tag(mut wav, 87u8, 65u8, 86u8, 69u8)  // "WAVE"
+    push_tag(mut wav, 102u8, 109u8, 116u8, 32u8) // "fmt "
+    push_u32_le(mut wav, 16u32)
+    push_u16_le(mut wav, 1u16)         // PCM
+    push_u16_le(mut wav, 2u16)         // stereo
+    push_u32_le(mut wav, sr)
+    push_u32_le(mut wav, sr * 4u32)    // byte rate
+    push_u16_le(mut wav, 4u16)         // block align
+    push_u16_le(mut wav, 16u16)        // bits per sample
+    push_tag(mut wav, 100u8, 97u8, 116u8, 97u8) // "data"
+    push_u32_le(mut wav, data_bytes)
+    for i in 0..frames {
+        let l = planar_lr[i]
+        let r = if is_stereo { planar_lr[i + frames] } else { l }
+        push_u16_le(mut wav, sample_to_i16(l))
+        push_u16_le(mut wav, sample_to_i16(r))
+    }
+    std.sys.Fs.write_atomic(path, wav.view_of())?
+}
+
+priv fn export_audio_stems(out_dir: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    try {
+        std.sys.Fs.make_dir_all(out_dir)?
+        let sr = 44100u32
+        let sr_f = sr.to_f32()
+        let out = std.bytes.Bytes.new()
+        out.push_str("Exporting 44.1 kHz studio stems to ")
+        out.push_str(out_dir)
+        out.push_str("\n")
+
+        // 6 adaptive BGM loops (planar stereo L+R, longest ~65.6s -> 68s * 4 channels)
+        let bgm_buf = Vec.filled<f32>(44100 * 68 * 4, 0.0)
+        for tr in 0..BGM_COUNT {
+            let frames = synth_bgm_track(tr, sr_f, mut bgm_buf)
+            if frames == 0u32 {
+                std.sys.Stdio.eprintln("fanren: bgm buffer too small for track")
+                return 1u8
+            }
+            let path = "$out_dir/bgm_${tr}.wav"
+            write_wav_stereo(path, sr, frames.to_u64(), bgm_buf.view_of(), true)?
+            out.push_str("  wrote ")
+            out.push_str(path)
+            out.push_str(" (frames=")
+            out.push_u64(frames.to_u64())
+            out.push_str(")\n")
+        }
+
+        // 4 hero foley SFX stems (id 0: Sword, id 2: Thunder, id 7: Breakthrough, id 16: Spirit Chest)
+        let sfx_buf = Vec.filled<f32>(44100 * 3, 0.0)
+        let hero_ids: [u32; 4] = [0u32, 2u32, 7u32, 16u32]
+        let hero_names: [str; 4] = ["sfx_sword", "sfx_thunder", "sfx_breakthrough", "sfx_chest"]
+        for k in 0..4u64 {
+            let id = hero_ids[k]
+            let frames = synth_sfx(id, sr_f, mut sfx_buf)
+            let path = "$out_dir/${hero_names[k]}.wav"
+            write_wav_stereo(path, sr, frames.to_u64(), sfx_buf.view_of(), false)?
+            out.push_str("  wrote ")
+            out.push_str(path)
+            out.push_str(" (frames=")
+            out.push_u64(frames.to_u64())
+            out.push_str(")\n")
+        }
+
+        std.sys.Stdio.write_out(out)?
+        0u8
+    } catch {
+        std.sys.IoError { .. } => {
+            std.sys.Stdio.eprintln("fanren: failed writing audio stems")
+            1u8
+        }
+    }
+}
+
 /// Native Blood CLI verifier & headless 3D simulation soak benchmark (`blood run`).
 /// Verifies all procedural 3D meshes, runs a 600-frame cultivation & combat simulation,
 /// checks audio synthesis, and prints world telemetry.
+/// Pass `--export-stems <dir>` to dump 44.1 kHz raw WAV stems for offline studio mastering.
 pub fn main() -> u8 {
     provide { std.sys.Host } {
+        let args = std.os.args()
+        for i in 0..args.len() {
+            if args[i] == "--export-stems" && i + 1 < args.len() {
+                return export_audio_stems(args[i + 1])
+            }
+        }
         let out = std.bytes.Bytes.new()
         out.push_str("=== 《凡人修仙傳 · 血色禁地》 Blood 3D Engine Diagnostics ===\n")
 

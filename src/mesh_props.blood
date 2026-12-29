@@ -1343,3 +1343,24 @@ pub fn build_spirit_chest_mesh(mut cur: MeshCursor, mut verts: [f32], mut indice
     add_box(mut cur, mut verts, mut indices, -0.64, 0.38, 0.0, 0.08, 0.14, 0.26, 0.90, 0.74, 0.30, 0.74)
     add_box(mut cur, mut verts, mut indices, 0.64, 0.38, 0.0, 0.08, 0.14, 0.26, 0.90, 0.74, 0.30, 0.74)
 }
+
+/// Procedural fallback for 虛天鼎 (Xutian Immortal Cauldron, MESH_CAULDRON = 52);
+/// upgraded automatically in WebGL2 by bloodshot's sculpted `xutian_cauldron.glb`.
+pub fn build_cauldron_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let stone = paint(0.54, 0.56, 0.54, 0.16)
+    let bronze = paint(0.22, 0.44, 0.38, 0.58)
+    let gold = paint(0.88, 0.68, 0.24, 0.72)
+    let glow = paint(0.32, 0.96, 0.80, 0.96)
+    add_frustum(mut cur, mut verts, mut indices, 0.0, 0.0, 0.0, 0.22, 0.74, 0.58, 8, true, true, stone.r, stone.g, stone.b, stone.mat)
+    add_lathe(
+        mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0,
+        [0.0, 0.46, 0.45, 0.54, 0.62, 0.84, 0.52, 1.16, 0.56, 1.24, 0.45, 1.20, 0.0, 0.92],
+        20, 0.0, 0.0, 0.0, bronze, bronze,
+    )
+    add_lathe(
+        mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0,
+        [0.48, 1.30, 0.34, 1.48, 0.14, 1.60, 0.0, 1.64],
+        18, 0.0, 0.0, 0.0, gold, bronze,
+    )
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 1.24, 0.0), vec3(0.30, 0.14, 0.30), 8, glow)
+}

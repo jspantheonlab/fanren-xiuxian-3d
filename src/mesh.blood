@@ -53,7 +53,8 @@ pub const MESH_DUNGEON_GRAND: u32 = 48
 pub const MESH_SPIRIT_CHEST: u32 = 49
 pub const MESH_NPC_NANGONG: u32 = 50
 pub const MESH_NPC_ELDER: u32 = 51
-pub const MESH_COUNT: u32 = 52
+pub const MESH_CAULDRON: u32 = 52
+pub const MESH_COUNT: u32 = 53
 
 pub const VERT_FLOATS: u64 = 12
 
@@ -1082,6 +1083,7 @@ pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_co
         49 => build_spirit_chest_mesh(mut cur, mut verts, mut indices),
         50 => build_wraith_mesh(mut cur, mut verts, mut indices),
         51 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
+        52 => build_cauldron_mesh(mut cur, mut verts, mut indices),
         _ => return 0u32,
     }
     if out_counts.len() >= 2 {
