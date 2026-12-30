@@ -1,11 +1,13 @@
 /// 《凡人修仙傳 · 黃楓血禁》 Offline Studio Asset Generator built on `anomalyco/bloodshot`.
 ///
 /// Generates all Milestone 1 static assets in pure Blood (zero GPU required):
-///   1. Four sculpted multi-material PBR `.glb` hero artifacts:
-///        - `models/flying_sword.glb`    (青竹蜂雲劍 — bamboo-segmented emerald flying sword)
-///        - `models/heaven_bottle.glb`   (掌天瓶 — Song Longquan celadon spirit gourd + gold vines)
-///        - `models/spirit_chest.glb`    (古修洞府寶箱 — beveled lacquered coffer + bronze bands + jade lock)
-///        - `models/xutian_cauldron.glb` (虛天鼎 — three-legged ancient bronze & celadon immortal ding)
+///   1. Six sculpted multi-material PBR `.glb` hero artifacts:
+///        - `models/flying_sword.glb`            (青竹蜂雲劍 — bamboo-segmented emerald flying sword)
+///        - `models/heaven_bottle.glb`           (掌天瓶 — Song Longquan celadon spirit gourd + gold vines)
+///        - `models/spirit_chest.glb`            (古修洞府寶箱 — beveled lacquered coffer + bronze bands + jade lock)
+///        - `models/xutian_cauldron.glb`         (虛天鼎 — three-legged ancient bronze & celadon immortal ding)
+///        - `models/wind_thunder_wing_left.glb`  (風雷翅·左雷翼 — Thunder Roc gold bone-claw, peacock-teal/copper/obsidian plumage & 辟邪金雷)
+///        - `models/wind_thunder_wing_right.glb` (風雷翅·右風翼 — Wind-Splitting celadon-sage crest, forest-jade mantle & wind-thunder arcs)
 ///   2. Seven seamless tileable 512×512 PBR surface maps (PNG -> WebP via build-studio.sh):
 ///        - `textures/stone_albedo.png`, `stone_normal.png`, `stone_rough.png` (Limestone + Basalt)
 ///        - `textures/silk_normal.png`, `silk_weave.png` (5-harness satin weave height/rough/sheen/warp/ao)
@@ -453,6 +455,505 @@ priv fn bake_xutian_cauldron(out_path: str) needs { std.sys.Fs } fails { bloodsh
 }
 
 // ============================================================================
+// 5a. 風雷翅 · 左雷翼 (Canonical Donghua Left Thunder Wing — extends -X = viewer's LEFT from behind!)
+//     Faithful to 《凡人修仙傳》 Donghua Ep.132 / Ep.176:
+//     - Gnarled burnished antique-gold Thunder Roc wing-bone arm + bold hooked carpal claw
+//     - Layered raptor plumage: Peacock-Turquoise -> Burnt Copper-Bronze band ->
+//       Peacock-Teal -> Dark Charcoal-Obsidian serrated outer flight tips
+//     - Blazing Golden 辟邪神雷 lightning web across the bone-arm & root + Electric Ice-Blue thunder arcs!
+// ============================================================================
+priv fn bake_wind_thunder_wing_left(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Heavy gnarled antique-gold Thunder Roc leading wing-bone arm (extending -X = Han Li's LEFT wing!)
+    let bone_m = bloodshot.Mesh3D {}
+    bone_m.sweep([
+        sec(0.00, 0.03, 0.05, 0.048, 0.038)
+        sec(-0.24, 0.16, 0.10, 0.056, 0.044)
+        sec(-0.54, 0.40, 0.16, 0.060, 0.046)
+        sec(-0.78, 0.52, 0.21, 0.050, 0.040)
+        sec(-1.14, 0.49, 0.31, 0.034, 0.026)
+        sec(-1.54, 0.32, 0.44, 0.010, 0.008)
+    ], v(0.0, 1.0, 0.0), 10u64, 5u64)
+
+    // Bold hooked raptor carpal bone claw & triple jagged alula spurs jutting above wrist arch
+    bone_m.sweep([
+        sec(-0.58, 0.42, 0.17, 0.036, 0.028)
+        sec(-0.70, 0.60, 0.19, 0.024, 0.020)
+        sec(-0.56, 0.76, 0.17, 0.013, 0.011)
+        sec(-0.44, 0.80, 0.15, 0.004, 0.004)
+    ], v(0.0, 0.0, 1.0), 8u64, 4u64)
+    bone_m.sweep([
+        sec(-0.68, 0.48, 0.19, 0.026, 0.022)
+        sec(-0.88, 0.64, 0.23, 0.016, 0.013)
+        sec(-1.04, 0.68, 0.26, 0.004, 0.004)
+    ], v(0.0, 0.0, 1.0), 7u64, 3u64)
+
+    // Internal Thunder Roc phalanx bone ribs radiating across upper mantle
+    bone_m.sweep([
+        sec(-0.60, 0.38, 0.14, 0.018, 0.014)
+        sec(-0.92, 0.20, 0.22, 0.013, 0.010)
+        sec(-1.26, 0.00, 0.31, 0.005, 0.005)
+    ], v(0.0, 1.0, 0.0), 6u64, 3u64)
+    bone_m.sweep([
+        sec(-0.54, 0.34, 0.14, 0.016, 0.013)
+        sec(-0.76, 0.06, 0.20, 0.011, 0.009)
+        sec(-1.00, -0.22, 0.28, 0.004, 0.004)
+    ], v(0.0, 1.0, 0.0), 6u64, 3u64)
+    let bone_id = g.add(bone_m)
+
+    // Wing plane normal facing camera (+Z) with slight raptor shingle cant
+    let wing_n = v(0.15, 0.07, 1.0).unit()
+
+    // Tier 1a: 16 Long Serrated Dark Charcoal-Obsidian Outer Primary Flight Feathers
+    // Tier 1b: 16 Overlapping Peacock-Turquoise Mid-Primary Blades layered on top (+Z) up to 76% span
+    let pri_obs_m = bloodshot.Mesh3D {}
+    let pri_teal_m = bloodshot.Mesh3D {}
+    for k in 0..16u64 {
+        let u = k.to_f32() / 15.0f32
+        let ax = -(0.14f32 + u * 1.34f32)
+        let ay = 0.08f32 + std.f32.sin(u * 2.45f32) * 0.40f32
+        let az = 0.04f32 + u * 0.36f32 + (k % 2).to_f32() * 0.010f32
+
+        let flen = 0.62f32 + 0.56f32 * std.f32.sin(0.24f32 + u * 2.25f32) + u * u * 0.28f32
+        let f_dir = v(-(0.14f32 + u * 0.90f32), -0.88f32 + u * 0.96f32, 0.16f32 + u * 0.22f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        let fw = 0.105f32 - u * 0.022f32
+        let bx = -0.06f32 * u
+        let by = -0.04f32 * (1.0f32 - u) + 0.06f32 * u * u
+
+        let o1x = ax + f_dir.x * flen * 0.36f32
+        let o1y = ay + f_dir.y * flen * 0.36f32 + 0.02f32
+        let o1z = az + f_dir.z * flen * 0.36f32
+        let o2x = ax + f_dir.x * flen * 0.74f32 + bx * 0.6f32
+        let o2y = ay + f_dir.y * flen * 0.74f32 + by * 0.5f32
+        let o2z = az + f_dir.z * flen * 0.74f32 + 0.02f32
+        let otx = ax + f_dir.x * flen + bx
+        let oty = ay + f_dir.y * flen + by
+        let otz = az + f_dir.z * flen + 0.045f32
+        pri_obs_m.sweep([
+            sec(ax, ay, az - 0.008f32, fw * 0.62f32, 0.013)
+            sec(o1x, o1y, o1z - 0.008f32, fw * 1.08f32, 0.012)
+            sec(o2x, o2y, o2z - 0.006f32, fw * 0.84f32, 0.010)
+            sec(otx, oty, otz - 0.004f32, 0.005, 0.004)
+        ], wide_vec, 8u64, 4u64)
+
+        let tlen = flen * 0.76f32
+        let t1x = ax + f_dir.x * tlen * 0.45f32
+        let t1y = ay + f_dir.y * tlen * 0.45f32 + 0.02f32
+        let t1z = az + f_dir.z * tlen * 0.45f32 + 0.014f32
+        let ttx = ax + f_dir.x * tlen + bx * 0.55f32
+        let tty = ay + f_dir.y * tlen + by * 0.45f32
+        let ttz = az + f_dir.z * tlen + 0.028f32
+        pri_teal_m.sweep([
+            sec(ax, ay, az + 0.012f32, fw * 0.60f32, 0.013)
+            sec(t1x, t1y, t1z, fw * 1.04f32, 0.012)
+            sec(ttx, tty, ttz, fw * 0.22f32, 0.006)
+        ], wide_vec, 8u64, 3u64)
+    }
+    let pri_obs_id = g.add(pri_obs_m)
+    let pri_teal_id = g.add(pri_teal_m)
+
+    // Tier 2: 13 Signature Burnt Copper-Russet Mid-Wing Band Feathers (`赤銅羽帶` — exact Ep.176 banding!)
+    let copper_m = bloodshot.Mesh3D {}
+    for k in 0..13u64 {
+        let u = k.to_f32() / 12.0f32
+        let ax = -(0.12f32 + u * 1.16f32)
+        let ay = 0.10f32 + std.f32.sin(u * 2.40f32) * 0.39f32
+        let az = 0.068f32 + u * 0.32f32 + (k % 2).to_f32() * 0.008f32
+        let flen = 0.44f32 + 0.32f32 * std.f32.sin(0.32f32 + u * 2.10f32)
+        let f_dir = v(-(0.20f32 + u * 0.78f32), -0.82f32 + u * 0.80f32, 0.19f32 + u * 0.18f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        let cw = 0.098f32 - u * 0.016f32
+        copper_m.sweep([
+            sec(ax, ay, az, cw * 0.60f32, 0.014)
+            sec(ax + f_dir.x * flen * 0.52f32, ay + f_dir.y * flen * 0.52f32, az + f_dir.z * flen * 0.52f32, cw * 1.06f32, 0.012)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen, az + f_dir.z * flen, 0.009, 0.005)
+        ], wide_vec, 8u64, 3u64)
+    }
+    let copper_id = g.add(copper_m)
+
+    // Tier 3: 12 Upper Peacock-Teal Coverts layered OVER the upper half of the copper band
+    let upper_teal_m = bloodshot.Mesh3D {}
+    for k in 0..12u64 {
+        let u = k.to_f32() / 11.0f32
+        let ax = -(0.10f32 + u * 1.02f32)
+        let ay = 0.11f32 + std.f32.sin(u * 2.35f32) * 0.38f32
+        let az = 0.088f32 + u * 0.28f32 + (k % 2).to_f32() * 0.007f32
+        let flen = 0.28f32 + 0.18f32 * std.f32.sin(0.45f32 + u * 1.95f32)
+        let f_dir = v(-(0.26f32 + u * 0.68f32), -0.76f32 + u * 0.72f32, 0.21f32 + u * 0.14f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        let cw = 0.090f32 - u * 0.014f32
+        upper_teal_m.sweep([
+            sec(ax, ay, az, cw * 0.64f32, 0.014)
+            sec(ax + f_dir.x * flen * 0.54f32, ay + f_dir.y * flen * 0.54f32, az + f_dir.z * flen * 0.54f32, cw * 1.02f32, 0.012)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen, az + f_dir.z * flen, 0.008, 0.005)
+        ], wide_vec, 8u64, 3u64)
+    }
+    let upper_teal_id = g.add(upper_teal_m)
+
+    // Tier 4: 8 Dark Burnished Bronze-Gold Shoulder Armor Plumes anchoring into the wing bone
+    let shoulder_m = bloodshot.Mesh3D {}
+    for k in 0..8u64 {
+        let u = k.to_f32() / 7.0f32
+        let ax = -(0.04f32 + u * 0.72f32)
+        let ay = 0.09f32 + std.f32.sin(u * 2.15f32) * 0.36f32
+        let az = 0.106f32 + u * 0.20f32
+        let flen = 0.18f32 + 0.10f32 * std.f32.sin(0.6f32 + u * 1.8f32)
+        let f_dir = v(-(0.32f32 + u * 0.56f32), -0.64f32 + u * 0.56f32, 0.22f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        shoulder_m.sweep([
+            sec(ax, ay, az, 0.062, 0.015)
+            sec(ax + f_dir.x * flen * 0.55f32, ay + f_dir.y * flen * 0.55f32, az + f_dir.z * flen * 0.55f32, 0.078, 0.013)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen, az + f_dir.z * flen, 0.010, 0.005)
+        ], wide_vec, 7u64, 3u64)
+    }
+    let shoulder_id = g.add(shoulder_m)
+
+    // Delicate jagged Golden 辟邪神雷 lightning forks hugging the bone-arm & spine root (razor-thin + deep molten gold!)
+    let gold_bolt_m = bloodshot.Mesh3D {}
+    gold_bolt_m.sweep([
+        sec(0.03, 0.05, 0.09, 0.007, 0.007)
+        sec(-0.10, 0.11, 0.11, 0.006, 0.006)
+        sec(-0.22, 0.08, 0.13, 0.007, 0.007)
+        sec(-0.34, 0.24, 0.16, 0.006, 0.006)
+        sec(-0.46, 0.28, 0.18, 0.007, 0.007)
+        sec(-0.60, 0.44, 0.20, 0.006, 0.006)
+        sec(-0.74, 0.42, 0.23, 0.005, 0.005)
+        sec(-0.92, 0.52, 0.27, 0.004, 0.004)
+        sec(-1.14, 0.46, 0.34, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    gold_bolt_m.sweep([
+        sec(0.02, -0.02, 0.09, 0.006, 0.006)
+        sec(-0.14, 0.03, 0.12, 0.005, 0.005)
+        sec(-0.28, -0.03, 0.15, 0.006, 0.006)
+        sec(-0.44, 0.10, 0.18, 0.005, 0.005)
+        sec(-0.58, 0.04, 0.22, 0.004, 0.004)
+        sec(-0.76, 0.14, 0.27, 0.003, 0.003)
+        sec(-0.94, 0.08, 0.32, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    gold_bolt_m.sweep([
+        sec(-0.04, 0.12, 0.10, 0.005, 0.005)
+        sec(-0.18, 0.22, 0.12, 0.005, 0.005)
+        sec(-0.32, 0.20, 0.15, 0.005, 0.005)
+        sec(-0.48, 0.40, 0.18, 0.004, 0.004)
+        sec(-0.66, 0.56, 0.21, 0.003, 0.003)
+        sec(-0.82, 0.64, 0.24, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    let gold_bolt_id = g.add(gold_bolt_m)
+
+    // Razor-fine jagged Electric Sapphire-Cyan Thunder Arcs hugging outer peacock-teal & obsidian feathers!
+    let ice_bolt_m = bloodshot.Mesh3D {}
+    ice_bolt_m.sweep([
+        sec(-0.56, 0.46, 0.21, 0.005, 0.005)
+        sec(-0.74, 0.56, 0.25, 0.006, 0.006)
+        sec(-0.90, 0.50, 0.29, 0.005, 0.005)
+        sec(-1.10, 0.54, 0.35, 0.005, 0.005)
+        sec(-1.30, 0.44, 0.41, 0.004, 0.004)
+        sec(-1.56, 0.34, 0.48, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    ice_bolt_m.sweep([
+        sec(-0.48, 0.12, 0.21, 0.005, 0.005)
+        sec(-0.68, 0.02, 0.26, 0.005, 0.005)
+        sec(-0.84, -0.08, 0.31, 0.005, 0.005)
+        sec(-1.04, -0.01, 0.37, 0.004, 0.004)
+        sec(-1.26, -0.14, 0.43, 0.003, 0.003)
+        sec(-1.48, -0.10, 0.49, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    ice_bolt_m.sweep([
+        sec(-0.36, -0.14, 0.20, 0.004, 0.004)
+        sec(-0.56, -0.28, 0.25, 0.005, 0.005)
+        sec(-0.74, -0.22, 0.31, 0.004, 0.004)
+        sec(-0.96, -0.36, 0.37, 0.003, 0.003)
+        sec(-1.20, -0.32, 0.44, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    let ice_bolt_id = g.add(ice_bolt_m)
+
+    // Authentic 《凡人修仙傳》 Donghua Mineral-Pigment PBR Materials
+    let mat_bone_gold = bloodshot.Material3D {
+        albedo: v(0.78, 0.60, 0.22), metallic: 0.88, roughness: 0.24
+    }
+    let mat_obsidian = bloodshot.Material3D {
+        albedo: v(0.05, 0.09, 0.13), metallic: 0.26, roughness: 0.32
+        clearcoat: 0.52, coat_roughness: 0.18
+    }
+    let mat_peacock_teal = bloodshot.Material3D {
+        albedo: v(0.05, 0.45, 0.50), metallic: 0.30, roughness: 0.26
+        clearcoat: 0.65, coat_roughness: 0.14
+    }
+    let mat_copper_band = bloodshot.Material3D {
+        albedo: v(0.58, 0.24, 0.09), metallic: 0.36, roughness: 0.28
+        clearcoat: 0.55, coat_roughness: 0.16
+    }
+    let mat_upper_teal = bloodshot.Material3D {
+        albedo: v(0.07, 0.52, 0.54), metallic: 0.34, roughness: 0.24
+        clearcoat: 0.68, coat_roughness: 0.12
+    }
+    let mat_bronze_shoulder = bloodshot.Material3D {
+        albedo: v(0.32, 0.24, 0.12), metallic: 0.68, roughness: 0.28
+    }
+    let mat_gold_lightning = bloodshot.Material3D {
+        albedo: v(1.0, 0.70, 0.12), metallic: 0.10, roughness: 0.10
+        emission: v(1.42, 0.80, 0.10)
+    }
+    let mat_ice_lightning = bloodshot.Material3D {
+        albedo: v(0.16, 0.78, 1.0), metallic: 0.10, roughness: 0.10
+        emission: v(0.16, 0.84, 1.52)
+    }
+
+    s.instance(bone_id, bloodshot.Transform3D {}, mat_bone_gold)
+    s.instance(pri_obs_id, bloodshot.Transform3D {}, mat_obsidian)
+    s.instance(pri_teal_id, bloodshot.Transform3D {}, mat_peacock_teal)
+    s.instance(copper_id, bloodshot.Transform3D {}, mat_copper_band)
+    s.instance(upper_teal_id, bloodshot.Transform3D {}, mat_upper_teal)
+    s.instance(shoulder_id, bloodshot.Transform3D {}, mat_bronze_shoulder)
+    s.instance(gold_bolt_id, bloodshot.Transform3D {}, mat_gold_lightning)
+    s.instance(ice_bolt_id, bloodshot.Transform3D {}, mat_ice_lightning)
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
+// 5b. 風雷翅 · 右風翼 (Canonical Donghua Right Wind Wing — extends +X = viewer's RIGHT from behind!)
+//     Faithful to 《凡人修仙傳》 Donghua Ep.132 / Ep.176:
+//     - Higher arched Wind-Splitting ancient bone-arm + fierce bronze-crimson carpal horn crest
+//     - Swept-up Pale Celadon-Sage / Jade-Olive raptor hackles across the upper crest
+//     - Deep Forest-Jade & oxidized bronze-russet covert mantle + storm-slate / ice-cyan lower primaries
+//     - Blazing Golden 辟邪神雷 lightning web across the bone-arm & root + Electric Wind-Cyan arcs!
+// ============================================================================
+priv fn bake_wind_thunder_wing_right(out_path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let s = default_scene()
+
+    // Heavy arched antique-bronze Wind-Roc leading wing-bone arm (extending +X = Han Li's RIGHT wing!)
+    let bone_m = bloodshot.Mesh3D {}
+    bone_m.sweep([
+        sec(0.00, 0.03, 0.05, 0.048, 0.038)
+        sec(0.24, 0.18, 0.10, 0.056, 0.044)
+        sec(0.54, 0.45, 0.16, 0.062, 0.046)
+        sec(0.78, 0.60, 0.22, 0.052, 0.040)
+        sec(1.14, 0.55, 0.31, 0.034, 0.026)
+        sec(1.54, 0.36, 0.44, 0.010, 0.008)
+    ], v(0.0, 1.0, 0.0), 10u64, 5u64)
+
+    // Fierce dark-crimson / weathered-bronze dragon-roc carpal horn & twin wind-talons at wrist crest
+    let crest_bone_m = bloodshot.Mesh3D {}
+    crest_bone_m.sweep([
+        sec(0.56, 0.45, 0.17, 0.042, 0.032)
+        sec(0.70, 0.66, 0.19, 0.030, 0.024)
+        sec(0.54, 0.84, 0.17, 0.015, 0.012)
+        sec(0.42, 0.88, 0.15, 0.004, 0.004)
+    ], v(0.0, 0.0, 1.0), 8u64, 4u64)
+    crest_bone_m.sweep([
+        sec(0.66, 0.52, 0.19, 0.030, 0.024)
+        sec(0.90, 0.72, 0.23, 0.018, 0.014)
+        sec(1.06, 0.78, 0.26, 0.004, 0.004)
+    ], v(0.0, 0.0, 1.0), 7u64, 3u64)
+    let bone_id = g.add(bone_m)
+    let crest_bone_id = g.add(crest_bone_m)
+
+    // Symmetric right-wing plane normal facing camera (+Z) with mirrored shingle cant
+    let wing_n = v(-0.15, 0.07, 1.0).unit()
+
+    // Tier 1a: 16 Deep Charcoal-Slate / Dark Storm-Teal Lower Primary Flight Feathers
+    // Tier 1b: 16 Deep Forest-Jade / Wind-Teal Mid-Primary Feathers layered on top
+    let pri_slate_m = bloodshot.Mesh3D {}
+    let pri_jade_m = bloodshot.Mesh3D {}
+    for k in 0..16u64 {
+        let u = k.to_f32() / 15.0f32
+        let ax = 0.14f32 + u * 1.34f32
+        let ay = 0.09f32 + std.f32.sin(u * 2.45f32) * 0.44f32
+        let az = 0.04f32 + u * 0.36f32 + (k % 2).to_f32() * 0.010f32
+
+        let flen = 0.60f32 + 0.56f32 * std.f32.sin(0.24f32 + u * 2.25f32) + u * u * 0.28f32
+        let f_dir = v(0.14f32 + u * 0.90f32, -0.86f32 + u * 0.98f32, 0.16f32 + u * 0.22f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        let fw = 0.104f32 - u * 0.020f32
+        let bx = 0.06f32 * u
+        let by = -0.04f32 * (1.0f32 - u) + 0.06f32 * u * u
+
+        let o1x = ax + f_dir.x * flen * 0.36f32
+        let o1y = ay + f_dir.y * flen * 0.36f32 + 0.02f32
+        let o1z = az + f_dir.z * flen * 0.36f32
+        let o2x = ax + f_dir.x * flen * 0.74f32 + bx * 0.6f32
+        let o2y = ay + f_dir.y * flen * 0.74f32 + by * 0.5f32
+        let o2z = az + f_dir.z * flen * 0.74f32 + 0.02f32
+        let otx = ax + f_dir.x * flen + bx
+        let oty = ay + f_dir.y * flen + by
+        let otz = az + f_dir.z * flen + 0.045f32
+        pri_slate_m.sweep([
+            sec(ax, ay, az - 0.008f32, fw * 0.62f32, 0.013)
+            sec(o1x, o1y, o1z - 0.008f32, fw * 1.08f32, 0.012)
+            sec(o2x, o2y, o2z - 0.006f32, fw * 0.84f32, 0.010)
+            sec(otx, oty, otz - 0.004f32, 0.005, 0.004)
+        ], wide_vec, 8u64, 4u64)
+
+        let tlen = flen * 0.74f32
+        pri_jade_m.sweep([
+            sec(ax, ay, az + 0.012f32, fw * 0.60f32, 0.013)
+            sec(ax + f_dir.x * tlen * 0.45f32, ay + f_dir.y * tlen * 0.45f32 + 0.02f32, az + f_dir.z * tlen * 0.45f32 + 0.014f32, fw * 1.04f32, 0.012)
+            sec(ax + f_dir.x * tlen + bx * 0.55f32, ay + f_dir.y * tlen + by * 0.45f32, az + f_dir.z * tlen + 0.028f32, fw * 0.22f32, 0.006)
+        ], wide_vec, 8u64, 3u64)
+    }
+    let pri_slate_id = g.add(pri_slate_m)
+    let pri_jade_id = g.add(pri_jade_m)
+
+    // Tier 2: 14 Iconic Pale Celadon-Sage / Jade-Olive Swept Wind-Plumes crowning the Right Wind Wing!
+    let sage_m = bloodshot.Mesh3D {}
+    for k in 0..14u64 {
+        let u = k.to_f32() / 13.0f32
+        let ax = 0.14f32 + u * 1.18f32
+        let ay = 0.14f32 + std.f32.sin(u * 2.38f32) * 0.44f32
+        let az = 0.072f32 + u * 0.30f32 + (k % 2).to_f32() * 0.009f32
+        let flen = 0.42f32 + 0.36f32 * std.f32.sin(0.35f32 + u * 2.15f32)
+        let f_dir = v(0.42f32 + u * 0.62f32, -0.42f32 + u * 0.84f32, 0.18f32 + u * 0.18f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        let sw = 0.096f32 - u * 0.016f32
+        sage_m.sweep([
+            sec(ax, ay, az, sw * 0.62f32, 0.015)
+            sec(ax + f_dir.x * flen * 0.50f32, ay + f_dir.y * flen * 0.50f32 + 0.03f32, az + f_dir.z * flen * 0.50f32, sw * 1.06f32, 0.013)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen + 0.04f32, az + f_dir.z * flen, 0.007, 0.005)
+        ], wide_vec, 8u64, 3u64)
+    }
+    let sage_id = g.add(sage_m)
+
+    // Tier 3: 10 Warm Antique Bone-Jade Upper Hackle Plumes flaring high off the carpal crest!
+    let hackle_m = bloodshot.Mesh3D {}
+    for k in 0..10u64 {
+        let u = k.to_f32() / 9.0f32
+        let ax = 0.46f32 + u * 0.68f32
+        let ay = 0.38f32 + std.f32.sin(u * 2.10f32) * 0.24f32
+        let az = 0.105f32 + u * 0.18f32
+        let flen = 0.32f32 + 0.22f32 * std.f32.sin(0.5f32 + u * 1.9f32)
+        let f_dir = v(0.68f32 + u * 0.34f32, 0.28f32 + (1.0f32 - u) * 0.32f32, 0.16f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        hackle_m.sweep([
+            sec(ax, ay, az, 0.056, 0.014)
+            sec(ax + f_dir.x * flen * 0.52f32, ay + f_dir.y * flen * 0.52f32 + 0.02f32, az + f_dir.z * flen * 0.52f32, 0.082, 0.012)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen, az + f_dir.z * flen, 0.006, 0.004)
+        ], wide_vec, 7u64, 3u64)
+    }
+    let hackle_id = g.add(hackle_m)
+
+    // Tier 4: 8 Oxidized Bronze-Crimson Shoulder Armor Plumes bridging the carpal horn & bone-arm
+    let mantle_m = bloodshot.Mesh3D {}
+    for k in 0..8u64 {
+        let u = k.to_f32() / 7.0f32
+        let ax = 0.04f32 + u * 0.68f32
+        let ay = 0.09f32 + std.f32.sin(u * 2.15f32) * 0.38f32
+        let az = 0.104f32 + u * 0.18f32
+        let flen = 0.20f32 + 0.10f32 * std.f32.sin(0.6f32 + u * 1.8f32)
+        let f_dir = v(0.32f32 + u * 0.54f32, -0.62f32 + u * 0.58f32, 0.22f32).unit()
+        let wide_vec = f_dir.cross(wing_n).unit()
+        mantle_m.sweep([
+            sec(ax, ay, az, 0.064, 0.015)
+            sec(ax + f_dir.x * flen * 0.55f32, ay + f_dir.y * flen * 0.55f32, az + f_dir.z * flen * 0.55f32, 0.080, 0.013)
+            sec(ax + f_dir.x * flen, ay + f_dir.y * flen, az + f_dir.z * flen, 0.010, 0.005)
+        ], wide_vec, 7u64, 3u64)
+    }
+    let mantle_id = g.add(mantle_m)
+
+    // Delicate jagged Golden 辟邪神雷 lightning forks hugging the Right Wind-Wing bone-arm & spine root!
+    let gold_bolt_m = bloodshot.Mesh3D {}
+    gold_bolt_m.sweep([
+        sec(-0.03, 0.05, 0.09, 0.007, 0.007)
+        sec(0.12, 0.12, 0.11, 0.006, 0.006)
+        sec(0.24, 0.09, 0.13, 0.007, 0.007)
+        sec(0.38, 0.28, 0.16, 0.006, 0.006)
+        sec(0.50, 0.32, 0.19, 0.007, 0.007)
+        sec(0.64, 0.50, 0.21, 0.006, 0.006)
+        sec(0.80, 0.46, 0.25, 0.005, 0.005)
+        sec(1.00, 0.56, 0.30, 0.004, 0.004)
+        sec(1.22, 0.48, 0.36, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    gold_bolt_m.sweep([
+        sec(-0.02, -0.02, 0.09, 0.006, 0.006)
+        sec(0.15, 0.04, 0.12, 0.005, 0.005)
+        sec(0.30, -0.02, 0.15, 0.006, 0.006)
+        sec(0.46, 0.12, 0.19, 0.005, 0.005)
+        sec(0.62, 0.05, 0.23, 0.004, 0.004)
+        sec(0.82, 0.16, 0.28, 0.003, 0.003)
+        sec(1.04, 0.10, 0.34, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    gold_bolt_m.sweep([
+        sec(0.04, 0.13, 0.10, 0.005, 0.005)
+        sec(0.20, 0.24, 0.13, 0.005, 0.005)
+        sec(0.36, 0.22, 0.16, 0.005, 0.005)
+        sec(0.52, 0.46, 0.19, 0.004, 0.004)
+        sec(0.70, 0.66, 0.22, 0.003, 0.003)
+        sec(0.88, 0.74, 0.25, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    let gold_bolt_id = g.add(gold_bolt_m)
+
+    // Razor-fine jagged Electric Sapphire-Cyan Wind-Thunder Arcs streaming off lower wing edge & upper crest!
+    let wind_bolt_m = bloodshot.Mesh3D {}
+    wind_bolt_m.sweep([
+        sec(0.58, 0.56, 0.22, 0.005, 0.005)
+        sec(0.78, 0.70, 0.26, 0.005, 0.005)
+        sec(0.96, 0.64, 0.30, 0.005, 0.005)
+        sec(1.18, 0.68, 0.36, 0.004, 0.004)
+        sec(1.40, 0.54, 0.43, 0.003, 0.003)
+        sec(1.60, 0.42, 0.49, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    wind_bolt_m.sweep([
+        sec(0.42, -0.06, 0.21, 0.005, 0.005)
+        sec(0.64, -0.18, 0.26, 0.005, 0.005)
+        sec(0.84, -0.10, 0.32, 0.005, 0.005)
+        sec(1.06, -0.22, 0.38, 0.004, 0.004)
+        sec(1.30, -0.14, 0.44, 0.003, 0.003)
+        sec(1.50, -0.26, 0.50, 0.002, 0.002)
+    ], v(0.0, 1.0, 0.0), 5u64, 1u64)
+    let wind_bolt_id = g.add(wind_bolt_m)
+
+    // Authentic 《凡人修仙傳》 Donghua Right Wind-Wing Mineral-Pigment PBR Materials
+    let mat_bone_bronze = bloodshot.Material3D {
+        albedo: v(0.74, 0.56, 0.24), metallic: 0.86, roughness: 0.25
+    }
+    let mat_crimson_bone = bloodshot.Material3D {
+        albedo: v(0.42, 0.16, 0.14), metallic: 0.58, roughness: 0.30
+    }
+    let mat_slate = bloodshot.Material3D {
+        albedo: v(0.07, 0.13, 0.16), metallic: 0.24, roughness: 0.30
+        clearcoat: 0.55, coat_roughness: 0.16
+    }
+    let mat_forest_jade = bloodshot.Material3D {
+        albedo: v(0.11, 0.36, 0.30), metallic: 0.28, roughness: 0.26
+        clearcoat: 0.62, coat_roughness: 0.14
+    }
+    let mat_celadon_sage = bloodshot.Material3D {
+        albedo: v(0.44, 0.56, 0.36), metallic: 0.22, roughness: 0.26
+        clearcoat: 0.60, coat_roughness: 0.14
+    }
+    let mat_bone_jade = bloodshot.Material3D {
+        albedo: v(0.60, 0.64, 0.42), metallic: 0.26, roughness: 0.24
+        clearcoat: 0.65, coat_roughness: 0.12
+    }
+    let mat_gold_lightning = bloodshot.Material3D {
+        albedo: v(1.0, 0.70, 0.12), metallic: 0.10, roughness: 0.10
+        emission: v(1.42, 0.80, 0.10)
+    }
+    let mat_wind_lightning = bloodshot.Material3D {
+        albedo: v(0.16, 0.78, 1.0), metallic: 0.10, roughness: 0.10
+        emission: v(0.16, 0.84, 1.52)
+    }
+
+    s.instance(bone_id, bloodshot.Transform3D {}, mat_bone_bronze)
+    s.instance(crest_bone_id, bloodshot.Transform3D {}, mat_crimson_bone)
+    s.instance(pri_slate_id, bloodshot.Transform3D {}, mat_slate)
+    s.instance(pri_jade_id, bloodshot.Transform3D {}, mat_forest_jade)
+    s.instance(sage_id, bloodshot.Transform3D {}, mat_celadon_sage)
+    s.instance(hackle_id, bloodshot.Transform3D {}, mat_bone_jade)
+    s.instance(mantle_id, bloodshot.Transform3D {}, mat_crimson_bone)
+    s.instance(gold_bolt_id, bloodshot.Transform3D {}, mat_gold_lightning)
+    s.instance(wind_bolt_id, bloodshot.Transform3D {}, mat_wind_lightning)
+
+    let glb = bloodshot.export_scene_glb(g, s)?
+    write_file(out_path, glb.view_of())?
+}
+
+// ============================================================================
 // 5. Seamless 512×512 PBR Surface Maps (Limestone/Basalt Stone, Satin Silk, Cedar Timber)
 // ============================================================================
 priv fn bake_pbr_textures(tex_dir: str) needs { std.sys.Fs, std.tasks.Tasks } fails { bloodshot.Error } {
@@ -638,11 +1139,13 @@ priv fn run_bake(out_root: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tas
         std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "failed creating output dirs under $out_root")
     }
 
-    std.sys.Stdio.eprintln("[bloodshot-studio] Baking 4 hero artifact GLBs...")
+    std.sys.Stdio.eprintln("[bloodshot-studio] Baking 6 hero artifact GLBs (incl. asymmetric 風雷翅 左雷/右風)...")
     bake_flying_sword("$models_dir/flying_sword.glb")?
     bake_heaven_bottle("$models_dir/heaven_bottle.glb")?
     bake_spirit_chest("$models_dir/spirit_chest.glb")?
     bake_xutian_cauldron("$models_dir/xutian_cauldron.glb")?
+    bake_wind_thunder_wing_left("$models_dir/wind_thunder_wing_left.glb")?
+    bake_wind_thunder_wing_right("$models_dir/wind_thunder_wing_right.glb")?
 
     std.sys.Stdio.eprintln("[bloodshot-studio] Baking 7 seamless 512x512 PBR surface maps...")
     bake_pbr_textures(tex_dir)?

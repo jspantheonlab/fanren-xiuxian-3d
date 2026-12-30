@@ -23,6 +23,7 @@ priv fn make_test_world() -> World {
             trib_ward: 0, sword_tier: 0, bottle_tier: 0, shield_tier: 0, relics: 0,
             perfect_dodge_window: 0.0, perfect_dodge_cd: 0.0, dodge_counters: 0, crits_landed: 0,
             silver_unlocked: 0, nangong_stage: 0, aura_style: AURA_AZURE, auras_unlocked: 1,
+            wings_active: 1, wings_tier: 0,
         },
         cam: Camera { yaw: 0.0, pitch: 0.0, dist: 10.0, cur_x: 0.0, cur_y: 0.0, cur_z: 0.0, look_x: 0.0, look_y: 0.0, look_z: 0.0, shake: 0.0 },
         array: SwordArray { active: 0, x: 0.0, y: 0.0, z: 0.0, radius: 5.0, timer: 0.0, tick_timer: 0.0 },
@@ -730,4 +731,57 @@ test "NPCs, Silver Moon companion wisps, 8 Spirit Chests, Dynamic Weather, and S
     assert w2.player.silver_unlocked == 1u32
     assert w2.player.aura_style == AURA_ICE
     assert w2.sky_preset == SKY_RAIN
+}
+
+test "Wind-Thunder Wings toggle, boost flight speed, cut flight Qi drain, unleash lightning-blink AoE, upgrade & persist" {
+    let w = make_test_world()
+    assert w.player.wings_active == 1u32 && w.player.wings_tier == 0u32
+
+    // 1. Toggle wings OFF -> ON via IN_TOGGLE_WINGS
+    world_step(mut w, 0.016, IN_TOGGLE_WINGS, 0.0, 0.0, 0.0)
+    assert w.player.wings_active == 0u32
+    assert w.notice_code == NOTICE_WINGS_TOGGLE && w.notice_value == 0u32
+    world_step(mut w, 0.016, 0, 0.0, 0.0, 0.0)
+    world_step(mut w, 0.016, IN_TOGGLE_WINGS, 0.0, 0.0, 0.0)
+    assert w.player.wings_active == 1u32
+    assert w.notice_code == NOTICE_WINGS_TOGGLE && w.notice_value == 1u32
+
+    // 2. Forge upgrade slot 3 (風雷翅) -> Lv 2
+    w.player.spirit_stones = 100
+    assert upgrade_artifact(mut w, 3) == 1u32
+    assert upgrade_artifact(mut w, 3) == 1u32
+    assert w.player.wings_tier == 2u32
+
+    // 3. Flight with Wind-Thunder Wings: faster cruise than standard flight
+    w.player.flying = 1
+    w.player.qi = w.player.max_qi
+    for _ in 0..45u64 {
+        world_step(mut w, 0.02, IN_FORWARD, 0.0, 0.0, 0.0)
+    }
+    let speed_with_wings = std.f32.sqrt(w.player.vx * w.player.vx + w.player.vz * w.player.vz)
+    assert speed_with_wings > 22.0f32
+
+    // 4. Wind-Thunder Flash-Blink (IN_DASH) damages nearby enemy with thunderbolt & shorter cooldown
+    w.player.flying = 0
+    w.player.dash_cd = 0.0
+    w.enemies[0].alive = 1
+    w.enemies[0].kind = ENEMY_MANTIS.to_u8()
+    w.enemies[0].x = w.player.x + 2.8f32
+    w.enemies[0].z = w.player.z
+    w.enemies[0].y = w.player.y
+    w.enemies[0].hp = 200.0
+    w.enemies[0].max_hp = 200.0
+    world_step(mut w, 0.016, IN_DASH | IN_FORWARD, 0.0, 0.0, 0.0)
+    assert w.player.dash_cd < 1.0f32
+    assert w.enemies[0].hp < 200.0f32
+
+    // 5. HUD telemetry & v2 Save/Load round-trip preserve wings_active and wings_tier
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    let _ = pack_hud(w, mut hud)
+    assert hud[191].to_u32() == (1u32 | (2u32 << 1))
+    let save_buf: [f32; 32] = [0.0; 32]
+    assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
+    let w2 = make_test_world()
+    assert import_save(mut w2, save_buf) == 1u32
+    assert w2.player.wings_active == 1u32 && w2.player.wings_tier == 2u32
 }

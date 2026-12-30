@@ -1247,9 +1247,9 @@ pub fn pack_render_frame(
     }
 
     // Iconic 《凡人修仙傳》 青竹蜂雲劍陣 Open-Center 36-Sword Mandala Wheel:
-    // Unfurls during 大庚劍陣, 御劍飛行, 打坐修煉 and combat combos —
-    // staying stowed during normal exploration from behind so Han Li's silhouette & world vista stay 100% unobstructed!
-    let show_wheel = (w.array.active != 0 || w.player.meditating != 0 || w.player.flying != 0 || w.player.combo > 0) && !close_up && w.interact_kind == INTERACT_NONE
+    // Unfurls during 大庚劍陣, 御劍飛行 (when 風雷翅 are stowed), 打坐修煉 and combat combos —
+    // keeping 風雷翼飛 soaring silhouettes 100% unobstructed when Wind-Thunder Wings are deployed!
+    let show_wheel = (w.array.active != 0 || w.player.meditating != 0 || (w.player.flying != 0 && w.player.wings_active == 0) || w.player.combo > 0) && !close_up && w.interact_kind == INTERACT_NONE
     if show_wheel {
         let back_d = if w.array.active != 0 { 0.88f32 } else { 0.72f32 }
         let wx = w.player.x - std.f32.sin(w.player.yaw) * back_d
@@ -1273,6 +1273,20 @@ pub fn pack_render_frame(
             mut inst_count, mut instances, max_inst,
             mat4_trs(vec3(wx, wy, wz), w.player.yaw, 0.0, w_spin, w_scale, w_scale, w_scale),
             MESH_SWORD_WHEEL, wr, wg, wb, 1.0, if w.array.active != 0 { 0.55f32 } else { 0.24f32 }, 0.9, FLAG_NONE,
+        )
+    }
+    // Canonical Golden 辟邪神雷 × Electric Wind-Cyan slipstream vortex underfoot when soaring with 風雷翅!
+    if w.player.flying != 0 && w.player.wings_active != 0 && !close_up {
+        let wy_ring = w.player.y + p_bob - 0.10f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, wy_ring, w.player.z), w.time * 3.8f32, 0.0, 0.0, 1.72, 1.0, 1.72),
+            MESH_RUNE_RING, 1.0, 0.86, 0.34, 0.58, 0.94, 0.95, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, wy_ring - 0.04f32, w.player.z), -w.time * 2.9f32, 0.0, 0.0, 1.24, 0.72, 1.24),
+            MESH_LOTUS_HALO, 0.28, 0.94, 1.0, 0.46, 0.90, 0.90, FLAG_ADDITIVE,
         )
     }
 
@@ -2214,6 +2228,7 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[188] = w.sky_preset.to_f32()
     hud[189] = w.weather_rain
     hud[190] = count_bits_8(w.chests_opened).to_f32()
+    hud[191] = ((w.player.wings_active & 1u32) | ((w.player.wings_tier & 7u32) << 1)).to_f32()
     HUD_FLOATS.to_u32()
 }
 

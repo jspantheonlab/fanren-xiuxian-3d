@@ -1776,16 +1776,34 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
     let bottle_rate = 2.8f32 * (1.0f32 + w.player.bottle_tier.to_f32() * 0.25f32)
     w.player.bottle_charge = clampf(w.player.bottle_charge + dt * bottle_rate, 0.0, 100.0)
 
-    // Toggle Sword Flight (御劍飛行)
+    // Toggle 風雷翅 (Wind-Thunder Wings — [V])
+    if (pressed & IN_TOGGLE_WINGS) != 0 {
+        w.player.wings_active = if w.player.wings_active != 0 { 0u32 } else { 1u32 }
+        w.sfx_mask |= if w.player.wings_active != 0 { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
+        set_notice(mut w, NOTICE_WINGS_TOGGLE, w.player.wings_active)
+        if w.player.wings_active != 0 {
+            spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_GOLD, w.player.x, w.player.y + 1.25f32, w.player.z, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 0.9, 3.4, 0.45)
+            spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 1.25f32, w.player.z, 8.2, 1.0, 0.84, 0.30, 0.28, 0.50)
+            spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 1.35f32, w.player.z, 6.8, 0.28, 0.94, 1.0, 0.24, 0.46)
+        }
+    }
+
+    // Toggle Sword Flight (御劍飛行 / 風雷翼飛)
     if (pressed & IN_TOGGLE_FLIGHT) != 0 {
         if w.player.flying != 0 {
             w.player.flying = 0
         } else if w.player.qi > 8.0f32 {
             w.player.flying = 1
             w.player.meditating = 0
-            w.player.vy = 5.5f32
+            w.player.vy = if w.player.wings_active != 0 { 6.8f32 } else { 5.5f32 }
             w.sfx_mask |= SFX_FLIGHT
-            spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.4f32, w.player.z, 6.5, 0.25, 0.98, 0.78, 0.26, 0.45)
+            if w.player.wings_active != 0 {
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.4, 0.44)
+                spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 0.8f32, w.player.z, 7.6, 1.0, 0.84, 0.30, 0.28, 0.50)
+                spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 6.8, 0.28, 0.96, 1.0, 0.24, 0.46)
+            } else {
+                spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.4f32, w.player.z, 6.5, 0.25, 0.98, 0.78, 0.26, 0.45)
+            }
         } else {
             set_notice(mut w, NOTICE_LOW_QI, 0)
         }
@@ -1825,23 +1843,51 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         w.player.meditating = 0
     }
 
-    // Dash / Blink (神行步) with generous Perfect-Dodge i-frame counter window!
+    // Dash / Blink (神行步 -> 風雷瞬閃 when 風雷翅 active!) with generous Perfect-Dodge i-frame counter window!
     if (pressed & IN_DASH) != 0 && w.player.dash_cd <= 0.0f32 {
-        w.player.dash_cd = 1.35f32
-        w.player.dash_timer = 0.22f32
-        w.player.invuln_timer = 0.34f32
-        w.player.perfect_dodge_window = 0.34f32
+        let has_wings = w.player.wings_active != 0
+        let wt = w.player.wings_tier.to_f32()
+        w.player.dash_cd = if has_wings { clampf(0.95f32 - wt * 0.06f32, 0.60, 1.35) } else { 1.35f32 }
+        w.player.dash_timer = if has_wings { 0.26f32 } else { 0.22f32 }
+        w.player.invuln_timer = if has_wings { 0.42f32 } else { 0.34f32 }
+        w.player.perfect_dodge_window = if has_wings { 0.42f32 } else { 0.34f32 }
         w.player.meditating = 0
         let dx = if mlen > 0.01f32 { mx } else { std.f32.sin(w.player.yaw) }
         let dz = if mlen > 0.01f32 { mz } else { std.f32.cos(w.player.yaw) }
         let dash_yaw = std.f32.atan2(dx, dz)
-        w.player.vx = dx * 28.0f32
-        w.player.vz = dz * 28.0f32
-        w.sfx_mask |= SFX_FLIGHT
+        let dash_spd = if has_wings { 38.0f32 + wt * 2.5f32 } else { 28.0f32 }
+        w.player.vx = dx * dash_spd
+        w.player.vz = dz * dash_spd
+        w.sfx_mask |= if has_wings { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
         // 《誅仙》逍遙遊 wind-vortex rings & horizontal crescent wake left behind takeoff!
-        spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_CYAN, w.player.x, w.player.y + 1.15f32, w.player.z, 0.0, 0.0, 0.0, dash_yaw, 0.0, 0.85, 2.35, 0.42)
-        spawn_skill_fx(mut w, VFX_SWORD_ARC, FX_COL_CYAN, w.player.x + dx * 0.8f32, w.player.y + 1.05f32, w.player.z + dz * 0.8f32, dx * 8.0f32, 0.0, dz * 8.0f32, dash_yaw, 0.0, 1.2, 2.6, 0.32)
-        spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 8.2, 0.30, 0.96, 0.84, 0.26, 0.42)
+        spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_CYAN, w.player.x, w.player.y + 1.15f32, w.player.z, 0.0, 0.0, 0.0, dash_yaw, 0.0, 0.85, if has_wings { 3.1f32 } else { 2.35f32 }, 0.44)
+        spawn_skill_fx(mut w, VFX_SWORD_ARC, FX_COL_CYAN, w.player.x + dx * 0.8f32, w.player.y + 1.05f32, w.player.z + dz * 0.8f32, dx * 9.0f32, 0.0, dz * 9.0f32, dash_yaw, 0.0, 1.2, 2.8, 0.34)
+        if has_wings {
+            // 風雷瞬閃 (雷遁術): canonical Golden 辟邪神雷 + Electric Ice-Blue wind-thunder arc strike & AoE shockwave!
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.18f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.4, 0.46)
+            spawn_bolt(mut w, 0, w.player.x, w.player.y, w.player.z, 10.5, 0.28)
+            spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 9.8, 1.0, 0.86, 0.32, 0.28, 0.48)
+            spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.2f32, w.player.z, 8.8, 0.30, 0.96, 1.0, 0.26, 0.46)
+            let can_blink_dmg = !(w.remote.pvp_mode != 0 && w.remote.match_state != MATCH_FIGHT)
+            if can_blink_dmg {
+                let blink_dmg = 26.0f32 * (1.0f32 + wt * 0.20f32) * effective_atk_mult(w)
+                let hits: u32 = 0
+                for e in 0..MAX_ENEMIES {
+                    if w.enemies[e].alive == 0 || hits >= 3 { continue }
+                    let d = v3_dist_xz(w.player.x, w.player.z, w.enemies[e].x, w.enemies[e].z)
+                    if d < 6.8f32 {
+                        spawn_bolt(mut w, 0, w.enemies[e].x, w.enemies[e].y, w.enemies[e].z, 9.0, 0.26)
+                        damage_enemy_core(mut w, e, blink_dmg, dx * 6.5f32, dz * 6.5f32, true, true, false, false)
+                        hits += 1
+                    }
+                }
+                if pvp_rival_targetable(w) && v3_dist_xz(w.player.x, w.player.z, w.remote.x, w.remote.z) < 5.5f32 {
+                    queue_pvp_hit(mut w, 24.0f32, 2, w.remote.x, w.remote.z)
+                }
+            }
+        } else {
+            spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 8.2, 0.30, 0.96, 0.84, 0.26, 0.42)
+        }
     }
 
     // Combat & Artifact actions (held cleanly until PvP 3-2-1 countdown finishes!)
@@ -1880,18 +1926,38 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         }
     }
 
-    // Player 3D Locomotion (Ground vs Sword Flight)
+    // Player 3D Locomotion (Ground vs Sword / Wind-Thunder Wings Flight)
     if w.player.flying != 0 {
-        let fly_spd = 17.5f32 + w.player.realm.to_f32() * 0.95f32
+        let has_wings = w.player.wings_active != 0
+        let wt = w.player.wings_tier.to_f32()
+        let wing_mult = if has_wings { 1.42f32 + wt * 0.08f32 } else { 1.0f32 }
+        let fly_spd = (17.5f32 + w.player.realm.to_f32() * 0.95f32) * wing_mult
         if w.player.dash_timer <= 0.0f32 {
-            w.player.vx = lerpf(w.player.vx, mx * fly_spd, clampf(dt * 6.5f32, 0.0, 1.0))
-            w.player.vz = lerpf(w.player.vz, mz * fly_spd, clampf(dt * 6.5f32, 0.0, 1.0))
+            w.player.vx = lerpf(w.player.vx, mx * fly_spd, clampf(dt * (if has_wings { 8.5f32 } else { 6.5f32 }), 0.0, 1.0))
+            w.player.vz = lerpf(w.player.vz, mz * fly_spd, clampf(dt * (if has_wings { 8.5f32 } else { 6.5f32 }), 0.0, 1.0))
         }
+        let climb_spd = if has_wings { 15.5f32 } else { 12.0f32 }
         let target_vy = 0.0f32
-        if (buttons & IN_JUMP) != 0 { target_vy += 12.0f32 }
-        if (buttons & IN_DESCEND) != 0 { target_vy -= 12.0f32 }
+        if (buttons & IN_JUMP) != 0 { target_vy += climb_spd }
+        if (buttons & IN_DESCEND) != 0 { target_vy -= climb_spd }
         w.player.vy = lerpf(w.player.vy, target_vy, clampf(dt * 6.5f32, 0.0, 1.0))
-        w.player.qi = clampf(w.player.qi - dt * 2.2f32, 0.0, w.player.max_qi)
+        let qi_drain = if has_wings { clampf(1.10f32 - wt * 0.09f32, 0.55, 1.10) } else { 2.2f32 }
+        w.player.qi = clampf(w.player.qi - dt * qi_drain, 0.0, w.player.max_qi)
+        if has_wings && (w.tick % 4) == 0 {
+            let side = if (w.tick % 8) == 0 { 1.0f32 } else { -1.0f32 }
+            let rx = std.f32.cos(w.player.yaw) * 0.92f32 * side
+            let rz = -std.f32.sin(w.player.yaw) * 0.92f32 * side
+            let is_gold = (w.tick % 8) == 0
+            spawn_particle(
+                mut w, 1,
+                w.player.x + rx, w.player.y + 1.40f32, w.player.z + rz,
+                -w.player.vx * 0.14f32, 0.55f32, -w.player.vz * 0.14f32,
+                if is_gold { 1.0f32 } else { 0.28f32 },
+                if is_gold { 0.86f32 } else { 0.94f32 },
+                if is_gold { 0.30f32 } else { 1.0f32 },
+                0.22, 0.42,
+            )
+        }
         if w.player.qi <= 0.2f32 {
             w.player.flying = 0
         }

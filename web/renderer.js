@@ -1844,7 +1844,7 @@ export class XianxiaRenderer {
     return null;
   }
 
-  _vrmAccessories(slot, model, instanceMat, meditating) {
+  _vrmAccessories(slot, model, instanceMat, meditating, state = null) {
     if (!this.vrm.accessoryEnabled[slot]) return [];
     const zBack = model.isVrm0 ? 1 : -1;
     const out = [];
@@ -1857,6 +1857,48 @@ export class XianxiaRenderer {
       if (!meditating) {
         const mWaist = this.vrm.getBoneWorldMat(model, instanceMat, "hips", [0, -0.02, 0], [0, 0, 0], [1.0, 1.0, 1.0]);
         if (mWaist) out.push({ meshId: 39, mat: new Float32Array(mWaist), flags: 0 });
+      }
+      // 風雷翅 (Canonical 《凡人修仙傳》 Asymmetric Wind-Thunder Wings — 左雷翼 mesh 53 + 右風翼 mesh 54)!
+      if (state && state.wingsActive && this.meshes[53]) {
+        const t = state.time || 0;
+        const flying = Boolean(state.flying);
+        const dashing = Boolean(state.dashing);
+        const spd = state.moveSpeed || 0;
+        const tier = state.wingsTier || 0;
+        const beatFreq = dashing ? 14.5 : (flying ? 5.2 : (spd > 1.5 ? 3.5 : 1.9));
+        const beatAmp = dashing ? 0.50 : (flying ? 0.40 : (meditating ? 0.05 : 0.11));
+        const wave = Math.sin(t * beatFreq + (isRival ? 1.7 : 0));
+        const baseBack = meditating ? 0.44 : (dashing ? -0.14 : (flying ? 0.12 : 0.24));
+        const sweepYaw = baseBack + wave * beatAmp;
+        const liftRoll = (flying ? 0.08 : (meditating ? -0.12 : 0.02)) + Math.cos(t * beatFreq) * (beatAmp * 0.34);
+        const pitchTilt = dashing ? 0.28 : (flying ? 0.18 : (meditating ? -0.05 : 0.05));
+        const sc = (meditating ? 0.80 : (dashing ? 1.24 : (flying ? 1.12 : 0.98))) * (1.0 + tier * 0.035);
+        // Keep base emissive at 0 in idle so mineral-pigment Peacock-Teal, Burnt-Copper, Obsidian & Celadon-Sage
+        // plumage retain crisp PBR depth while baked Golden 辟邪神雷 & Ice-Blue lightning arcs blaze into HDR bloom!
+        const wingEmissive = dashing ? 0.44 : (flying ? 0.05 : 0.0) + tier * 0.02;
+        const wingTint = isRival
+          ? [1.14, 0.84, 0.88, 1.0]
+          : (dashing ? [1.18, 1.14, 1.04, 1.0] : [1.0, 1.0, 1.0, 1.0]);
+
+        // Left Thunder Wing (左雷翼 — mesh 53: extends -X = viewer's LEFT from behind, Peacock-Teal / Copper / Obsidian)
+        const mWingL = this.vrm.getBoneWorldMat(
+          model, instanceMat, "chest",
+          [-0.044 * zBack, 0.145, 0.076 * zBack],
+          [pitchTilt, Math.PI - sweepYaw, -liftRoll],
+          [sc, sc, sc],
+        );
+        if (mWingL) out.push({ meshId: 53, mat: new Float32Array(mWingL), flags: 0, emissive: wingEmissive, tint: wingTint });
+
+        // Right Wind Wing (右風翼 — mesh 54: extends +X = viewer's RIGHT from behind, Celadon-Sage Crest / Forest-Jade)
+        const rightId = this.meshes[54] ? 54 : 53;
+        const rightScX = this.meshes[54] ? sc : -sc;
+        const mWingR = this.vrm.getBoneWorldMat(
+          model, instanceMat, "chest",
+          [0.044 * zBack, 0.145, 0.076 * zBack],
+          [pitchTilt, Math.PI + sweepYaw, liftRoll],
+          [rightScX, sc, sc],
+        );
+        if (mWingR) out.push({ meshId: rightId, mat: new Float32Array(mWingR), flags: 0, emissive: wingEmissive, tint: wingTint });
       }
     } else if (slot === "blood_cult") {
       const mBanner = this.vrm.getBoneWorldMat(model, instanceMat, "rightHand", [0.05, 0.01, -0.01], [0.22, 0, -1.25], [0.96, 0.96, 0.96]);
@@ -2069,6 +2111,9 @@ export class XianxiaRenderer {
         ? {
             time, moveSpeed, walkPhase,
             flying: Boolean(charState?.flying),
+            dashing: Boolean(charState?.dashing),
+            wingsActive: charState?.wingsActive !== false,
+            wingsTier: charState?.wingsTier || 0,
             meditating,
             casting: charState?.casting || 0,
             arrayActive: Boolean(charState?.arrayActive),
@@ -2085,6 +2130,9 @@ export class XianxiaRenderer {
             moveSpeed: remoteState?.moveSpeed ?? 0,
             walkPhase: remoteState?.walkPhase ?? (time * 3.0),
             flying: Boolean(remoteState?.flying),
+            dashing: false,
+            wingsActive: remoteState?.wingsActive !== false,
+            wingsTier: 0,
             meditating,
             casting: remoteState?.casting || 0,
             arrayActive: Boolean(remoteState?.arrayActive),
@@ -2326,7 +2374,7 @@ export class XianxiaRenderer {
       for (const item of vrmItems) {
         this.vrm.poseModel(item.model, item.state);
         this.vrm.drawMain(item.model, item.mat, item.hitFlash, vEnv);
-        const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating);
+        const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating, item.state);
         for (const a of accs) accDraws.push(a);
       }
 

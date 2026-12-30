@@ -266,9 +266,37 @@ async function loadImageIntoTex(gl, tex, url, opts = {}) {
   bmp.close();
 }
 
+export function mirrorRendererMeshX(parsed) {
+  const srcV = parsed.verts;
+  const verts = new Float32Array(srcV.length);
+  for (let i = 0; i < srcV.length; i += 12) {
+    verts[i]      = -srcV[i];
+    verts[i + 1]  =  srcV[i + 1];
+    verts[i + 2]  =  srcV[i + 2];
+    verts[i + 3]  = -srcV[i + 3];
+    verts[i + 4]  =  srcV[i + 4];
+    verts[i + 5]  =  srcV[i + 5];
+    verts[i + 6]  =  srcV[i + 6];
+    verts[i + 7]  =  srcV[i + 7];
+    verts[i + 8]  =  srcV[i + 8];
+    verts[i + 9]  =  srcV[i + 9];
+    verts[i + 10] =  srcV[i + 10];
+    verts[i + 11] =  srcV[i + 11];
+  }
+  const srcI = parsed.indices;
+  const indices = new Uint32Array(srcI.length);
+  for (let i = 0; i < srcI.length; i += 3) {
+    indices[i]     = srcI[i];
+    indices[i + 1] = srcI[i + 2];
+    indices[i + 2] = srcI[i + 1];
+  }
+  return { verts, vCount: parsed.vCount, indices, iCount: parsed.iCount };
+}
+
 /**
- * Asynchronously loads all bloodshot-baked Milestone 1 assets:
- *  - 4 sculpted hero artifact GLBs -> uploaded straight into renderer.meshes[]
+ * Asynchronously loads all bloodshot-baked studio assets:
+ *  - 6 sculpted hero artifact GLBs -> uploaded straight into renderer.meshes[]
+ *    (incl. canonical asymmetric 《凡人修仙傳》 風雷翅: Left Thunder Wing at 53 & Right Wind Wing at 54)
  *  - 7 seamless tileable WebP PBR surface maps (stone, silk, timber)
  *  - 4 physical equirectangular sky panoramas (dawn, noon, dusk, night)
  */
@@ -278,6 +306,8 @@ export async function loadBloodshotStudioAssets(gl, renderer, assetsRoot = "./as
     [14, `${assetsRoot}/models/heaven_bottle.glb`],
     [49, `${assetsRoot}/models/spirit_chest.glb`],
     [52, `${assetsRoot}/models/xutian_cauldron.glb`],
+    [53, `${assetsRoot}/models/wind_thunder_wing_left.glb`],
+    [54, `${assetsRoot}/models/wind_thunder_wing_right.glb`],
   ];
 
   const tex = renderer.studioTex;
@@ -304,11 +334,11 @@ export async function loadBloodshotStudioAssets(gl, renderer, assetsRoot = "./as
 
   const results = await Promise.allSettled(jobs);
   const okSkies = results.slice(-4).every((r) => r.status === "fulfilled");
-  const okPbr = results.slice(4, 11).every((r) => r.status === "fulfilled");
+  const okPbr = results.slice(6, 13).every((r) => r.status === "fulfilled");
   renderer.hasStudioSkies = okSkies;
   renderer.hasStudioPbr = okPbr;
   return {
-    glbsLoaded: results.slice(0, 4).filter((r) => r.status === "fulfilled").length,
+    glbsLoaded: results.slice(0, 6).filter((r) => r.status === "fulfilled").length,
     pbrLoaded: okPbr,
     skiesLoaded: okSkies,
   };

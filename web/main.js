@@ -23,10 +23,11 @@ const IN_PILL_HEAL = 131072;
 const IN_PILL_BREAK = 262144;
 const IN_PILL_FURY = 524288;
 const IN_INTERACT = 1048576;
+const IN_TOGGLE_WINGS = 2097152;
 
 const SAVE_STORAGE_KEY = "fanren_xiuxian_save_v1";
 const PILL_NAMES = ["回春丹", "築基丹", "狂暴丹"];
-const FORGE_NAMES = ["青竹蜂雲劍", "掌天瓶", "梵聖金光護體"];
+const FORGE_NAMES = ["青竹蜂雲劍", "掌天瓶", "梵聖金光護體", "風雷翅"];
 const RELIC_NAMES = { 1: "乾藍冰焰", 2: "虛天鼎", 3: "辟邪神雷珠" };
 const AURA_NAMES = ["青竹蜂雲", "大庚金鋒", "乾藍冰焰", "梵聖血焰"];
 const NANGONG_STAGES = [
@@ -193,6 +194,8 @@ function formatNotice(code, val) {
       return `⚔ 解鎖新飛劍劍意【${AURA_NAMES[val] || "劍意"}】！可於洞府坊市 [P] 幻化！`;
     case 29:
       return "🏮 黃楓坊市執事：道友請入洞府坊市煉丹鍛寶！";
+    case 30:
+      return val > 0 ? "⚡ 風雷翅展開！雷鵬骨翼引辟邪金雷，神行化為【雷遁瞬閃】！" : "風雷翅已收入丹田靈竅";
     default:
       return "";
   }
@@ -1357,6 +1360,13 @@ async function boot() {
   document.getElementById("btn-reset-top").addEventListener("click", () => {
     pulseMask |= IN_RESTART;
   });
+  const btnWingsToggle = document.getElementById("btn-wings-toggle");
+  if (btnWingsToggle) {
+    btnWingsToggle.addEventListener("click", () => {
+      audio.init();
+      pulseMask |= IN_TOGGLE_WINGS;
+    });
+  }
   document.getElementById("btn-breakthrough").addEventListener("click", () => {
     pulseMask |= IN_BREAKTHROUGH;
   });
@@ -1818,6 +1828,7 @@ async function boot() {
     interact: () => triggerWorldInteract(),
     setSkyPreset: (p) => (wasm.fanren_set_sky_preset ? (wasm.fanren_set_sky_preset(worldPtr, p >>> 0) >>> 0) : 0),
     setAuraStyle: (a) => (wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, a >>> 0) >>> 0) : 0),
+    toggleWings: () => { pulseMask |= IN_TOGGLE_WINGS; },
     setFilmStock: (s) => { applyFilmStock(s, false); return renderer.filmStock; },
     triggerInkPulse: (kind = 0) => {
       if (kind === 1) renderer.triggerInkPulse(0.42, 0.06, 0.12, 1.0); // Crimson Abyss / Boss Phase 2
@@ -1912,9 +1923,14 @@ async function boot() {
     pavTier0: document.getElementById("pav-tier-0"),
     pavTier1: document.getElementById("pav-tier-1"),
     pavTier2: document.getElementById("pav-tier-2"),
+    pavTier3: document.getElementById("pav-tier-3"),
     pavCost0: document.getElementById("pav-cost-0"),
     pavCost1: document.getElementById("pav-cost-1"),
     pavCost2: document.getElementById("pav-cost-2"),
+    pavCost3: document.getElementById("pav-cost-3"),
+    btnWingsToggle: document.getElementById("btn-wings-toggle"),
+    slotFlightName: document.querySelector("#slot-flight .sk-name"),
+    lblMDash: document.querySelector("#btn-m-dash small"),
     pavRelic1: document.getElementById("pav-relic-1"),
     pavRelic2: document.getElementById("pav-relic-2"),
     pavRelic3: document.getElementById("pav-relic-3"),
@@ -2522,10 +2538,12 @@ async function boot() {
       if (el.pavPill0) el.pavPill0.textContent = `持有 ${p0}`;
       if (el.pavPill1) el.pavPill1.textContent = `持有 ${p1}`;
       if (el.pavPill2) el.pavPill2.textContent = `持有 ${p2}`;
-      const tiers = [Math.round(hud[170] || 0), Math.round(hud[171] || 0), Math.round(hud[172] || 0)];
-      const tierEls = [el.pavTier0, el.pavTier1, el.pavTier2];
-      const costEls = [el.pavCost0, el.pavCost1, el.pavCost2];
-      for (let s = 0; s < 3; s++) {
+      const wingsRaw = Math.round(hud[191] || 0);
+      const wingsTier = (wingsRaw >> 1) & 7;
+      const tiers = [Math.round(hud[170] || 0), Math.round(hud[171] || 0), Math.round(hud[172] || 0), wingsTier];
+      const tierEls = [el.pavTier0, el.pavTier1, el.pavTier2, el.pavTier3];
+      const costEls = [el.pavCost0, el.pavCost1, el.pavCost2, el.pavCost3];
+      for (let s = 0; s < 4; s++) {
         if (tierEls[s]) tierEls[s].textContent = `Lv ${tiers[s]} / 5`;
         if (costEls[s]) costEls[s].textContent = tiers[s] >= 5 ? "已滿階 MAX" : `${18 + tiers[s] * 22} 靈石`;
       }
@@ -2705,6 +2723,18 @@ async function boot() {
     setCd(el.cdArray, hud[14]);
     setCd(el.cdThunder, hud[15]);
     setCd(el.cdBottle, hud[16]);
+    const wingsPacked = Math.round(hud[191] || 0);
+    const wingsActive = (wingsPacked & 1) !== 0;
+    const wingsLv = (wingsPacked >> 1) & 7;
+    if (el.btnWingsToggle) {
+      el.btnWingsToggle.classList.toggle("active", wingsActive);
+      el.btnWingsToggle.textContent = wingsActive
+        ? `⚡ 風雷翅${wingsLv > 0 ? ` Lv${wingsLv}` : ""} [V]`
+        : "風雷翅 · 收起 [V]";
+    }
+    if (el.slotFlightName) el.slotFlightName.textContent = wingsActive ? "風雷翼飛" : "御劍飛行";
+    if (el.lblMDash) el.lblMDash.textContent = wingsActive ? "風雷閃" : "神行";
+
     setCd(el.cdShield, hud[17]);
     const isFlying = hud[11] > 0.5;
     el.slotFlight.classList.toggle("active-toggle", isFlying);
@@ -2756,6 +2786,7 @@ async function boot() {
     if (keys.has("Digit6")) buttons |= IN_PILL_BREAK;
     if (keys.has("Digit7")) buttons |= IN_PILL_FURY;
     if (keys.has("KeyF")) buttons |= IN_TOGGLE_FLIGHT;
+    if (keys.has("KeyV")) buttons |= IN_TOGGLE_WINGS;
     if (keys.has("KeyC")) buttons |= IN_TOGGLE_MEDITATE;
     if (keys.has("KeyB")) buttons |= IN_BREAKTHROUGH;
     if (keys.has("KeyR")) buttons |= IN_RESTART;
@@ -2827,6 +2858,7 @@ async function boot() {
         realm: Math.round(hud[7]),
         flying: hud[11] > 0.5,
         meditating: hud[12] > 0.5,
+        wingsActive: (Math.round(hud[191] || 0) & 1) !== 0,
         shieldTimer: hud[156] || 0,
         arrayActive: hud[42] > 0.5,
         arrayX: hud[157] || px,
@@ -2867,6 +2899,7 @@ async function boot() {
     window._prevInkRealm = realmNow;
     window._prevInkBossP2 = bossP2Now;
 
+    const wingsStateRaw = Math.round(hud[191] || 0);
     renderer.render(header, instances, particles, lights, {
       flying: hud[11] > 0.5,
       meditating: hud[12] > 0.5,
@@ -2874,6 +2907,8 @@ async function boot() {
       hitFlash: hud[41],
       arrayActive: hud[42] > 0.5,
       dashing: hud[43] > 0.02,
+      wingsActive: (wingsStateRaw & 1) !== 0,
+      wingsTier: (wingsStateRaw >> 1) & 7,
       castSkill: Math.round(hud[160] || 0),
       castProgress: hud[161] || 0,
       attackSeq: Math.round(hud[162] || 0),

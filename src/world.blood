@@ -90,6 +90,7 @@ pub const IN_PILL_HEAL: u32 = 131072
 pub const IN_PILL_BREAK: u32 = 262144
 pub const IN_PILL_FURY: u32 = 524288
 pub const IN_INTERACT: u32 = 1048576
+pub const IN_TOGGLE_WINGS: u32 = 2097152
 
 // Audio event bitmask (Blood triggers -> WebAudio plays Blood-synthesized PCM)
 pub const SFX_SWORD: u32 = 1
@@ -166,6 +167,7 @@ pub const NOTICE_SILVER_UNLOCK: u32 = 26
 pub const NOTICE_NANGONG_GIFT: u32 = 27
 pub const NOTICE_AURA_UNLOCK: u32 = 28
 pub const NOTICE_NPC_GREET: u32 = 29
+pub const NOTICE_WINGS_TOGGLE: u32 = 30
 
 // P2P Multiplayer constants
 pub const REMOTE_TARGET_IDX: i32 = 99
@@ -304,6 +306,8 @@ pub struct Player {
     pub nangong_stage: u32
     pub aura_style: u32
     pub auras_unlocked: u32
+    pub wings_active: u32
+    pub wings_tier: u32
 }
 
 @repr(C) @derive(Copy)
@@ -1057,6 +1061,8 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
         nangong_stage: 0,
         aura_style: AURA_AZURE,
         auras_unlocked: 1, // Bit 0 (青竹蜂雲 Azure) always unlocked!
+        wings_active: 1,   // 風雷翅 (Wind-Thunder Wings) unfurled by default; toggle anytime with [V]!
+        wings_tier: 0,
     }
 
     w.cam = Camera {

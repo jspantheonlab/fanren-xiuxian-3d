@@ -227,6 +227,7 @@ function createEmptyRemote() {
     realm: 5,
     flying: 0,
     meditating: 0,
+    wingsActive: 1,
     shieldTimer: 0,
     arrayActive: 0,
     arrayX: 0, arrayY: 0, arrayZ: 0,
@@ -739,6 +740,7 @@ export class P2PBattleNet {
       rl: snap.realm,
       fl: snap.flying ? 1 : 0,
       md: snap.meditating ? 1 : 0,
+      wg: snap.wingsActive === false ? 0 : 1,
       sh: r1(snap.shieldTimer),
       ar: snap.arrayActive ? 1 : 0,
       ax: r1(snap.arrayX),
@@ -790,6 +792,7 @@ export class P2PBattleNet {
         rm.realm = msg.rl ?? rm.realm;
         rm.flying = msg.fl ?? 0;
         rm.meditating = msg.md ?? 0;
+        rm.wingsActive = msg.wg ?? 1;
         rm.shieldTimer = msg.sh ?? 0;
         rm.arrayActive = msg.ar ?? 0;
         rm.arrayX = msg.ax ?? 0;
@@ -906,6 +909,7 @@ export class P2PBattleNet {
       walkPhase: rm.walkPhase,
       flying: rm.flying !== 0,
       meditating: rm.meditating !== 0,
+      wingsActive: rm.wingsActive !== 0,
       casting: rm.attackCd,
       arrayActive: rm.arrayActive !== 0,
       hitFlash: rm.hitFlash,

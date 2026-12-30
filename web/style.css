@@ -2180,6 +2180,26 @@ body.touch-mode .mobile-controls {
   }
 }
 
+.buff-wings {
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: inherit;
+  border: 1px solid rgba(230, 192, 92, 0.44);
+  background: rgba(16, 28, 34, 0.82);
+  color: #a8d4c8;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.buff-wings.active {
+  border-color: rgba(255, 218, 114, 0.90);
+  background: linear-gradient(135deg, rgba(16, 78, 86, 0.94), rgba(112, 66, 26, 0.90));
+  color: #fff8dc;
+  box-shadow: 0 0 14px rgba(255, 210, 96, 0.42), inset 0 0 10px rgba(64, 218, 224, 0.30);
+}
+.buff-wings:hover {
+  transform: translateY(-1px);
+  border-color: #fff2b2;
+}
+
 /* ============================================================================
    Milestone 2: Bloodshot Path-Traced Title Backdrop & Fullscreen Cinema Player
    ============================================================================ */

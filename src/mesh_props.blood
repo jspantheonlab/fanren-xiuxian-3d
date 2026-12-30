@@ -1364,3 +1364,51 @@ pub fn build_cauldron_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [
     )
     add_ball(mut cur, mut verts, mut indices, vec3(0.0, 1.24, 0.0), vec3(0.30, 0.14, 0.30), 8, glow)
 }
+
+/// Procedural fallback for 風雷翅 (Wind-Thunder Wing, MESH_WIND_THUNDER_WING = 53);
+/// upgraded automatically in WebGL2 by bloodshot's asymmetric `wind_thunder_wing_{left,right}.glb`.
+pub fn build_wind_thunder_wing_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let gold = paint(0.76, 0.58, 0.22, 0.78)
+    let teal = paint(0.06, 0.48, 0.52, 0.38)
+    let copper = paint(0.56, 0.24, 0.10, 0.38)
+    let gold_em = paint(1.0, 0.88, 0.36, 0.98)
+    let cyan_em = paint(0.38, 0.94, 1.0, 0.96)
+    // Arched antique-gold Thunder Roc leading wing-bone spar + wrist claw
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.0, 0.02, 0.02, 0.44, 0.34, 0.12, 0.86, 0.50, 0.22, 1.46, 0.32, 0.42],
+        [0.044, 0.052, 0.038, 0.010], 8, 6, 0.82, gold, gold,
+    )
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.58, 0.38, 0.13, 0.66, 0.58, 0.14, 0.48, 0.70, 0.10],
+        [0.026, 0.016, 0.004], 6, 4, 0.85, gold, gold,
+    )
+    // 8 layered peacock-teal & burnt-copper Roc feathers fanning face-on
+    for k in 0..8u64 {
+        let u = k.to_f32() / 7.0f32
+        let ax = 0.16f32 + u * 1.20f32
+        let ay = 0.10f32 + std.f32.sin(u * 2.4f32) * 0.40f32
+        let az = 0.05f32 + u * 0.34f32
+        let fl = 0.52f32 + 0.50f32 * std.f32.sin(0.35f32 + u * 2.1f32)
+        let dx = 0.22f32 + u * 0.76f32
+        let dy = -0.82f32 + u * 0.80f32
+        let dz = 0.24f32
+        let dl = std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+        let ex = ax + (dx / dl) * fl
+        let ey = ay + (dy / dl) * fl
+        let ez = az + (dz / dl) * fl
+        let col = if (k % 3) == 1 { copper } else { teal }
+        add_ribbon(
+            mut cur, mut verts, mut indices,
+            [ax, ay, az, (ax + ex) * 0.5f32, (ay + ey) * 0.5f32, (az + ez) * 0.5f32, ex, ey, ez],
+            [0.060, 0.100, 0.010], vec3(0.0, 0.0, 1.0), 0.14, 4, col, teal,
+        )
+    }
+    // Blazing Golden 辟邪神雷 root web & Electric Ice-Cyan crest arc
+    add_tube(
+        mut cur, mut verts, mut indices,
+        [0.0, 0.06, 0.05, 0.36, 0.30, 0.14, 0.76, 0.50, 0.22, 1.26, 0.36, 0.36],
+        [0.016, 0.015, 0.011, 0.004], 6, 5, 1.0, gold_em, cyan_em,
+    )
+}
