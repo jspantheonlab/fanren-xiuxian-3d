@@ -570,6 +570,72 @@ pub fn interact_world(mut w: World) -> u32 {
     INTERACT_NONE
 }
 
+/// Grants structured rewards from the 5-Act 《凡人修仙傳》 Story Chronicle choices and chapter awakenings.
+/// `flags`: bit0 = awaken 銀月, bit1 = grant trib_ward, bit2 = +1 風雷翅 tier (max 5),
+///          bit3 = +1 青竹蜂雲劍 tier (max 5), bit4 = full HP & Qi restoration.
+pub fn grant_story_reward(
+    mut w: World,
+    stones: u32,
+    herbs: u32,
+    xp: f32,
+    pill_heal: u32,
+    pill_break: u32,
+    pill_fury: u32,
+    flags: u32,
+) -> u32 {
+    let st = if stones > 500 { 500u32 } else { stones }
+    let hb = if herbs > 30 { 30u32 } else { herbs }
+    let xp_add = clampf(xp, 0.0, 1500.0)
+    let ph = if pill_heal > 5 { 5u32 } else { pill_heal }
+    let pb = if pill_break > 5 { 5u32 } else { pill_break }
+    let pf = if pill_fury > 5 { 5u32 } else { pill_fury }
+
+    w.player.spirit_stones += st
+    w.player.herb_stock += hb
+    w.player.pill_heal += ph
+    w.player.pill_break += pb
+    w.player.pill_fury += pf
+    if xp_add > 0.1f32 {
+        gain_xp(mut w, xp_add)
+    }
+    w.player.score += st * 5u32 + (ph + pb + pf) * 40u32
+
+    if (flags & 1u32) != 0 && w.player.silver_unlocked == 0 {
+        w.player.silver_unlocked = 1
+        w.silver_x = w.player.x + 1.4f32
+        w.silver_y = w.player.y + 2.1f32
+        w.silver_z = w.player.z
+        spawn_burst(mut w, 26, 0, w.silver_x, w.silver_y, w.silver_z, 8.0, 0.82, 0.94, 1.0, 0.34, 0.92)
+    }
+    if (flags & 2u32) != 0 {
+        w.player.trib_ward = 1
+    }
+    if (flags & 4u32) != 0 {
+        if w.player.wings_tier < 5 { w.player.wings_tier += 1 }
+        w.player.wings_active = 1
+    }
+    if (flags & 8u32) != 0 && w.player.sword_tier < 5 {
+        w.player.sword_tier += 1
+    }
+    if (flags & 16u32) != 0 {
+        w.player.hp = w.player.max_hp
+        w.player.qi = w.player.max_qi
+    }
+
+    if st > 0 {
+        push_combat_event(mut w, EV_STONES, st.to_f32(), w.player.x, w.player.y + 2.1f32, w.player.z, 0)
+    }
+    if xp_add > 0.1f32 {
+        push_combat_event(mut w, EV_QI, xp_add, w.player.x, w.player.y + 2.35f32, w.player.z, 1)
+    }
+    w.sfx_mask |= if flags != 0 { SFX_DUNGEON_CLEAR } else { SFX_ALCHEMY }
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.8, 0.72)
+    spawn_burst(mut w, 22, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 7.6, 1.0, 0.88, 0.36, 0.30, 0.82)
+    sync_milestone2_unlocks(mut w)
+    update_quest_stage(mut w)
+    1u32
+}
+
 /// Exports versioned cultivation progression into `out[0..32]` for persistent localStorage auto-save.
 pub fn export_save(w: World, mut out: [f32]) -> u32 {
     if out.len() < SAVE_FLOATS { return 0u32 }

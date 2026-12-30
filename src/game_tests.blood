@@ -785,3 +785,21 @@ test "Wind-Thunder Wings toggle, boost flight speed, cut flight Qi drain, unleas
     assert import_save(mut w2, save_buf) == 1u32
     assert w2.player.wings_active == 1u32 && w2.player.wings_tier == 2u32
 }
+
+test "story chronicle reward hook grants clamped resources, pills, Silver Moon awakening & artifact resonance" {
+    let w = make_test_world()
+    w.player.hp = 50.0
+    w.player.qi = 20.0
+    let stones0 = w.player.spirit_stones
+    let herbs0 = w.player.herb_stock
+    let ok = grant_story_reward(mut w, 60, 4, 80.0, 1, 2, 1, 1u32 | 2u32 | 4u32 | 8u32 | 16u32)
+    assert ok == 1u32
+    assert w.player.spirit_stones == stones0 + 60u32
+    assert w.player.herb_stock == herbs0 + 4u32
+    assert w.player.pill_heal >= 1u32 && w.player.pill_break >= 2u32 && w.player.pill_fury >= 1u32
+    assert w.player.silver_unlocked == 1u32
+    assert w.player.trib_ward == 1u32
+    assert w.player.wings_tier == 1u32 && w.player.wings_active == 1u32
+    assert w.player.sword_tier == 1u32
+    assert w.player.hp == w.player.max_hp && w.player.qi == w.player.max_qi
+}

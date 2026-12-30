@@ -1,5 +1,6 @@
 import { XianxiaRenderer } from "./renderer.js";
 import { P2PBattleNet, normalizeRoomCode } from "./p2p_net.js";
+import { StoryController } from "./story_ui.js";
 
 // Input bitflags matching src/world.blood
 const IN_FORWARD = 1;
@@ -745,6 +746,9 @@ async function boot() {
     window.innerWidth > 960
   );
   const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  let story = null;
+  let activeStoryObj = null;
+  let latestHudBuf = null;
   const anyOverlayOrModalOpen = () => {
     const titleOpen = document.getElementById("title-overlay").classList.contains("visible");
     const endOpen = document.getElementById("end-overlay").classList.contains("visible");
@@ -760,7 +764,8 @@ async function boot() {
     const p2pOpen = !p2pModal.classList.contains("hidden");
     const pvpRes = document.getElementById("pvp-result");
     const pvpResOpen = Boolean(pvpRes && !pvpRes.classList.contains("hidden"));
-    return titleOpen || endOpen || cinemaOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || p2pOpen || pvpResOpen;
+    const storyOpen = Boolean(story && story.isBlockingOpen());
+    return titleOpen || endOpen || cinemaOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || p2pOpen || pvpResOpen || storyOpen;
   };
   const syncFullscreenUi = () => {
     const fs = isFullscreen();
@@ -863,10 +868,28 @@ async function boot() {
       }
       return;
     }
+    if (story && story.isDialogueOrCardOpen()) {
+      const cardEl = document.getElementById("chapter-card");
+      const cardOpen = Boolean(cardEl && !cardEl.classList.contains("hidden"));
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        if (cardOpen) story.finishChapterCard();
+        else story.advanceDialogue();
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        if (cardOpen) story.finishChapterCard();
+        else story.skipDialogue();
+      }
+      return;
+    }
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
       e.preventDefault();
     }
     if (e.code === "Escape") {
+      if (story && story.isShowcaseOpen && story.isShowcaseOpen()) {
+        story.closeShowcase();
+        return;
+      }
       const helpOpen = !document.getElementById("help-modal").classList.contains("hidden");
       const vrmOpen = !document.getElementById("vrm-modal").classList.contains("hidden");
       const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
@@ -874,10 +897,12 @@ async function boot() {
       const ngOpen = !document.getElementById("nangong-modal").classList.contains("hidden");
       const mapEl = document.getElementById("map-modal");
       const mapOpen = Boolean(mapEl && !mapEl.classList.contains("hidden"));
+      const chronEl = document.getElementById("chronicle-modal");
+      const chronOpen = Boolean(chronEl && !chronEl.classList.contains("hidden"));
       const sysEl = document.getElementById("sys-drawer");
       const sysOpen = Boolean(sysEl && !sysEl.classList.contains("hidden"));
       const p2pOpen = !p2pModal.classList.contains("hidden");
-      if (helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || sysOpen || p2pOpen) {
+      if (helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || chronOpen || sysOpen || p2pOpen) {
         closeAllModals();
         syncFpsUi();
       }
@@ -925,6 +950,10 @@ async function boot() {
         }
         syncFpsUi();
       }
+      return;
+    }
+    if (e.code === "KeyN" && !document.getElementById("title-overlay").classList.contains("visible") && story) {
+      story.toggleChronicle();
       return;
     }
     if (e.code === "KeyH" || e.code === "Slash") {
@@ -1175,7 +1204,7 @@ async function boot() {
     if (sysDrawer) sysDrawer.classList.add("hidden");
     if (btnSysDrawer) btnSysDrawer.setAttribute("aria-expanded", "false");
   };
-  const closeAllModals = () => {
+  const closeNonStoryModals = () => {
     document.getElementById("vrm-modal").classList.add("hidden");
     document.getElementById("help-modal").classList.add("hidden");
     document.getElementById("dungeon-modal").classList.add("hidden");
@@ -1185,6 +1214,55 @@ async function boot() {
     closeSysDrawer();
     p2pModal.classList.add("hidden");
   };
+  const closeAllModals = () => {
+    closeNonStoryModals();
+    if (story) story.closeChronicle();
+  };
+  story = new StoryController({
+    audio,
+    grantReward: (r) => {
+      if (!r || !wasm.fanren_grant_story_reward) return;
+      wasm.fanren_grant_story_reward(
+        worldPtr,
+        (r.stones || 0) >>> 0,
+        (r.herbs || 0) >>> 0,
+        Number(r.xp || 0),
+        (r.pHeal || 0) >>> 0,
+        (r.pBreak || 0) >>> 0,
+        (r.pFury || 0) >>> 0,
+        (r.flags || 0) >>> 0,
+      );
+    },
+    saveNow: (force) => saveProgressNow(force),
+    exitPointerLock: () => exitFpsPointerLock(),
+    syncFpsUi: () => syncFpsUi(),
+    closeOtherModals: () => closeNonStoryModals(),
+    openPavilion: () => {
+      if (!pavilionModal) return;
+      closeAllModals();
+      pavilionModal.classList.remove("hidden");
+      if (pavStatusEl) pavStatusEl.textContent = "🏮 李化元師尊：韓立，丹爐與鍛器台皆已備妥，儘管煉製！";
+      exitFpsPointerLock();
+      syncFpsUi();
+    },
+    claimNangong: () => (wasm.fanren_claim_nangong ? (wasm.fanren_claim_nangong(worldPtr) >>> 0) : 0),
+    triggerInkPulse: (r, g, b, s) => renderer.triggerInkPulse(r, g, b, s),
+  });
+  const btnChronicle = document.getElementById("btn-chronicle");
+  if (btnChronicle) {
+    btnChronicle.addEventListener("click", () => {
+      audio.init();
+      closeSysDrawer();
+      story.openChronicle();
+    });
+  }
+  const btnQuestOpen = document.getElementById("btn-quest-open");
+  if (btnQuestOpen) {
+    btnQuestOpen.addEventListener("click", () => {
+      audio.init();
+      story.openChronicle("volumes");
+    });
+  }
   if (btnSysDrawer && sysDrawer) {
     btnSysDrawer.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1255,17 +1333,10 @@ async function boot() {
     audio.init();
     if (!wasm.fanren_interact) return;
     const res = wasm.fanren_interact(worldPtr) >>> 0;
-    if (res === 1 && nangongModal) {
-      closeAllModals();
-      nangongModal.classList.remove("hidden");
-      exitFpsPointerLock();
-      syncFpsUi();
-    } else if (res === 2 && pavilionModal) {
-      closeAllModals();
-      pavilionModal.classList.remove("hidden");
-      if (pavStatusEl) pavStatusEl.textContent = "🏮 黃楓坊市執事：歡迎韓師弟，靈丹與法寶皆可在此煉製！";
-      exitFpsPointerLock();
-      syncFpsUi();
+    if (res === 1 && story) {
+      story.openNpcDialogue("nangong", latestHudBuf);
+    } else if (res === 2 && story) {
+      story.openNpcDialogue("lihuayuan", latestHudBuf);
     } else if (res === 3) {
       saveProgressNow(true);
     }
@@ -1420,6 +1491,7 @@ async function boot() {
     btnStartNew.addEventListener("click", () => {
       audio.init();
       clearSavedProgress();
+      if (story) story.resetChronicle();
       pauseTitleBackdrop();
       wasm.fanren_init(worldPtr, (Date.now() & 0xffffffff) >>> 0, 1);
       refreshTitleSaveBanner();
@@ -1447,6 +1519,7 @@ async function boot() {
   });
   document.getElementById("btn-restart").addEventListener("click", () => {
     audio.init();
+    if (story) story.resetChronicle();
     pulseMask |= IN_RESTART;
     document.getElementById("end-overlay").classList.remove("visible");
     if (isDesktopMode()) requestFpsPointerLock();
@@ -1923,6 +1996,14 @@ async function boot() {
       exitFpsPointerLock();
       syncFpsUi();
     },
+    openChronicle: (tab = "volumes") => { if (story) story.openChronicle(tab); },
+    playStoryScene: (id = "v1_intro", replay = true) => (story ? story.playScene(id, { replay }) : false),
+    showStoryWhisper: (speaker = "yinyue", text = "主人，前方似有上古靈力波動！") => {
+      if (story) story.showWhisper(speaker, text, 6500);
+    },
+    openNpcStory: (npcId = "nangong") => { if (story) story.openNpcDialogue(npcId, latestHudBuf); },
+    getStoryState: () => (story ? { chronicle: story.chronicle, objective: activeStoryObj, open: story.isBlockingOpen() } : null),
+    story,
     toggleSysDrawer: (force) => {
       if (!sysDrawer || !btnSysDrawer) return;
       const open = force !== undefined ? Boolean(force) : sysDrawer.classList.contains("hidden");
@@ -1979,8 +2060,10 @@ async function boot() {
     endOverlay: document.getElementById("end-overlay"),
     endSeal: document.getElementById("end-seal"),
     endTitle: document.getElementById("end-title"),
+    endCouplet: document.getElementById("end-couplet"),
     endDesc: document.getElementById("end-desc"),
     endStats: document.getElementById("end-stats"),
+    questVolBadge: document.getElementById("quest-vol-badge"),
     btnContinue: document.getElementById("btn-continue"),
     hud: document.getElementById("hud"),
     realmSeal: document.getElementById("realm-seal"),
@@ -2669,6 +2752,46 @@ async function boot() {
       ctx.restore();
     }
 
+    // ---- Pulsing Golden Story Waypoint Beacon on Bagua Compass & Full Map ----
+    if (activeStoryObj && activeStoryObj.waypoint && activeStoryObj.waypoint.zone === zone) {
+      let [wx, wy] = toScreen(activeStoryObj.waypoint.x, activeStoryObj.waypoint.z);
+      const dx = wx - cx;
+      const dy = wy - cy;
+      const dist = Math.hypot(dx, dy);
+      const edgeR = isFull ? size * 0.45 : size * 0.39;
+      const clamped = !isFull && dist > edgeR;
+      if (clamped) {
+        wx = cx + (dx / dist) * edgeR;
+        wy = cy + (dy / dist) * edgeR;
+      }
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.0055);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 224, 128, ${0.42 + pulse * 0.48})`;
+      ctx.lineWidth = (isFull ? 1.8 : 1.5) * dprK * 0.72;
+      ctx.beginPath();
+      ctx.arc(wx, wy, (6.2 + pulse * 4.2) * (size / 312), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Golden 4-point lotus star marker
+      const sr = (isFull ? 5.6 : 4.8) * (size / 312);
+      ctx.fillStyle = "#ffe68a";
+      ctx.strokeStyle = "#4d2f07";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy - sr * 1.45);
+      ctx.lineTo(wx + sr * 0.55, wy - sr * 0.55);
+      ctx.lineTo(wx + sr * 1.45, wy);
+      ctx.lineTo(wx + sr * 0.55, wy + sr * 0.55);
+      ctx.lineTo(wx, wy + sr * 1.45);
+      ctx.lineTo(wx - sr * 0.55, wy + sr * 0.55);
+      ctx.lineTo(wx - sr * 1.45, wy);
+      ctx.lineTo(wx - sr * 0.55, wy - sr * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // ---- Translucent Camera FOV Vision Cone + Player Jade-Gold Arrow ----
     const [plx, plz] = toScreen(pxW, pzW);
     const arrowRot = rotateWorld ? 0 : -camYaw;
@@ -2738,10 +2861,20 @@ async function boot() {
   }
 
   function updateHud(hud) {
+    latestHudBuf = hud;
     const state = Math.round(hud[0]);
     const isTitle = state === 0;
     const isVictory = state === 2;
     const isDefeated = state === 3;
+
+    // Step 5-Act Story Engine telemetry & dynamic waypoint before rendering HUD/map
+    if (story) {
+      const otherModalOpen = anyOverlayOrModalOpen() && !story.isBlockingOpen();
+      activeStoryObj = story.syncFromHud(hud, {
+        anyOtherModalOpen: otherModalOpen,
+        pvpConnected: Boolean(hud[138] > 0.5 && p2p.isConnected),
+      });
+    }
 
     el.titleOverlay.classList.toggle("visible", isTitle);
     el.endOverlay.classList.toggle("visible", isVictory || isDefeated);
@@ -2749,16 +2882,26 @@ async function boot() {
 
     if (isVictory || isDefeated) {
       exitFpsPointerLock();
-      el.endSeal.textContent = isVictory ? "飛升靈界 · IMMORTAL ASCENSION" : "道消身隕 · FALLEN";
-      el.endTitle.textContent = isVictory ? "化神大圓滿" : "魂歸血色禁地";
-      el.endDesc.textContent = isVictory
-        ? "你已踏碎虛空、渡過九霄化神天劫，成就《凡人修仙傳》不朽劍尊之位！"
-        : "血色禁地兇險萬分，韓立重傷撤離。調整法寶與金光護體，再踏仙途！";
+      if (story) story.closeAllStoryOverlays();
+      const ending = isVictory && story ? story.getAscensionEnding(hud) : null;
+      const chestsFound = Math.round(hud[190] || 0);
+      el.endSeal.textContent = ending ? ending.seal : (isVictory ? "飛升靈界 · IMMORTAL ASCENSION" : "道消身隕 · FALLEN");
+      el.endTitle.textContent = ending ? ending.headline : (isVictory ? "化神大圓滿" : "魂歸血色禁地");
+      if (el.endCouplet) {
+        el.endCouplet.textContent = ending ? ending.couplet : "";
+        el.endCouplet.classList.toggle("hidden", !ending);
+      }
+      el.endDesc.textContent = ending
+        ? ending.desc
+        : (isVictory
+          ? "你已踏碎虛空、渡過九霄化神天劫，成就《凡人修仙傳》不朽劍尊之位！"
+          : "血色禁地兇險萬分，韓立重傷撤離。調整法寶與金光護體，再踏仙途！");
       el.btnContinue.classList.toggle("hidden", isDefeated);
       el.endStats.innerHTML = `
+        ${ending ? `<div>飛升道號<b>${ending.daoTitle}</b></div>` : ""}
         <div>道果積分<b>${Math.round(hud[20])}</b></div>
         <div>斬妖除魔<b>${Math.round(hud[22])}</b></div>
-        <div>採得靈草<b>${Math.round(hud[21])}</b></div>
+        <div>古修玉簡<b>${chestsFound} / 8</b></div>
       `;
     }
 
@@ -2821,10 +2964,10 @@ async function boot() {
       el.interactPrompt.classList.toggle("hidden", !showPrompt);
       if (showPrompt) {
         el.interactPrompt.textContent = interactKind === 1
-          ? "🌸 [G] 與【南宮婉】對話 · Talk"
+          ? "🌸 [G] 與【南宮婉】論道 · Talk"
           : interactKind === 2
-          ? "🏮 [G] 進入【黃楓坊市】煉丹鍛寶 · Pavilion"
-          : "🗝 [G] 開啟【古修洞府寶箱】· Open Chest";
+          ? "🏮 [G] 拜見【李化元師尊】· Master & Pavilion"
+          : "🗝 [G] 開啟【古修洞府寶箱】· Jade Slip";
       }
     }
     const dayPhase = hud[187] || 0.56;
@@ -3051,10 +3194,16 @@ async function boot() {
       el.comboBadge.classList.add("hidden");
     }
 
-    // Quest scroll
-    const qIdx = Math.min(QUESTS.length - 1, Math.max(0, Math.round(hud[28])));
-    el.questZh.textContent = QUESTS[qIdx].zh;
-    el.questEn.textContent = QUESTS[qIdx].en;
+    // Dynamic 5-Act Story Objective Whisper (clicks through to [N] 仙途卷宗)
+    if (activeStoryObj) {
+      if (el.questVolBadge) el.questVolBadge.textContent = activeStoryObj.badge;
+      el.questZh.textContent = activeStoryObj.zh;
+      el.questEn.textContent = activeStoryObj.zh;
+    } else {
+      const qIdx = Math.min(QUESTS.length - 1, Math.max(0, Math.round(hud[28])));
+      el.questZh.textContent = QUESTS[qIdx].zh;
+      el.questEn.textContent = QUESTS[qIdx].en;
+    }
 
     // Cooldowns (with conic-gradient radial sweep) & stance toggles
     setCd(el.cdArray, hud[14], 6.5);
@@ -3109,33 +3258,41 @@ async function boot() {
       if (wasm.fanren_net_set_remote) wasm.fanren_net_set_remote(worldPtr, remoteInPtr, 25);
     }
 
-    // Collect keyboard + mouse + mobile touch buttons
+    // Collect keyboard + mouse + mobile touch buttons (suppressed while story dialogue/card is active)
     let buttons = pulseMask;
     pulseMask = 0;
-    if (keys.has("KeyW") || keys.has("ArrowUp") || joyY < -0.22) buttons |= IN_FORWARD;
-    if (keys.has("KeyS") || keys.has("ArrowDown") || joyY > 0.22) buttons |= IN_BACK;
-    if (keys.has("KeyA") || keys.has("ArrowLeft") || joyX < -0.22) buttons |= IN_LEFT;
-    if (keys.has("KeyD") || keys.has("ArrowRight") || joyX > 0.22) buttons |= IN_RIGHT;
-    if (keys.has("Space") || touchJumpHeld) buttons |= IN_JUMP;
-    if (keys.has("KeyX") || keys.has("ControlLeft") || keys.has("ControlRight") || touchDescendHeld) buttons |= IN_DESCEND;
-    if (keys.has("ShiftLeft") || keys.has("ShiftRight")) buttons |= IN_DASH;
-    if (keys.has("KeyJ") || mouseAttackHeld) buttons |= IN_ATTACK;
-    if (keys.has("Digit1") || keys.has("KeyK")) buttons |= IN_SKILL_ARRAY;
-    if (keys.has("Digit2") || keys.has("KeyL")) buttons |= IN_SKILL_THUNDER;
-    if (keys.has("Digit3") || keys.has("KeyU")) buttons |= IN_SKILL_BOTTLE;
-    if (keys.has("Digit4") || keys.has("KeyI")) buttons |= IN_SKILL_SHIELD;
-    if (keys.has("Digit5")) buttons |= IN_PILL_HEAL;
-    if (keys.has("Digit6")) buttons |= IN_PILL_BREAK;
-    if (keys.has("Digit7")) buttons |= IN_PILL_FURY;
-    if (keys.has("KeyF")) buttons |= IN_TOGGLE_FLIGHT;
-    if (keys.has("KeyV")) buttons |= IN_TOGGLE_WINGS;
-    if (keys.has("KeyC")) buttons |= IN_TOGGLE_MEDITATE;
-    if (keys.has("KeyB")) buttons |= IN_BREAKTHROUGH;
-    if (keys.has("KeyR")) buttons |= IN_RESTART;
-    if (keys.has("Enter")) buttons |= IN_START_GAME;
+    const storyFrozen = Boolean(story && story.isDialogueOrCardOpen());
+    if (storyFrozen) {
+      buttons = 0;
+      camDyaw = 0;
+      camDpitch = 0;
+      camDzoom = 0;
+    } else {
+      if (keys.has("KeyW") || keys.has("ArrowUp") || joyY < -0.22) buttons |= IN_FORWARD;
+      if (keys.has("KeyS") || keys.has("ArrowDown") || joyY > 0.22) buttons |= IN_BACK;
+      if (keys.has("KeyA") || keys.has("ArrowLeft") || joyX < -0.22) buttons |= IN_LEFT;
+      if (keys.has("KeyD") || keys.has("ArrowRight") || joyX > 0.22) buttons |= IN_RIGHT;
+      if (keys.has("Space") || touchJumpHeld) buttons |= IN_JUMP;
+      if (keys.has("KeyX") || keys.has("ControlLeft") || keys.has("ControlRight") || touchDescendHeld) buttons |= IN_DESCEND;
+      if (keys.has("ShiftLeft") || keys.has("ShiftRight")) buttons |= IN_DASH;
+      if (keys.has("KeyJ") || mouseAttackHeld) buttons |= IN_ATTACK;
+      if (keys.has("Digit1") || keys.has("KeyK")) buttons |= IN_SKILL_ARRAY;
+      if (keys.has("Digit2") || keys.has("KeyL")) buttons |= IN_SKILL_THUNDER;
+      if (keys.has("Digit3") || keys.has("KeyU")) buttons |= IN_SKILL_BOTTLE;
+      if (keys.has("Digit4") || keys.has("KeyI")) buttons |= IN_SKILL_SHIELD;
+      if (keys.has("Digit5")) buttons |= IN_PILL_HEAL;
+      if (keys.has("Digit6")) buttons |= IN_PILL_BREAK;
+      if (keys.has("Digit7")) buttons |= IN_PILL_FURY;
+      if (keys.has("KeyF")) buttons |= IN_TOGGLE_FLIGHT;
+      if (keys.has("KeyV")) buttons |= IN_TOGGLE_WINGS;
+      if (keys.has("KeyC")) buttons |= IN_TOGGLE_MEDITATE;
+      if (keys.has("KeyB")) buttons |= IN_BREAKTHROUGH;
+      if (keys.has("KeyR")) buttons |= IN_RESTART;
+      if (keys.has("Enter")) buttons |= IN_START_GAME;
 
-    if (keys.has("KeyQ")) camDyaw += 2.2 * dt;
-    if (keys.has("KeyE")) camDyaw -= 2.2 * dt;
+      if (keys.has("KeyQ")) camDyaw += 2.2 * dt;
+      if (keys.has("KeyE")) camDyaw -= 2.2 * dt;
+    }
 
     const aspect = renderer.resize();
     wasm.fanren_step(worldPtr, dt, buttons, camDyaw, camDpitch, camDzoom);

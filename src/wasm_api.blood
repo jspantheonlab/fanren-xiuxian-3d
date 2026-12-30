@@ -152,3 +152,17 @@ pub fn fanren_set_sky_preset(mut w: World, preset: u32) -> u32 {
 pub fn fanren_set_aura_style(mut w: World, style: u32) -> u32 {
     set_aura_style(mut w, style)
 }
+
+@export("fanren_grant_story_reward")
+pub fn fanren_grant_story_reward(
+    mut w: World,
+    stones: u32,
+    herbs: u32,
+    xp: f32,
+    pill_heal: u32,
+    pill_break: u32,
+    pill_fury: u32,
+    flags: u32,
+) -> u32 {
+    grant_story_reward(mut w, stones, herbs, xp, pill_heal, pill_break, pill_fury, flags)
+}

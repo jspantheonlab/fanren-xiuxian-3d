@@ -22,8 +22,8 @@
       <h1 class="main-title">凡人修仙傳</h1>
       <div class="sub-title">黃楓血禁 · 青竹蜂雲劍陣</div>
       <p class="lore-blurb">
-        化身黃楓谷修士<strong>韓立</strong>，御<strong>青竹蜂雲劍</strong>與<strong>大庚劍陣</strong>，踏遍<strong>玄舟</strong>與<strong>血禁</strong>，<br />
-        催動<strong>掌天瓶</strong>與<strong>辟邪神雷</strong>，直破<strong>墨蛟王</strong>，渡九霄天劫、飛升靈界！
+        化身黃楓谷修士<strong>韓立</strong>，歷經<strong>血色禁地・虛天奪寶・墜魔古淵・九霄雷劫</strong>五卷史詩，<br />
+        攜<strong>南宮婉</strong>與靈獸<strong>銀月</strong>，御<strong>青竹蜂雲劍</strong>與<strong>風雷翅</strong>渡劫飛升靈界！
       </p>
       <div id="title-save-pill" class="title-save-pill hidden"></div>
       <div class="title-actions">
@@ -54,6 +54,7 @@
     <div class="title-card end-card">
       <div id="end-seal" class="seal-tag">飛升靈界</div>
       <h2 id="end-title" class="main-title">化神大圓滿</h2>
+      <div id="end-couplet" class="end-couplet hidden"></div>
       <p id="end-desc" class="lore-blurb"></p>
       <div id="end-stats" class="end-stats"></div>
       <div class="end-actions">
@@ -187,6 +188,10 @@
             <svg class="tr-svg" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="15.5" cy="10" r="1.5" fill="currentColor"/></svg>
           </button>
           <div id="sys-drawer" class="sys-drawer hidden" role="menu">
+            <button id="btn-chronicle" class="sys-item" type="button" title="仙途卷宗：五卷主線、道心傾向、古修玉簡與人物誌 [N]">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.2c0-1 1-1.7 2-1.7h8.2v13.8H7c-1 0-2 .6-2 1.5V4.2z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M5 16.3c0-.9 1-1.5 2-1.5h8.2M8 6.4h4.6M8 9.4h4.6M8 12.2h3.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              <span>仙途卷宗 [N]</span>
+            </button>
             <button id="btn-audio" class="sys-item" type="button" title="切換凡人仙俠配樂 (六曲動態切換)">
               <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h3.2L11.5 4.5v11L7.2 12H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6M16.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
               <span id="btn-audio-lbl">仙音開啟</span>
@@ -226,7 +231,10 @@
 
         <div class="tr-whisper">
           <div id="sky-mood-pill" class="sky-mood-whisper">楓霞 · 寶箱 0/8</div>
-          <div id="quest-zh" class="quest-whisper">採集靈藥並御劍斬妖，積蓄修為</div>
+          <button id="btn-quest-open" class="quest-whisper-btn" type="button" title="點擊展開「仙途卷宗」檢視五卷主線與古修玉簡 [N]">
+            <span id="quest-vol-badge" class="quest-vol-badge">第一卷</span>
+            <span id="quest-zh" class="quest-whisper">赴太極靈台結識南宮婉，並採靈草斬妖積蓄修為</span>
+          </button>
           <span id="quest-en" class="sr-only">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</span>
         </div>
       </div>
@@ -257,6 +265,7 @@
         <span class="fm-leg"><i class="fm-dot fm-enemy"></i>妖魔</span>
         <span class="fm-leg"><i class="fm-dot fm-boss"></i>魔尊首領</span>
         <span class="fm-leg"><i class="fm-dot fm-portal"></i>秘境裂隙</span>
+        <span class="fm-leg"><i class="fm-dot fm-story"></i>主線指引</span>
       </div>
     </div>
 
@@ -620,7 +629,8 @@
         <div><b>X / Ctrl / 降落鍵</b></div><div>御劍飛行下降</div>
         <div><b>Shift / 中鍵 / 神行鍵</b></div><div>神行步瞬移閃避（攻擊命中瞬間觸發「神行反擊」3劍反擊＋回靈！）</div>
         <div><b>P / 坊市鈕</b></div><div>開啟「洞府坊市」煉丹、鍛造法寶、切換天象與飛劍劍意</div>
-        <div><b>G / 互動鍵</b></div><div>與南宮婉 / 坊市執事對話，或開啟山谷與浮空山古修寶箱</div>
+        <div><b>G / 互動鍵</b></div><div>與南宮婉 / 李化元師尊對話，或開啟山谷與浮空山古修寶箱（收集玉簡）</div>
+        <div><b>N / 點擊任務條</b></div><div>開啟「仙途卷宗」檢視五卷原著主線、道心傾向、8 枚古修玉簡與人物誌</div>
         <div><b>5 · 6 · 7</b></div><div>快捷服用 回春丹 / 築基丹 / 狂暴丹</div>
         <div><b>左鍵 (按住) / J</b></div><div>青竹蜂雲劍 · 準星飛劍連發追敵斬</div>
         <div><b>右鍵 / 1 / K</b></div><div>大庚劍陣 (青金範圍劍雨)</div>
@@ -634,6 +644,131 @@
         <div><b>M / 點擊羅盤</b></div><div>開啟「山海輿圖」檢視完整地形、秘境裂隙、靈草與寶箱</div>
         <div><b>全螢幕鈕 / F11</b></div><div>桌機沉浸全螢幕模式</div>
       </div>
+    </div>
+
+    <!-- Volume Title Card (Ink-Wash Calligraphic Chapter Wipe) -->
+    <div id="chapter-card" class="chapter-card hidden" role="dialog" aria-modal="true" aria-label="卷首題字">
+      <div class="chapter-card-inner">
+        <div class="chapter-rule"></div>
+        <div id="chapter-card-num" class="chapter-card-num">第一卷</div>
+        <h2 id="chapter-card-title" class="chapter-card-title">血色禁地</h2>
+        <div class="chapter-couplet">
+          <span id="chapter-card-c1">黃楓初試青竹鋒</span>
+          <i class="chapter-dot">·</i>
+          <span id="chapter-card-c2">血禁深處遇霓裳</span>
+        </div>
+        <div id="chapter-card-en" class="chapter-card-en">Act I · Blood Forbidden Trial</div>
+        <div class="chapter-rule"></div>
+        <div class="chapter-skip-hint">點擊畫面或按 Space 繼續</div>
+      </div>
+    </div>
+
+    <!-- Break-Out Half-Body Portrait Theater & Floating Bamboo-Slip Choices -->
+    <div id="story-dialogue" class="story-dialogue hidden" role="dialog" aria-modal="true" aria-label="仙途對話">
+      <div class="story-ribbon">
+        <div class="story-ribbon-rule" aria-hidden="true"></div>
+        <div class="story-stage">
+          <div id="story-dlg-portrait-stage" class="story-portrait-stage">
+            <div class="story-portrait-aura" aria-hidden="true"></div>
+            <div id="story-dlg-portrait" class="story-dlg-portrait"></div>
+            <span id="story-dlg-seal" class="story-dlg-seal">韓</span>
+          </div>
+          <div class="story-dlg-main">
+            <div class="story-dlg-head">
+              <div class="story-dlg-speaker">
+                <strong id="story-dlg-name">韓立</strong>
+                <span class="story-dlg-sep" aria-hidden="true"></span>
+                <span id="story-dlg-role">黃楓谷修士</span>
+              </div>
+              <div class="story-dlg-head-r">
+                <span id="story-dlg-tag" class="story-dlg-tag">第一卷 · 血色禁地</span>
+                <button id="story-dlg-skip" class="story-dlg-skip" type="button">略過</button>
+              </div>
+            </div>
+            <p id="story-dlg-text" class="story-dlg-text"></p>
+            <div class="story-dlg-foot">
+              <button id="story-dlg-next" class="story-dlg-next" type="button">繼續 [Space] ▸</button>
+            </div>
+          </div>
+          <div id="story-dlg-choices" class="story-dlg-choices hidden" role="group" aria-label="道心抉擇"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Non-Blocking Real-Time Spiritual-Sense Transmission (左漸層水墨筆刷神識傳音) -->
+    <div id="story-whisper" class="story-whisper hidden" role="status" aria-live="polite" title="點擊關閉神識傳音">
+      <div class="story-whisper-mirror">
+        <span class="wh-ripple" aria-hidden="true"></span>
+        <div id="story-whisper-portrait" class="story-whisper-portrait"></div>
+      </div>
+      <div class="story-whisper-body">
+        <div id="story-whisper-speaker" class="story-whisper-speaker">銀月 · 神識傳音</div>
+        <div id="story-whisper-text" class="story-whisper-text"></div>
+      </div>
+    </div>
+
+    <!-- [N] 仙途卷宗 (Classic Two-Column Xianxia Scroll Codex & Portrait Gallery) -->
+    <div id="chronicle-modal" class="hud-panel vrm-modal chronicle-modal hidden" role="dialog" aria-label="仙途卷宗">
+      <span class="chron-corner tl" aria-hidden="true"></span>
+      <span class="chron-corner tr" aria-hidden="true"></span>
+      <span class="chron-corner bl" aria-hidden="true"></span>
+      <span class="chron-corner br" aria-hidden="true"></span>
+      <button class="modal-close" data-close-modal="chronicle-modal" aria-label="關閉">✕</button>
+
+      <div class="chron-head">
+        <div class="chron-title-wrap">
+          <span class="chron-seal-stamp">卷宗</span>
+          <div>
+            <strong class="chron-title">凡人仙途卷宗</strong>
+            <div class="chron-sub">五卷原著典籍 · 陰陽道心儀 · 古修玉簡 · 群像畫軸</div>
+          </div>
+        </div>
+        <span id="chronicle-vol-badge" class="chron-vol-badge">第一卷 · 血色禁地</span>
+      </div>
+
+      <div class="chron-dao-gauge" aria-label="陰陽青金道心儀">
+        <div class="chron-dao-side dao-c">
+          <i class="dao-seal-mini">謀</i>
+          <span id="chronicle-dao-c">謹慎謀定 0</span>
+        </div>
+        <div class="chron-dao-center">
+          <div class="chron-dao-track">
+            <div class="chron-dao-mid"></div>
+            <div id="chronicle-dao-marker" class="chron-dao-marker" style="left:50%">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" fill="#0d1b24" stroke="#f0cd7a" stroke-width="1.5"/>
+                <path d="M12 2a10 10 0 0 1 0 20 5 5 0 0 1 0-10 5 5 0 0 0 0-10z" fill="#e8c678"/>
+                <path d="M12 2a10 10 0 0 0 0 20 5 5 0 0 1 0-10 5 5 0 0 0 0-10z" fill="#5ce0b8" opacity="0.9"/>
+                <circle cx="12" cy="7" r="1.7" fill="#0b171f"/>
+                <circle cx="12" cy="17" r="1.7" fill="#fff3d2"/>
+              </svg>
+            </div>
+          </div>
+          <div id="chronicle-dao-verdict" class="chron-dao-verdict">道心平衡 · 仙侶同途之勢</div>
+        </div>
+        <div class="chron-dao-side dao-s">
+          <span id="chronicle-dao-s">劍心通明 0</span>
+          <i class="dao-seal-mini">劍</i>
+        </div>
+      </div>
+
+      <div class="chron-tabs" role="tablist">
+        <button class="chron-tab active" data-chron-tab="volumes" type="button" role="tab">
+          <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.2c0-.8.8-1.4 1.6-1.4h7.4v11.6H5.1c-.8 0-1.6.5-1.6 1.3V3.2z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.2 5.4h4M6.2 8h4M6.2 10.4h2.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
+          五卷編年史
+        </button>
+        <button class="chron-tab" data-chron-tab="slips" type="button" role="tab">
+          <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.2h6l1.4 2.4v8.8L11 14.2H5l-1.4-.8V4.6z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v6M6.2 6.8h3.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
+          古修玉簡 <em id="chronicle-slips-count">0/8</em>
+        </button>
+        <button class="chron-tab" data-chron-tab="cast" type="button" role="tab">
+          <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.4" r="2.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 13.6c.7-2.5 2.4-3.7 4.6-3.7s3.9 1.2 4.6 3.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          仙途人物誌 <em id="chronicle-cast-count">4/8</em>
+        </button>
+      </div>
+
+      <div id="chronicle-body" class="chron-body"></div>
+      <div id="chronicle-showcase" class="chron-showcase hidden" role="dialog" aria-label="人物立繪賞析"></div>
     </div>
 
     <!-- Desktop FPS Aiming Reticle -->
