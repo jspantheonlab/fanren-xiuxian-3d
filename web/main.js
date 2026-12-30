@@ -755,10 +755,12 @@ async function boot() {
     const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
     const pavOpen = !document.getElementById("pavilion-modal").classList.contains("hidden");
     const ngOpen = !document.getElementById("nangong-modal").classList.contains("hidden");
+    const mapEl = document.getElementById("map-modal");
+    const mapOpen = Boolean(mapEl && !mapEl.classList.contains("hidden"));
     const p2pOpen = !p2pModal.classList.contains("hidden");
     const pvpRes = document.getElementById("pvp-result");
     const pvpResOpen = Boolean(pvpRes && !pvpRes.classList.contains("hidden"));
-    return titleOpen || endOpen || cinemaOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen || pvpResOpen;
+    return titleOpen || endOpen || cinemaOpen || helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || p2pOpen || pvpResOpen;
   };
   const syncFullscreenUi = () => {
     const fs = isFullscreen();
@@ -870,8 +872,12 @@ async function boot() {
       const dungOpen = !document.getElementById("dungeon-modal").classList.contains("hidden");
       const pavOpen = !document.getElementById("pavilion-modal").classList.contains("hidden");
       const ngOpen = !document.getElementById("nangong-modal").classList.contains("hidden");
+      const mapEl = document.getElementById("map-modal");
+      const mapOpen = Boolean(mapEl && !mapEl.classList.contains("hidden"));
+      const sysEl = document.getElementById("sys-drawer");
+      const sysOpen = Boolean(sysEl && !sysEl.classList.contains("hidden"));
       const p2pOpen = !p2pModal.classList.contains("hidden");
-      if (helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || p2pOpen) {
+      if (helpOpen || vrmOpen || dungOpen || pavOpen || ngOpen || mapOpen || sysOpen || p2pOpen) {
         closeAllModals();
         syncFpsUi();
       }
@@ -904,6 +910,21 @@ async function boot() {
         requestFpsPointerLock();
       }
       syncFpsUi();
+      return;
+    }
+    if (e.code === "KeyM" && !document.getElementById("title-overlay").classList.contains("visible")) {
+      const mm = document.getElementById("map-modal");
+      if (mm) {
+        const willOpen = mm.classList.contains("hidden");
+        closeAllModals();
+        if (willOpen) {
+          mm.classList.remove("hidden");
+          exitFpsPointerLock();
+        } else if (isDesktopMode()) {
+          requestFpsPointerLock();
+        }
+        syncFpsUi();
+      }
       return;
     }
     if (e.code === "KeyH" || e.code === "Slash") {
@@ -1147,14 +1168,88 @@ async function boot() {
   const pavilionModal = document.getElementById("pavilion-modal");
   const nangongModal = document.getElementById("nangong-modal");
   const pavStatusEl = document.getElementById("pav-status");
+  const mapModal = document.getElementById("map-modal");
+  const sysDrawer = document.getElementById("sys-drawer");
+  const btnSysDrawer = document.getElementById("btn-sys-drawer");
+  const closeSysDrawer = () => {
+    if (sysDrawer) sysDrawer.classList.add("hidden");
+    if (btnSysDrawer) btnSysDrawer.setAttribute("aria-expanded", "false");
+  };
   const closeAllModals = () => {
     document.getElementById("vrm-modal").classList.add("hidden");
     document.getElementById("help-modal").classList.add("hidden");
     document.getElementById("dungeon-modal").classList.add("hidden");
     if (pavilionModal) pavilionModal.classList.add("hidden");
     if (nangongModal) nangongModal.classList.add("hidden");
+    if (mapModal) mapModal.classList.add("hidden");
+    closeSysDrawer();
     p2pModal.classList.add("hidden");
   };
+  if (btnSysDrawer && sysDrawer) {
+    btnSysDrawer.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = sysDrawer.classList.contains("hidden");
+      sysDrawer.classList.toggle("hidden", !willOpen);
+      btnSysDrawer.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      if (willOpen) exitFpsPointerLock();
+    });
+    document.addEventListener("click", (e) => {
+      if (!sysDrawer.classList.contains("hidden") && !sysDrawer.contains(e.target) && !btnSysDrawer.contains(e.target)) {
+        closeSysDrawer();
+      }
+    });
+  }
+  let minimapNorthLock = false;
+  const syncMapLockButtons = () => {
+    const btnNorth = document.getElementById("btn-map-north");
+    const btnFullLock = document.getElementById("btn-fullmap-lock");
+    if (btnNorth) {
+      btnNorth.textContent = minimapNorthLock ? "北" : "旋";
+      btnNorth.classList.toggle("locked", minimapNorthLock);
+      btnNorth.title = minimapNorthLock
+        ? "目前：固定上北下南（點擊切換隨視角旋轉）"
+        : "目前：隨視角旋轉（點擊鎖定上北下南）";
+    }
+    if (btnFullLock) {
+      btnFullLock.textContent = minimapNorthLock ? "羅盤：固定北上" : "羅盤：隨視角旋轉";
+    }
+  };
+  const toggleMapModal = () => {
+    if (!mapModal) return;
+    audio.init();
+    const wasHidden = mapModal.classList.contains("hidden");
+    closeAllModals();
+    if (wasHidden) {
+      mapModal.classList.remove("hidden");
+      exitFpsPointerLock();
+    }
+    syncFpsUi();
+  };
+  const minimapCanvas = document.getElementById("minimap");
+  if (minimapCanvas) {
+    minimapCanvas.addEventListener("click", toggleMapModal);
+    minimapCanvas.addEventListener("keydown", (e) => {
+      if (e.code === "Enter" || e.code === "Space") { e.preventDefault(); toggleMapModal(); }
+    });
+  }
+  const btnMapExpand = document.getElementById("btn-map-expand");
+  if (btnMapExpand) btnMapExpand.addEventListener("click", toggleMapModal);
+  const btnMapNorth = document.getElementById("btn-map-north");
+  if (btnMapNorth) {
+    btnMapNorth.addEventListener("click", (e) => {
+      e.stopPropagation();
+      minimapNorthLock = !minimapNorthLock;
+      syncMapLockButtons();
+    });
+  }
+  const btnFullmapLock = document.getElementById("btn-fullmap-lock");
+  if (btnFullmapLock) {
+    btnFullmapLock.addEventListener("click", () => {
+      minimapNorthLock = !minimapNorthLock;
+      syncMapLockButtons();
+    });
+  }
+  syncMapLockButtons();
   let lastInteractKind = 0;
   const triggerWorldInteract = () => {
     audio.init();
@@ -1358,15 +1453,9 @@ async function boot() {
     syncFpsUi();
   });
   document.getElementById("btn-reset-top").addEventListener("click", () => {
+    closeSysDrawer();
     pulseMask |= IN_RESTART;
   });
-  const btnWingsToggle = document.getElementById("btn-wings-toggle");
-  if (btnWingsToggle) {
-    btnWingsToggle.addEventListener("click", () => {
-      audio.init();
-      pulseMask |= IN_TOGGLE_WINGS;
-    });
-  }
   document.getElementById("btn-breakthrough").addEventListener("click", () => {
     pulseMask |= IN_BREAKTHROUGH;
   });
@@ -1745,10 +1834,12 @@ async function boot() {
     }
   });
   const audioBtn = document.getElementById("btn-audio");
+  const audioLbl = document.getElementById("btn-audio-lbl");
   audioBtn.addEventListener("click", () => {
     audio.init();
     const muted = audio.toggleMute();
-    audioBtn.textContent = muted ? "🔇 靜音" : "🔊 仙音";
+    if (audioLbl) audioLbl.textContent = muted ? "仙音靜音" : "仙音開啟";
+    audioBtn.classList.toggle("active", !muted);
   });
 
   document.querySelectorAll(".skill-slot").forEach((btn) => {
@@ -1761,6 +1852,7 @@ async function boot() {
       else if (act === "thunder") pulseMask |= IN_SKILL_THUNDER;
       else if (act === "bottle") pulseMask |= IN_SKILL_BOTTLE;
       else if (act === "shield") pulseMask |= IN_SKILL_SHIELD;
+      else if (act === "wings") pulseMask |= IN_TOGGLE_WINGS;
       else if (act === "flight") pulseMask |= IN_TOGGLE_FLIGHT;
       else if (act === "meditate") pulseMask |= IN_TOGGLE_MEDITATE;
     };
@@ -1824,6 +1916,24 @@ async function boot() {
       exitFpsPointerLock();
       syncFpsUi();
     },
+    openFullMap: () => {
+      if (!mapModal) return;
+      closeAllModals();
+      mapModal.classList.remove("hidden");
+      exitFpsPointerLock();
+      syncFpsUi();
+    },
+    toggleSysDrawer: (force) => {
+      if (!sysDrawer || !btnSysDrawer) return;
+      const open = force !== undefined ? Boolean(force) : sysDrawer.classList.contains("hidden");
+      sysDrawer.classList.toggle("hidden", !open);
+      btnSysDrawer.setAttribute("aria-expanded", open ? "true" : "false");
+    },
+    toggleNorthLock: () => {
+      minimapNorthLock = !minimapNorthLock;
+      syncMapLockButtons();
+      return minimapNorthLock;
+    },
     claimNangong: () => (wasm.fanren_claim_nangong ? (wasm.fanren_claim_nangong(worldPtr) >>> 0) : 0),
     interact: () => triggerWorldInteract(),
     setSkyPreset: (p) => (wasm.fanren_set_sky_preset ? (wasm.fanren_set_sky_preset(worldPtr, p >>> 0) >>> 0) : 0),
@@ -1879,12 +1989,16 @@ async function boot() {
     swordCount: document.getElementById("sword-count"),
     hpText: document.getElementById("hp-text"),
     hpFill: document.getElementById("hp-fill"),
+    hpTrail: document.getElementById("hp-trail"),
+    hpBarWrap: document.getElementById("hp-bar-wrap"),
     qiText: document.getElementById("qi-text"),
     qiFill: document.getElementById("qi-fill"),
     xpText: document.getElementById("xp-text"),
     xpFill: document.getElementById("xp-fill"),
+    xpBarWrap: document.getElementById("xp-bar-wrap"),
     bottleText: document.getElementById("bottle-text"),
     bottleFill: document.getElementById("bottle-fill"),
+    bottleSlot: document.querySelector(".sk-bottle-slot"),
     stonesVal: document.getElementById("stones-val"),
     herbsVal: document.getElementById("herbs-val"),
     slainVal: document.getElementById("slain-val"),
@@ -1929,6 +2043,8 @@ async function boot() {
     pavCost2: document.getElementById("pav-cost-2"),
     pavCost3: document.getElementById("pav-cost-3"),
     btnWingsToggle: document.getElementById("btn-wings-toggle"),
+    wingsSlotName: document.getElementById("wings-slot-name"),
+    wingsLvBadge: document.getElementById("wings-lv-badge"),
     slotFlightName: document.querySelector("#slot-flight .sk-name"),
     lblMDash: document.querySelector("#btn-m-dash small"),
     pavRelic1: document.getElementById("pav-relic-1"),
@@ -1973,6 +2089,9 @@ async function boot() {
     btnMDescend: document.getElementById("btn-m-descend"),
     lblMJump: document.getElementById("lbl-m-jump"),
     minimap: document.getElementById("minimap").getContext("2d"),
+    fullmap: document.getElementById("fullmap") ? document.getElementById("fullmap").getContext("2d") : null,
+    fullmapZoneTitle: document.getElementById("fullmap-zone-title"),
+    fullmapCoords: document.getElementById("fullmap-coords"),
   };
 
   // ---- 3D-Projected Combat Juice Overlay (Floating Damage/Crit Numbers, Overhead Enemy HP Bars & Target Reticle) ----
@@ -2258,151 +2377,364 @@ async function boot() {
     }
   }
 
-  function setCd(node, sec) {
+  const cdState = new WeakMap();
+  function setCd(node, sec, baseMax = 6.5) {
+    if (!node) return;
+    let st = cdState.get(node);
+    if (!st) {
+      st = { max: baseMax, wasOn: false };
+      cdState.set(node, st);
+    }
     if (sec > 0.08) {
+      if (!st.wasOn || sec > st.max) st.max = Math.max(baseMax, sec);
+      const frac = Math.max(0, Math.min(1, sec / Math.max(0.5, st.max)));
+      node.style.setProperty("--cd-p", frac.toFixed(3));
       node.classList.add("on");
-      node.textContent = sec.toFixed(1);
+      node.textContent = sec >= 10 ? String(Math.ceil(sec)) : sec.toFixed(1);
+      st.wasOn = true;
     } else {
+      if (st.wasOn) {
+        st.wasOn = false;
+        st.max = baseMax;
+        const slot = node.parentElement;
+        if (slot) {
+          slot.classList.remove("just-ready");
+          void slot.offsetWidth;
+          slot.classList.add("just-ready");
+        }
+      }
       node.classList.remove("on");
+      node.style.setProperty("--cd-p", "0");
     }
   }
 
-  function drawMinimap(hud) {
-    const ctx = el.minimap;
-    const W = 144, H = 144, cx = 72, cy = 72;
+  // Shared HiDPI Ink-Wash Cartography Renderer for Rotating Bagua Compass (#minimap) & Full Scroll Map (#fullmap)
+  function renderInkMap(ctx, size, hud, opts = {}) {
+    if (!ctx) return;
+    const isFull = Boolean(opts.full);
+    const rotateWorld = !isFull && !minimapNorthLock;
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    const rClip = isFull ? size * 0.48 : size * 0.485;
     const zone = Math.round(hud[150] || 0);
-    const scale = zone === 0 ? 0.88 : (zone === 4 ? 1.72 : 0.98);
-    ctx.clearRect(0, 0, W, H);
+    const pxW = hud[33] || 0;
+    const pzW = hud[34] || 0;
+    const camYaw = hud[35] || 0;
+    const baseScale = zone === 0 ? 0.88 : (zone === 4 ? 1.72 : 0.98);
+    const scale = baseScale * (size / 144) * (isFull ? 1.26 : (rotateWorld ? 1.18 : 0.96));
+    const nowPulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.006);
 
-    // Compass rings
-    ctx.strokeStyle = zone === 1 ? "rgba(86, 224, 248, 0.28)" : zone === 2 ? "rgba(230, 68, 122, 0.28)" : zone === 3 ? "rgba(248, 208, 86, 0.30)" : "rgba(240, 202, 107, 0.16)";
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(cx, cy, 32, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, 58, 0, Math.PI * 2); ctx.stroke();
+    ctx.clearRect(0, 0, size, size);
 
-    const toMap = (x, z) => [cx + x * scale, cy + z * scale];
-
-    if (zone === 0) {
-      // Jade Pond
-      const [px, pz] = toMap(24, 12);
-      ctx.fillStyle = "rgba(48, 178, 186, 0.35)";
-      ctx.beginPath(); ctx.arc(px, pz, 13, 0, Math.PI * 2); ctx.fill();
-
-      // Blood Ridge
-      const [bx, bz] = toMap(-34, -6);
-      ctx.strokeStyle = "rgba(230, 65, 72, 0.65)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(bx, bz, 11, 0, Math.PI * 2); ctx.stroke();
-
-      // Pagoda
-      const [gx, gz] = toMap(0, -36);
-      ctx.fillStyle = "#f0ca6b";
-      ctx.fillRect(gx - 3.5, gz - 3.5, 7, 7);
-
-      // Taiji Altar
-      ctx.fillStyle = "#3ce8b5";
-      ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
-    } else if (zone === 4) {
-      // Circular PvP Duel Arena perimeter (r = 33)
-      ctx.strokeStyle = "rgba(255, 212, 88, 0.60)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, cy, 33 * scale, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      // Enlarged 120m Multi-Wing Secret-Realm Citadel (r = 60, Inner Court, North Boss Dais, East/West Wing Sanctuaries!)
-      const accent = zone === 1 ? "rgba(80, 225, 255, 0.62)" : zone === 2 ? "rgba(240, 74, 126, 0.62)" : "rgba(255, 214, 92, 0.64)";
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(cx, cy, 60 * scale, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(cx, cy, 22.5 * scale, 0, Math.PI * 2); ctx.stroke();
-      // East & West Wing Spirit Sanctuaries (±42, 0)
-      for (const sx of [-42, 42]) {
-        const [wx, wz] = toMap(sx, 0);
-        ctx.fillStyle = "rgba(60, 232, 181, 0.30)";
-        ctx.strokeStyle = "#3ce8b5";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(wx, wz, 8.2 * scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-      // Elevated Northern Sovereign Boss Dais (0, -44)
-      const [nx, nz] = toMap(0, -44);
-      ctx.fillStyle = zone === 1 ? "rgba(72, 218, 255, 0.45)" : zone === 2 ? "rgba(255, 62, 108, 0.45)" : "rgba(255, 212, 82, 0.48)";
-      ctx.fillRect(nx - 6.5, nz - 5.0, 13, 10);
+    // Clip to circle (minimap) or rounded scroll frame (fullmap)
+    ctx.save();
+    if (!isFull) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, rClip, 0, Math.PI * 2);
+      ctx.clip();
     }
 
-    // Blips from Blood HUD buffer
+    // Subtle Daoist ink-parchment / obsidian backdrop + concentric topographic rings
+    const bgGrad = ctx.createRadialGradient(cx, cy, size * 0.05, cx, cy, size * 0.52);
+    if (zone === 1) {
+      bgGrad.addColorStop(0, "rgba(18, 44, 58, 0.86)");
+      bgGrad.addColorStop(1, "rgba(6, 14, 22, 0.96)");
+    } else if (zone === 2) {
+      bgGrad.addColorStop(0, "rgba(42, 16, 28, 0.86)");
+      bgGrad.addColorStop(1, "rgba(10, 6, 12, 0.96)");
+    } else if (zone === 3) {
+      bgGrad.addColorStop(0, "rgba(38, 32, 18, 0.86)");
+      bgGrad.addColorStop(1, "rgba(10, 10, 14, 0.96)");
+    } else {
+      bgGrad.addColorStop(0, "rgba(18, 34, 38, 0.84)");
+      bgGrad.addColorStop(1, "rgba(6, 12, 18, 0.95)");
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Faint Bagua radial spokes & range rings
+    ctx.strokeStyle = zone === 1 ? "rgba(86, 224, 248, 0.16)" : zone === 2 ? "rgba(230, 68, 122, 0.16)" : "rgba(232, 198, 120, 0.13)";
+    ctx.lineWidth = isFull ? 1.2 : 1.0;
+    for (const frac of [0.18, 0.34, 0.45]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * frac, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (isFull) {
+      ctx.strokeStyle = "rgba(232, 198, 120, 0.08)";
+      for (let a = 0; a < 8; a++) {
+        const ang = (a * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * size * 0.06, cy + Math.sin(ang) * size * 0.06);
+        ctx.lineTo(cx + Math.cos(ang) * size * 0.46, cy + Math.sin(ang) * size * 0.46);
+        ctx.stroke();
+      }
+    }
+
+    // World-space transform: centered on player & rotated by +camYaw in Rotate mode, or centered on origin in North-Up / Full mode
+    const toScreen = (wx, wz) => {
+      if (rotateWorld) {
+        const dx = (wx - pxW) * scale;
+        const dz = (wz - pzW) * scale;
+        const c = Math.cos(camYaw);
+        const s = Math.sin(camYaw);
+        return [cx + dx * c - dz * s, cy + dx * s + dz * c];
+      }
+      return [cx + wx * scale, cy + wz * scale];
+    };
+
+    // ---- Terrain Topography & Iconic Xianxia Landmarks ----
+    ctx.save();
+    if (rotateWorld) {
+      ctx.translate(cx, cy);
+      ctx.rotate(camYaw);
+      ctx.translate(-pxW * scale, -pzW * scale);
+    } else {
+      ctx.translate(cx, cy);
+    }
+    const u = scale;
+    if (zone === 0) {
+      // Mountain Valley outer ink contour rings
+      ctx.strokeStyle = "rgba(210, 198, 168, 0.14)";
+      ctx.lineWidth = isFull ? 2.2 : 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 68 * u, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(89, 212, 176, 0.10)";
+      ctx.beginPath(); ctx.arc(0, 0, 46 * u, 0, Math.PI * 2); ctx.stroke();
+
+      // Imperial Stone Flagstone Road (Taiji Altar -> Maple Pagoda)
+      ctx.strokeStyle = "rgba(232, 198, 120, 0.22)";
+      ctx.lineWidth = Math.max(2, 4.5 * u);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -36 * u); ctx.stroke();
+
+      // Jade Spirit Pond (24, 12) with layered ink water shimmer
+      const pondG = ctx.createRadialGradient(24 * u, 12 * u, 2 * u, 24 * u, 12 * u, 16 * u);
+      pondG.addColorStop(0, "rgba(62, 210, 214, 0.42)");
+      pondG.addColorStop(1, "rgba(32, 122, 134, 0.08)");
+      ctx.fillStyle = pondG;
+      ctx.beginPath(); ctx.arc(24 * u, 12 * u, 15 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(89, 212, 176, 0.45)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      // Western Blood Ridge (-34, -6) crimson corruption zone
+      const brG = ctx.createRadialGradient(-34 * u, -6 * u, 2 * u, -34 * u, -6 * u, 15 * u);
+      brG.addColorStop(0, "rgba(236, 62, 72, 0.36)");
+      brG.addColorStop(1, "rgba(180, 32, 42, 0.02)");
+      ctx.fillStyle = brG;
+      ctx.beginPath(); ctx.arc(-34 * u, -6 * u, 14 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(242, 86, 86, 0.62)";
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Yellow Maple Pagoda (0, -36)
+      const pgR = Math.max(4, 4.4 * u);
+      ctx.fillStyle = "#f2cb6e";
+      ctx.strokeStyle = "#3c2408";
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(-pgR, -36 * u - pgR, pgR * 2, pgR * 2);
+      ctx.strokeRect(-pgR, -36 * u - pgR, pgR * 2, pgR * 2);
+
+      // Central Taiji Altar (0, 0)
+      ctx.fillStyle = "rgba(60, 232, 181, 0.25)";
+      ctx.beginPath(); ctx.arc(0, 0, 8.5 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#48f2c2";
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(3.6, 3.6 * u), 0, Math.PI * 2); ctx.fill();
+    } else if (zone === 4) {
+      ctx.strokeStyle = "rgba(255, 212, 88, 0.68)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, 33 * u, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(89, 212, 176, 0.30)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 14 * u, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const accent = zone === 1 ? "rgba(80, 225, 255, 0.64)" : zone === 2 ? "rgba(240, 74, 126, 0.64)" : "rgba(255, 214, 92, 0.66)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, 60 * u, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 22.5 * u, 0, Math.PI * 2); ctx.stroke();
+      // Cardinal causeways
+      ctx.strokeStyle = "rgba(232, 198, 120, 0.20)";
+      ctx.lineWidth = Math.max(2, 4 * u);
+      ctx.beginPath();
+      ctx.moveTo(-42 * u, 0); ctx.lineTo(42 * u, 0);
+      ctx.moveTo(0, 44 * u); ctx.lineTo(0, -44 * u);
+      ctx.stroke();
+      for (const sx of [-42, 42]) {
+        ctx.fillStyle = "rgba(60, 232, 181, 0.28)";
+        ctx.strokeStyle = "#3ce8b5";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(sx * u, 0, 8.2 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = zone === 1 ? "rgba(72, 218, 255, 0.45)" : zone === 2 ? "rgba(255, 62, 108, 0.45)" : "rgba(255, 212, 82, 0.48)";
+      ctx.fillRect(-8 * u, -44 * u - 6 * u, 16 * u, 12 * u);
+    }
+    ctx.restore();
+
+    // ---- Entity Blips from Blood HUD Buffer ----
+    const dprK = isFull ? (size / 275) : (size / 144);
     const blips = Math.floor(hud[47]);
     for (let i = 0; i < blips; i++) {
       const o = 48 + i * 3;
-      const [mx, mz] = toMap(hud[o], hud[o + 1]);
+      const [mx, mz] = toScreen(hud[o], hud[o + 1]);
       const kind = Math.round(hud[o + 2]);
       if (kind === 3) {
         ctx.fillStyle = "#8bf970";
-        ctx.beginPath(); ctx.arc(mx, mz, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx, mz, 2.2 * dprK, 0, Math.PI * 2); ctx.fill();
       } else if (kind === 1) {
         ctx.fillStyle = "#ff7654";
-        ctx.beginPath(); ctx.arc(mx, mz, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx, mz, 2.5 * dprK, 0, Math.PI * 2); ctx.fill();
       } else if (kind === 2) {
-        ctx.fillStyle = "#ff2042";
+        const br = (5.0 + nowPulse * 1.4) * dprK;
+        ctx.fillStyle = "rgba(255, 36, 72, 0.28)";
+        ctx.beginPath(); ctx.arc(mx, mz, br * 1.35, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ff2446";
+        ctx.strokeStyle = "#ffd6a0";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.moveTo(mx, mz - 5.5);
-        ctx.lineTo(mx + 5.5, mz);
-        ctx.lineTo(mx, mz + 5.5);
-        ctx.lineTo(mx - 5.5, mz);
+        ctx.moveTo(mx, mz - br);
+        ctx.lineTo(mx + br, mz);
+        ctx.lineTo(mx, mz + br);
+        ctx.lineTo(mx - br, mz);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       } else if (kind >= 4 && kind <= 7) {
-        // Spatial Rift Dungeon Portals (4=Frost Cyan, 5=Abyss Violet, 6=Sword Tomb Gold, 7=Return Emerald)
         ctx.strokeStyle = kind === 4 ? "#4ee8ff" : kind === 5 ? "#f452d6" : kind === 6 ? "#ffd954" : "#3ce8b5";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(mx, mz, 4.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.8 * Math.min(1.5, dprK * 0.7);
+        ctx.beginPath(); ctx.arc(mx, mz, 4.2 * dprK, 0, Math.PI * 2); ctx.stroke();
       } else if (kind === 8) {
-        // Connected P2P Rival / Co-op Dao-Fellow Diamond!
+        const rr = 4.8 * dprK;
         ctx.fillStyle = p2p.isPvp ? "#ff466e" : "#4ef2ff";
         ctx.strokeStyle = "#fff4d2";
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(mx, mz - 5.2);
-        ctx.lineTo(mx + 5.2, mz);
-        ctx.lineTo(mx, mz + 5.2);
-        ctx.lineTo(mx - 5.2, mz);
+        ctx.moveTo(mx, mz - rr);
+        ctx.lineTo(mx + rr, mz);
+        ctx.lineTo(mx, mz + rr);
+        ctx.lineTo(mx - rr, mz);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       } else if (kind === 9) {
-        // Unopened Ancient Spirit Treasure Chest (golden square)
+        const cr = 2.5 * dprK;
         ctx.fillStyle = "#ffd954";
         ctx.strokeStyle = "#4b2c08";
         ctx.lineWidth = 1;
-        ctx.fillRect(mx - 2.6, mz - 2.6, 5.2, 5.2);
-        ctx.strokeRect(mx - 2.6, mz - 2.6, 5.2, 5.2);
+        ctx.fillRect(mx - cr, mz - cr, cr * 2, cr * 2);
+        ctx.strokeRect(mx - cr, mz - cr, cr * 2, cr * 2);
       } else if (kind === 10) {
-        // Friendly Xianxia NPC (rose-gold glowing circle)
         ctx.fillStyle = "#ff9ec4";
         ctx.strokeStyle = "#fff4dd";
         ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.arc(mx, mz, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(mx, mz, 3.0 * dprK, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
     }
 
-    // Player arrow
-    const [plx, plz] = toMap(hud[33], hud[34]);
-    const camYaw = hud[35];
+    // ---- Full Map Calligraphic Landmark Labels (drawn above blips with crisp ink pill backdrop) ----
+    if (isFull) {
+      ctx.save();
+      ctx.font = '600 13.5px "Noto Serif TC", "PingFang TC", serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const drawLabel = (wx, wz, txt, col = "rgba(245, 218, 148, 0.96)") => {
+        const [lx, ly] = toScreen(wx, wz);
+        const tw = ctx.measureText(txt).width + 12;
+        ctx.fillStyle = "rgba(6, 11, 16, 0.78)";
+        ctx.beginPath();
+        ctx.roundRect(lx - tw * 0.5, ly - 10, tw, 20, 4);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(232, 198, 120, 0.28)";
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.fillText(txt, lx, ly);
+      };
+      if (zone === 0) {
+        drawLabel(0, -45, "黃楓寶塔", "#f7da88");
+        drawLabel(0, 12, "太極聚靈台", "#72f5cc");
+        drawLabel(24, 29, "翡翠靈池", "#7aeef5");
+        drawLabel(-34, 13, "血色禁嶺", "#ff9696");
+      } else if (zone === 4) {
+        drawLabel(0, -39, "天南論劍台", "#f7da88");
+      } else {
+        drawLabel(0, -54, "北峰魔尊台", "#ffa4aa");
+        drawLabel(-42, 14, "西靈脈殿", "#72f5cc");
+        drawLabel(42, 14, "東靈脈殿", "#72f5cc");
+        drawLabel(0, 50, "歸返傳送陣", "#90f5d4");
+      }
+      ctx.restore();
+    }
+
+    // ---- Translucent Camera FOV Vision Cone + Player Jade-Gold Arrow ----
+    const [plx, plz] = toScreen(pxW, pzW);
+    const arrowRot = rotateWorld ? 0 : -camYaw;
+    const fovR = (isFull ? 58 : 42) * (size / 312);
     ctx.save();
     ctx.translate(plx, plz);
-    ctx.rotate(-camYaw);
-    ctx.fillStyle = "#ffffff";
+    ctx.rotate(arrowRot);
+    const coneG = ctx.createRadialGradient(0, 0, 2, 0, 0, fovR);
+    coneG.addColorStop(0, "rgba(116, 240, 206, 0.36)");
+    coneG.addColorStop(0.65, "rgba(232, 198, 120, 0.14)");
+    coneG.addColorStop(1, "rgba(89, 212, 176, 0)");
+    ctx.fillStyle = coneG;
     ctx.beginPath();
-    ctx.moveTo(0, -5.5);
-    ctx.lineTo(4, 4.5);
-    ctx.lineTo(0, 2.2);
-    ctx.lineTo(-4, 4.5);
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, fovR, -Math.PI * 0.5 - 0.52, -Math.PI * 0.5 + 0.52);
     ctx.closePath();
     ctx.fill();
+
+    const ar = (isFull ? 9.5 : 8.5) * (size / 312);
+    ctx.fillStyle = "#fff9e6";
+    ctx.strokeStyle = "#165c52";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -ar * 1.15);
+    ctx.lineTo(ar * 0.78, ar * 0.85);
+    ctx.lineTo(0, ar * 0.42);
+    ctx.lineTo(-ar * 0.78, ar * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
     ctx.restore();
+
+    // ---- Rotating Cardinal Ink Marks (北 / 東 / 南 / 西) inside Compass Rim ----
+    const cardinals = [
+      { ch: "北", ang: -Math.PI / 2, north: true },
+      { ch: "東", ang: 0, north: false },
+      { ch: "南", ang: Math.PI / 2, north: false },
+      { ch: "西", ang: Math.PI, north: false },
+    ];
+    const cardR = isFull ? size * 0.455 : size * 0.422;
+    const rotOffset = rotateWorld ? camYaw : 0;
+    ctx.font = `${isFull ? 700 : 700} ${Math.round(size * (isFull ? 0.025 : 0.056))}px "Noto Serif TC", "PingFang TC", serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const c of cardinals) {
+      const a = c.ang + rotOffset;
+      const tx = cx + Math.cos(a) * cardR;
+      const ty = cy + Math.sin(a) * cardR;
+      ctx.fillStyle = "rgba(4, 8, 13, 0.82)";
+      ctx.fillText(c.ch, tx + 1, ty + 1);
+      ctx.fillStyle = c.north ? "#f5947a" : "rgba(232, 198, 120, 0.78)";
+      ctx.fillText(c.ch, tx, ty);
+    }
+
+    ctx.restore();
+  }
+
+  function drawMinimap(hud) {
+    renderInkMap(el.minimap, 312, hud, { full: false });
+    if (el.fullmap && mapModal && !mapModal.classList.contains("hidden")) {
+      renderInkMap(el.fullmap, 640, hud, { full: true });
+      const z = Math.round(hud[150] || 0);
+      const zNames = ["黃楓谷 · 血色禁地", "秘境 · 虛天冰殿", "秘境 · 墜魔古淵", "秘境 · 九霄劍塚", "天南論劍台"];
+      if (el.fullmapZoneTitle) el.fullmapZoneTitle.textContent = zNames[z] || zNames[0];
+      if (el.fullmapCoords) el.fullmapCoords.textContent = `座標 (${Math.round(hud[33] || 0)}, ${Math.round(hud[34] || 0)})`;
+    }
   }
 
   function updateHud(hud) {
@@ -2442,14 +2774,19 @@ async function boot() {
     const xp = Math.max(0, hud[5]), xpNeed = Math.max(1, hud[6]);
     const bottle = Math.max(0, Math.min(100, hud[10]));
 
+    const hpPct = (hp / maxHp) * 100;
     el.hpText.textContent = `${Math.round(hp)} / ${Math.round(maxHp)}`;
-    el.hpFill.style.width = `${(hp / maxHp) * 100}%`;
+    el.hpFill.style.width = `${hpPct}%`;
+    if (el.hpTrail) el.hpTrail.style.width = `${hpPct}%`;
+    if (el.hpBarWrap) el.hpBarWrap.classList.toggle("low-hp", hpPct < 28);
     el.qiText.textContent = `${Math.round(qi)} / ${Math.round(maxQi)}`;
     el.qiFill.style.width = `${(qi / maxQi) * 100}%`;
     el.xpText.textContent = realmIdx >= 9 ? "大圓滿 MAX" : `${Math.round(xp)} / ${Math.round(xpNeed)}`;
-    el.xpFill.style.width = realmIdx >= 9 ? "100%" : `${(xp / xpNeed) * 100}%`;
+    el.xpFill.style.width = realmIdx >= 9 ? "100%" : `${Math.min(100, (xp / xpNeed) * 100)}%`;
+    if (el.xpBarWrap) el.xpBarWrap.classList.toggle("xp-ready", hud[24] >= 0.5);
     el.bottleText.textContent = `${Math.round(bottle)}%`;
-    el.bottleFill.style.width = `${bottle}%`;
+    el.bottleFill.style.height = `${bottle}%`;
+    if (el.bottleSlot) el.bottleSlot.classList.toggle("bottle-full", bottle >= 99.5);
 
     const stonesNow = Math.round(hud[9]);
     const herbStock = Math.round(hud[164] || 0);
@@ -2472,7 +2809,7 @@ async function boot() {
     if (el.buffSilver) el.buffSilver.classList.toggle("hidden", !silverOn);
     if (el.buffFury) {
       el.buffFury.classList.toggle("hidden", furySec <= 0.1);
-      if (furySec > 0.1) el.buffFury.textContent = `🔥 狂暴 ${Math.ceil(furySec)}s`;
+      if (furySec > 0.1) el.buffFury.textContent = `狂暴 ${Math.ceil(furySec)}s`;
     }
     if (el.buffWard) el.buffWard.classList.toggle("hidden", (hud[169] || 0) < 0.5);
 
@@ -2496,14 +2833,14 @@ async function boot() {
     const chestsCount = Math.round(hud[190] || 0);
     if (el.skyMoodPill) {
       const moodTxt = rainVal > 0.3
-        ? "🌧 靈雨"
+        ? "靈雨"
         : dayPhase < 0.25
-        ? "🌅 晨曦"
+        ? "晨曦"
         : dayPhase < 0.50
-        ? "☀ 晴空"
+        ? "晴空"
         : dayPhase < 0.75
-        ? "🍁 楓霞"
-        : "🌙 霜月";
+        ? "楓霞"
+        : "霜月";
       el.skyMoodPill.textContent = `${moodTxt} · 寶箱 ${chestsCount}/8`;
     }
     const ngStage = Math.min(3, Math.max(0, Math.round(hud[184] || 0)));
@@ -2719,23 +3056,28 @@ async function boot() {
     el.questZh.textContent = QUESTS[qIdx].zh;
     el.questEn.textContent = QUESTS[qIdx].en;
 
-    // Cooldowns & toggles
-    setCd(el.cdArray, hud[14]);
-    setCd(el.cdThunder, hud[15]);
-    setCd(el.cdBottle, hud[16]);
+    // Cooldowns (with conic-gradient radial sweep) & stance toggles
+    setCd(el.cdArray, hud[14], 6.5);
+    setCd(el.cdThunder, hud[15], 5.0);
+    setCd(el.cdBottle, hud[16], Math.max(3.0, 7.0 - Math.round(hud[171] || 0) * 0.8));
     const wingsPacked = Math.round(hud[191] || 0);
     const wingsActive = (wingsPacked & 1) !== 0;
     const wingsLv = (wingsPacked >> 1) & 7;
     if (el.btnWingsToggle) {
       el.btnWingsToggle.classList.toggle("active", wingsActive);
-      el.btnWingsToggle.textContent = wingsActive
-        ? `⚡ 風雷翅${wingsLv > 0 ? ` Lv${wingsLv}` : ""} [V]`
-        : "風雷翅 · 收起 [V]";
+      el.btnWingsToggle.title = wingsActive
+        ? `風雷翅展開中${wingsLv > 0 ? ` (Lv${wingsLv})` : ""} [V] · 點擊收入靈竅`
+        : "風雷翅已收起 [V] · 點擊展開雷鵬骨翼";
+    }
+    if (el.wingsSlotName) el.wingsSlotName.textContent = wingsActive ? "風雷翅" : "收翅";
+    if (el.wingsLvBadge) {
+      el.wingsLvBadge.classList.toggle("hidden", wingsLv <= 0);
+      if (wingsLv > 0) el.wingsLvBadge.textContent = `Lv${wingsLv}`;
     }
     if (el.slotFlightName) el.slotFlightName.textContent = wingsActive ? "風雷翼飛" : "御劍飛行";
     if (el.lblMDash) el.lblMDash.textContent = wingsActive ? "風雷閃" : "神行";
 
-    setCd(el.cdShield, hud[17]);
+    setCd(el.cdShield, hud[17], Math.max(5.5, 10.0 - Math.round(hud[172] || 0) * 0.8));
     const isFlying = hud[11] > 0.5;
     el.slotFlight.classList.toggle("active-toggle", isFlying);
     el.slotMeditate.classList.toggle("active-toggle", hud[12] > 0.5);

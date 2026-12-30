@@ -144,32 +144,119 @@
       <div id="combo-badge" class="combo-badge hidden"></div>
     </div>
 
-    <!-- Top Right: Spirit Compass Minimap, Quest Scroll & Controls -->
+    <!-- Top Left: Frameless Ink-Wash Resource Whisper (靈石 / 藥材 / 斬妖 / 道果) -->
+    <div class="panel-tl-ink" aria-label="修行資糧">
+      <div class="ink-res-item" title="靈石 · Spirit Stones">
+        <svg class="ink-res-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5L13 6l-5 8.5L3 6z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M3 6h10M8 1.5L6.2 6 8 14.5 9.8 6z" fill="none" stroke="currentColor" stroke-width="0.9" opacity="0.72"/></svg>
+        <span class="ink-res-k">靈石</span><b id="stones-val">0</b>
+      </div>
+      <span class="ink-res-dot" aria-hidden="true"></span>
+      <div class="ink-res-item" title="千年靈草 · Spirit Herbs">
+        <svg class="ink-res-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14V7M8 9C4.5 9 3 6.2 3.2 3.2 6.2 3 8 4.8 8 8M8 10.5c3.2 0 4.8-2.2 4.8-5.3-3 0-4.8 1.8-4.8 4.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="ink-res-k">藥材</span><b id="herbs-val">0</b>
+      </div>
+      <span class="ink-res-dot" aria-hidden="true"></span>
+      <div class="ink-res-item" title="斬妖除魔 · Fiends Slain">
+        <svg class="ink-res-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 2.5L6.2 9.3M4.6 7.7l3.7 3.7M4.5 11.5L2.6 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M10.8 2.5H13v2.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="ink-res-k">斬妖</span><b id="slain-val">0</b>
+      </div>
+      <span class="ink-res-dot desktop-only-inline" aria-hidden="true"></span>
+      <div class="ink-res-item desktop-only-flex" title="道果積分 · Cultivation Score">
+        <svg class="ink-res-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M8 4.5l1.1 2.4 2.6.3-1.9 1.8.5 2.6L8 10.3 5.7 11.6l.5-2.6-1.9-1.8 2.6-.3z" fill="currentColor" opacity="0.82"/></svg>
+        <span class="ink-res-k">道果</span><b id="score-val">0</b>
+      </div>
+    </div>
+
+    <!-- Top Right: Minimal SVG Toolbar + Frameless Rotating Bagua Compass + 1-Line Objective Whisper -->
     <div class="panel-tr">
-      <div class="hud-panel minimap-card">
-        <canvas id="minimap" width="144" height="144"></canvas>
-        <div class="minimap-legend">
-          <span class="dot-altar">靈台</span>
-          <span class="dot-herb">靈草</span>
-          <span class="dot-enemy">妖魔</span>
-          <span class="dot-chest">寶箱</span>
+      <div class="tr-ribbon">
+        <button id="btn-pavilion" class="tr-pill tr-pill-gold" type="button" title="洞府坊市：煉丹、煉器強化與天象劍意 [P]">
+          <svg class="tr-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7.5L10 3l6 4.5M6 7.5v6.5M14 7.5v6.5M4.5 14h11M10 10v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="7.5" r="1.1" fill="currentColor"/></svg>
+          <span>坊市</span><em class="tr-key">P</em>
+        </button>
+        <button id="btn-dungeons" class="tr-pill tr-pill-jade" type="button" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">
+          <svg class="tr-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.2c4.5 1 9.5 1 14 0M4.5 9.2h11M6.5 6.8V16M13.5 6.8V16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>秘境</span><em class="tr-badge" id="dungeon-prog">0/3</em>
+        </button>
+        <button id="btn-p2p" class="tr-pill tr-pill-crimson" type="button" title="WebRTC P2P 雙人論劍對決與協力秘境共修">
+          <svg class="tr-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16L15 5M12.5 4.5L15.5 4.5 15.5 7.5M16 16L5 5M7.5 4.5L4.5 4.5 4.5 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>論劍</span><em class="tr-badge" id="p2p-btn-badge">P2P</em>
+        </button>
+        <div class="sys-drawer-wrap">
+          <button id="btn-sys-drawer" class="tr-pill tr-pill-icon" type="button" aria-expanded="false" aria-controls="sys-drawer" title="系統選單（仙音、角色、秘笈、全螢幕、重修）">
+            <svg class="tr-svg" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.5" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="currentColor"/><circle cx="15.5" cy="10" r="1.5" fill="currentColor"/></svg>
+          </button>
+          <div id="sys-drawer" class="sys-drawer hidden" role="menu">
+            <button id="btn-audio" class="sys-item" type="button" title="切換凡人仙俠配樂 (六曲動態切換)">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h3.2L11.5 4.5v11L7.2 12H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6M16.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              <span id="btn-audio-lbl">仙音開啟</span>
+            </button>
+            <button id="btn-vrm" class="sys-item" type="button" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="6.6" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 16.2c.8-3 2.8-4.5 5.5-4.5s4.7 1.5 5.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              <span>角色模型</span>
+            </button>
+            <button id="btn-help" class="sys-item" type="button" title="操作秘笈 [H]">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h8.5a2 2 0 0 1 2 2v11H6.5A1.5 1.5 0 0 0 5 18V3.5z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M8 7.5h4.5M8 10.8h3.5" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+              <span>操作秘笈</span>
+            </button>
+            <button id="btn-fullscreen" class="sys-item desktop-only-btn" type="button" title="切換桌機沉浸全螢幕 (F11)">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span id="btn-fullscreen-lbl">沉浸全螢幕</span>
+            </button>
+            <button id="btn-reset-top" class="sys-item sys-item-warn" type="button" title="重新開始本局修仙">
+              <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.8 10a5.8 5.8 0 1 1-1.6-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M14.5 3.4v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>輪迴重修</span>
+            </button>
+          </div>
         </div>
-        <div id="sky-mood-pill" class="sky-mood-pill">🍁 楓霞 · 寶箱 0/8</div>
       </div>
-      <div class="hud-panel quest-card">
-        <div class="quest-head">仙途玉簡 · DAOIST SCROLL</div>
-        <div id="quest-zh" class="quest-zh">採集靈藥並御劍斬妖，積蓄修為</div>
-        <div id="quest-en" class="quest-en">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</div>
+
+      <!-- Frameless Rotating Bagua Spirit Compass -->
+      <div class="compass-shell">
+        <div class="compass-ring-frame" title="點擊展開水墨全圖 [M]">
+          <svg class="compass-bezel-svg" viewBox="0 0 180 180" aria-hidden="true">
+            <circle cx="90" cy="90" r="85" fill="none" stroke="rgba(232,198,120,0.44)" stroke-width="1.15"/>
+            <circle cx="90" cy="90" r="79" fill="none" stroke="rgba(232,198,120,0.20)" stroke-width="0.9" stroke-dasharray="3 5"/>
+            <path d="M90 2L93.2 8.5H86.8z" fill="#f0ca6b" opacity="0.94"/>
+          </svg>
+          <canvas id="minimap" width="312" height="312" role="button" tabindex="0" aria-label="八卦靈盤 · 點擊展開全圖"></canvas>
+          <button id="btn-map-north" class="compass-rim-btn compass-rim-tl" type="button" title="切換羅盤模式：視角旋轉 ↔ 固定北上">旋</button>
+          <button id="btn-map-expand" class="compass-rim-btn compass-rim-br" type="button" title="展開水墨全圖 [M]">M</button>
+        </div>
+
+        <div class="tr-whisper">
+          <div id="sky-mood-pill" class="sky-mood-whisper">楓霞 · 寶箱 0/8</div>
+          <div id="quest-zh" class="quest-whisper">採集靈藥並御劍斬妖，積蓄修為</div>
+          <span id="quest-en" class="sr-only">Harvest Spirit Herbs &amp; slay Forbidden Ground fiends to cultivate.</span>
+        </div>
       </div>
-      <div class="tool-row">
-        <button id="btn-pavilion" class="tool-btn tool-btn-pavilion" title="洞府坊市：煉丹、煉器強化與法寶圖鑑 [P]">🏮 坊市 <span>[P]</span></button>
-        <button id="btn-dungeons" class="tool-btn tool-btn-feature" title="傳送至三大《凡人修仙傳》秘境副本與切換仙樂">⛩ 秘境 <span id="dungeon-prog">0/3</span></button>
-        <button id="btn-p2p" class="tool-btn tool-btn-pvp" title="WebRTC P2P 雙人論劍對決與協力秘境共修">⚔ 論劍 <span id="p2p-btn-badge">P2P</span></button>
-        <button id="btn-audio" class="tool-btn" title="切換凡人仙俠配樂 (六曲動態切換)">🔊 仙音</button>
-        <button id="btn-vrm" class="tool-btn" title="切換或上傳自訂 3D 動漫 .vrm / .glb 角色">👤 角色</button>
-        <button id="btn-help" class="tool-btn" title="操作說明">? 秘笈</button>
-        <button id="btn-reset-top" class="tool-btn" title="重新開始">↻ 重修</button>
-        <button id="btn-fullscreen" class="tool-btn tool-btn-fs desktop-only-btn" title="切換桌機沉浸全螢幕 (F11)"><svg class="fs-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="btn-fullscreen-lbl">全螢幕</span></button>
+    </div>
+
+    <!-- Full Xuanhuan Ink-Scroll World / Dungeon Map Overlay ([M] or click compass) -->
+    <div id="map-modal" class="hud-panel map-modal hidden" role="dialog" aria-label="山海輿圖">
+      <button class="modal-close" data-close-modal="map-modal" aria-label="關閉">✕</button>
+      <div class="map-modal-head">
+        <div class="map-modal-title">
+          <span class="map-seal">輿圖</span>
+          <strong id="fullmap-zone-title">黃楓谷 · 血色禁地</strong>
+        </div>
+        <div class="map-modal-meta">
+          <span id="fullmap-coords">座標 (0, 0)</span>
+          <button id="btn-fullmap-lock" class="vrm-btn map-sm-btn" type="button">羅盤：隨視角旋轉</button>
+        </div>
+      </div>
+      <div class="fullmap-stage">
+        <canvas id="fullmap" width="640" height="640"></canvas>
+      </div>
+      <div class="fullmap-legend">
+        <span class="fm-leg"><i class="fm-dot fm-player"></i>韓立</span>
+        <span class="fm-leg"><i class="fm-dot fm-altar"></i>靈台／靈脈</span>
+        <span class="fm-leg"><i class="fm-dot fm-herb"></i>千年靈草</span>
+        <span class="fm-leg"><i class="fm-dot fm-chest"></i>古修寶箱</span>
+        <span class="fm-leg"><i class="fm-dot fm-npc"></i>道友 NPC</span>
+        <span class="fm-leg"><i class="fm-dot fm-enemy"></i>妖魔</span>
+        <span class="fm-leg"><i class="fm-dot fm-boss"></i>魔尊首領</span>
+        <span class="fm-leg"><i class="fm-dot fm-portal"></i>秘境裂隙</span>
       </div>
     </div>
 
@@ -543,6 +630,8 @@
         <div><b>F</b></div><div>切換「御劍飛行」遨遊懸空仙山</div>
         <div><b>C</b></div><div>打坐吐納修煉 (太極靈台享 2.5× 加速)</div>
         <div><b>B</b></div><div>修為圓滿時觸發「破境渡劫」</div>
+        <div><b>V</b></div><div>展開／收起「風雷翅」（雷鵬骨翼飛行提速＋雷遁瞬閃）</div>
+        <div><b>M / 點擊羅盤</b></div><div>開啟「山海輿圖」檢視完整地形、秘境裂隙、靈草與寶箱</div>
         <div><b>全螢幕鈕 / F11</b></div><div>桌機沉浸全螢幕模式</div>
       </div>
     </div>
@@ -563,145 +652,219 @@
         <div id="touch-joy-knob" class="touch-joy-knob"></div>
       </div>
       <div id="mobile-act-pad" class="mobile-act-pad">
-        <button id="btn-m-descend" class="m-act-btn m-act-sm hidden" aria-label="下降"><span>⬇</span><small>降</small></button>
-        <button id="btn-m-dash" class="m-act-btn m-act-sm" aria-label="神行步"><span>💨</span><small>神行</small></button>
-        <button id="btn-m-jump" class="m-act-btn m-act-lg" aria-label="跳躍與上升"><span>⬆</span><small id="lbl-m-jump">跳躍</small></button>
+        <button id="btn-m-descend" class="m-act-btn m-act-sm hidden" aria-label="下降">
+          <svg class="m-act-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5.5 11.2L10 15.8l4.5-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <small>降</small>
+        </button>
+        <button id="btn-m-dash" class="m-act-btn m-act-sm" aria-label="風雷閃">
+          <svg class="m-act-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10.5h9.5c2 0 3.2-1 3.2-2.4s-1.2-2.3-2.6-2.3M4.5 14h6.8c1.4 0 2.3.7 2.3 1.8M11 3.5l-2.5 5h3.2L9.2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <small>風雷閃</small>
+        </button>
+        <button id="btn-m-jump" class="m-act-btn m-act-lg" aria-label="跳躍與上升">
+          <svg class="m-act-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V5M5.5 8.8L10 4.2l4.5 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <small id="lbl-m-jump">跳躍</small>
+        </button>
       </div>
     </div>
 
-    <!-- Unified Bottom Action Console: Embedded Character Stats + 7 Skills + 3 Quick Pills -->
+    <!-- Frameless Ink-Wash & Brushed-Gold Bottom Console: Dual Vitals + Grouped Chamfered Skill Seals + XP Silk Thread -->
     <div class="bottom-hud-wrap">
       <button id="interact-prompt" class="interact-prompt hidden" type="button">[G] 互動</button>
-      <div id="fps-lock-hint" class="fps-lock-hint desktop-only hidden">點擊畫面進入 FPS 滑鼠視角 · ESC 顯示滑鼠 · 滾輪縮放視角</div>
+      <div id="fps-lock-hint" class="fps-lock-hint desktop-only hidden">點擊畫面鎖定 FPS 視角 · ESC 顯示滑鼠 · 滾輪縮放 · [M] 輿圖</div>
 
       <div class="bottom-status-strip">
-        <button id="btn-breakthrough" class="breakthrough-btn hidden">
+        <button id="btn-breakthrough" class="breakthrough-btn hidden" type="button">
           ⚡ 破境渡劫<span class="desktop-only-inline"> · BREAKTHROUGH [B]</span>
         </button>
-        <button id="btn-wings-toggle" class="buff-chip buff-wings active" type="button" title="風雷翅展開/收起 [V] · 飛行加速 + 風雷瞬閃雷傷">⚡ 風雷翅 [V]</button>
         <div id="altar-pill" class="status-pill hidden">太極聚靈陣 · 打坐修煉 2.5×</div>
-        <span id="buff-silver" class="buff-chip buff-silver hidden">🌙 銀月隨行</span>
-        <span id="buff-fury" class="buff-chip buff-fury hidden">🔥 狂暴 30s</span>
-        <span id="buff-ward" class="buff-chip buff-ward hidden">🛡 護劫</span>
+        <span id="buff-silver" class="buff-chip buff-silver hidden">銀月隨行</span>
+        <span id="buff-fury" class="buff-chip buff-fury hidden">狂暴 30s</span>
+        <span id="buff-ward" class="buff-chip buff-ward hidden">護劫金符</span>
       </div>
 
-      <div class="bottom-command-bar">
-        <!-- Embedded Character Stats, Realm, Vital Bars, Relics & Resources -->
-        <div class="char-stats-embedded">
-          <div class="char-head-row">
-            <div class="realm-seal" id="realm-seal">煉氣</div>
-            <div class="realm-info">
-              <div class="realm-name" id="realm-name">煉氣一層</div>
-              <div class="realm-en" id="realm-en">Qi Condensation I</div>
+      <div class="bottom-command-bar ink-console">
+        <!-- Tier 1: Frameless Ink-Brush Dual Vitals (HP + Qi) + Realm Seal + Swords & 3 Dungeon Relics -->
+        <div class="ink-vitals-strip">
+          <div class="ink-realm-cluster">
+            <span class="realm-seal" id="realm-seal">煉氣</span>
+            <span class="realm-name" id="realm-name">煉氣一層</span>
+            <span class="realm-en sr-only" id="realm-en">Qi Condensation I</span>
+          </div>
+
+          <div class="ink-dual-bars">
+            <div class="ink-bar-wrap ink-bar-hp" id="hp-bar-wrap">
+              <div class="ink-bar-meta"><span class="ink-bar-k">氣血</span><span id="hp-text" class="ink-bar-v">140 / 140</span></div>
+              <div class="ink-bar-track">
+                <div id="hp-trail" class="ink-bar-trail"></div>
+                <div id="hp-fill" class="bar-fill fill-hp"></div>
+              </div>
             </div>
+            <div class="ink-bar-wrap ink-bar-qi">
+              <div class="ink-bar-meta"><span class="ink-bar-k">靈力</span><span id="qi-text" class="ink-bar-v">100 / 100</span></div>
+              <div class="ink-bar-track">
+                <div id="qi-fill" class="bar-fill fill-qi"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ink-meta-cluster">
             <div class="sword-badge" title="青竹蜂雲劍數量">
-              <span class="badge-icon">⚔</span>
+              <svg class="meta-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.8 2.2L6.4 8.6M4.8 7l4.2 4.2M4.8 11.2L2.8 13.2" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="M10.5 2.2h2.3v2.3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
               <span id="sword-count">4</span>
             </div>
             <div class="relic-strip" title="秘境法寶 · Permanent Dungeon Relics">
-              <span id="relic-1" class="relic-ico" title="乾藍冰焰 · 虛天冰殿首破解鎖（飛劍緩速＋暴擊碎冰）">❄</span>
-              <span id="relic-2" class="relic-ico" title="虛天鼎 · 墜魔古淵首破解鎖（氣血上限+25%＋煉丹產量×2）">⚱</span>
-              <span id="relic-3" class="relic-ico" title="辟邪神雷珠 · 九霄劍塚首破解鎖（暴擊連鎖雷擊＋天劫減傷50%）">⚡</span>
+              <span id="relic-1" class="relic-ico" title="乾藍冰焰 · 虛天冰殿首破解鎖（飛劍緩速＋暴擊碎冰）">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2c2.2 2.4 3.4 4.2 3.4 6.4A3.4 3.4 0 1 1 4.6 8.4C4.6 6.2 5.8 4.4 8 2z" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M8 6.5c1 1.2 1.5 2 1.5 3a1.5 1.5 0 1 1-3 0c0-1 .5-1.8 1.5-3z" fill="currentColor" opacity="0.72"/></svg>
+              </span>
+              <span id="relic-2" class="relic-ico" title="虛天鼎 · 墜魔古淵首破解鎖（氣血上限+25%＋煉丹產量×2）">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 5.2h7.6l-.8 5.2a3 3 0 0 1-6 0zM3.2 4.5v1.6M12.8 4.5v1.6M5.5 12.2l-.7 2M10.5 12.2l.7 2M8 12.8v1.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span id="relic-3" class="relic-ico" title="辟邪神雷珠 · 九霄劍塚首破解鎖（暴擊連鎖雷擊＋天劫減傷50%）">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8.8 3.6L5.8 8.3h2.4l-.9 4.1 3.2-4.8H8.1z" fill="currentColor"/></svg>
+              </span>
             </div>
-          </div>
-
-          <div class="vital-grid">
-            <div class="bar-group">
-              <div class="bar-label"><span class="bar-k">氣血</span><span id="hp-text">140 / 140</span></div>
-              <div class="bar-track"><div id="hp-fill" class="bar-fill fill-hp"></div></div>
-            </div>
-            <div class="bar-group">
-              <div class="bar-label"><span class="bar-k">靈力</span><span id="qi-text">100 / 100</span></div>
-              <div class="bar-track"><div id="qi-fill" class="bar-fill fill-qi"></div></div>
-            </div>
-            <div class="bar-group">
-              <div class="bar-label"><span class="bar-k">修為</span><span id="xp-text">0 / 100</span></div>
-              <div class="bar-track"><div id="xp-fill" class="bar-fill fill-xp"></div></div>
-            </div>
-            <div class="bar-group">
-              <div class="bar-label"><span class="bar-k">掌天瓶</span><span id="bottle-text">65%</span></div>
-              <div class="bar-track"><div id="bottle-fill" class="bar-fill fill-bottle"></div></div>
-            </div>
-          </div>
-
-          <div class="mini-stats">
-            <span>靈石 <b id="stones-val">0</b></span>
-            <span>藥材 <b id="herbs-val">0</b></span>
-            <span>斬妖 <b id="slain-val">0</b></span>
-            <span>道果 <b id="score-val">0</b></span>
           </div>
         </div>
 
-        <div class="dock-divider" aria-hidden="true"></div>
+        <!-- Tier 2: Grouped Chamfered Ink-Jade Seals (5 Combat | 3 Stance incl. 風雷翅 | 3 Pill Gourds) -->
+        <div class="ink-action-row">
+          <div class="skill-dock skill-group-combat">
+            <button class="skill-slot sk-primary" data-action="attack" title="青竹蜂雲劍斬 (左鍵 / J)">
+              <span class="sk-key">LMB</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M21.5 5.5L9.5 17.5M18.2 5.5h3.3v3.3" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M7.2 15.2l5.6 5.6M8.5 19.5L5.2 22.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                <path d="M12.5 8.2c2.4-1.2 4.8-1 6.8-.2M19.8 14.5c-.6 2.1-1.7 3.8-3.5 5" fill="none" stroke="#59d4b0" stroke-width="1.15" stroke-linecap="round" opacity="0.85"/>
+              </svg>
+              <span class="sk-name">飛劍斬</span>
+              <div class="sk-cd" id="cd-attack"></div>
+            </button>
 
-        <!-- 7-Slot Xianxia Artifact & Skill Bar -->
-        <div class="skill-dock">
-          <button class="skill-slot" data-action="attack" title="青竹蜂雲劍斬 (左鍵 / J)">
-            <span class="sk-key">J / LMB</span>
-            <span class="sk-icon">⚔</span>
-            <span class="sk-name">飛劍斬</span>
-            <div class="sk-cd" id="cd-attack"></div>
-          </button>
-          <button class="skill-slot" data-action="array" title="大庚劍陣 (1 / 右鍵)">
-            <span class="sk-key">1 / RMB</span>
-            <span class="sk-icon">❂</span>
-            <span class="sk-name">大庚劍陣</span>
-            <div class="sk-cd" id="cd-array"></div>
-          </button>
-          <button class="skill-slot" data-action="thunder" title="辟邪神雷 (2 / L)">
-            <span class="sk-key">2 / L</span>
-            <span class="sk-icon">⚡</span>
-            <span class="sk-name">辟邪神雷</span>
-            <div class="sk-cd" id="cd-thunder"></div>
-          </button>
-          <button class="skill-slot" data-action="bottle" title="掌天瓶催熟靈草 (3 / U)">
-            <span class="sk-key">3 / U</span>
-            <span class="sk-icon">🏺</span>
-            <span class="sk-name">掌天瓶</span>
-            <div class="sk-cd" id="cd-bottle"></div>
-          </button>
-          <button class="skill-slot" data-action="shield" title="梵聖金光護體 (4 / I)">
-            <span class="sk-key">4 / I</span>
-            <span class="sk-icon">❖</span>
-            <span class="sk-name">金光護體</span>
-            <div class="sk-cd" id="cd-shield"></div>
-          </button>
-          <button class="skill-slot" data-action="flight" id="slot-flight" title="御劍飛行 (F)">
-            <span class="sk-key">F</span>
-            <span class="sk-icon">☁</span>
-            <span class="sk-name">御劍飛行</span>
-            <div class="sk-cd"></div>
-          </button>
-          <button class="skill-slot" data-action="meditate" id="slot-meditate" title="打坐吐納修煉 (C)">
-            <span class="sk-key">C</span>
-            <span class="sk-icon">☯</span>
-            <span class="sk-name">打坐修煉</span>
-            <div class="sk-cd"></div>
-          </button>
+            <button class="skill-slot sk-primary" data-action="array" title="大庚劍陣 (1 / 右鍵)">
+              <span class="sk-key">1</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <circle cx="14" cy="14" r="6.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-dasharray="3.2 2.2"/>
+                <circle cx="14" cy="14" r="2.4" fill="none" stroke="#e8c678" stroke-width="1.35"/>
+                <path d="M14 2.5v4.5M14 21v4.5M2.5 14H7M21 14h4.5M5.8 5.8L9 9M19 19l3.2 3.2M22.2 5.8L19 9M9 19l-3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+              <span class="sk-name">大庚劍陣</span>
+              <div class="sk-cd" id="cd-array"></div>
+            </button>
+
+            <button class="skill-slot sk-primary" data-action="thunder" title="辟邪神雷 (2 / L)">
+              <span class="sk-key">2</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M15.8 3.2L8.4 14.5h5.2l-1.8 10.3 8.2-12h-5.3z" fill="rgba(232,198,120,0.22)" stroke="#f6d67a" stroke-width="1.65" stroke-linejoin="round"/>
+                <path d="M5.5 9.5L7.8 11M20.5 18.5l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" opacity="0.8"/>
+              </svg>
+              <span class="sk-name">辟邪神雷</span>
+              <div class="sk-cd" id="cd-thunder"></div>
+            </button>
+
+            <button class="skill-slot sk-primary sk-bottle-slot" data-action="bottle" title="掌天瓶靈液：回血回靈並催熟靈草 (3 / U)">
+              <div class="bottle-liquid-wrap" aria-hidden="true"><div id="bottle-fill" class="bottle-liquid-fill"></div></div>
+              <span class="sk-key">3</span>
+              <span id="bottle-text" class="sk-pct">65%</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M12 4.5h4M12.6 4.5v3.2c0 1.2-2.8 2.4-2.8 4.4 0 1.3.9 2.2 1.6 2.8-1.8 1.2-3 3.1-3 5.2 0 2.5 2.4 4.2 5.6 4.2s5.6-1.7 5.6-4.2c0-2.1-1.2-4-3-5.2.7-.6 1.6-1.5 1.6-2.8 0-2-2.8-3.2-2.8-4.4V4.5" fill="rgba(89,212,176,0.16)" stroke="#7ef0cb" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="14" cy="19.5" r="1.4" fill="#e8c678"/>
+              </svg>
+              <span class="sk-name">掌天瓶</span>
+              <div class="sk-cd" id="cd-bottle"></div>
+            </button>
+
+            <button class="skill-slot sk-primary" data-action="shield" title="梵聖金光護體 (4 / I)">
+              <span class="sk-key">4</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M14 3.5l8 3.2v6.6c0 5.3-3.4 9.2-8 11.2-4.6-2-8-5.9-8-11.2V6.7z" fill="rgba(232,198,120,0.14)" stroke="#e8c678" stroke-width="1.55" stroke-linejoin="round"/>
+                <path d="M14 8.2l3.4 5.2L14 18.8l-3.4-5.4z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/>
+              </svg>
+              <span class="sk-name">金光護體</span>
+              <div class="sk-cd" id="cd-shield"></div>
+            </button>
+          </div>
+
+          <div class="dock-divider ink-sep" aria-hidden="true"></div>
+
+          <!-- Group B: 3 Mobility & Cultivation Stance Mini-Seals (風雷翅 [V] + 翼飛 [F] + 打坐 [C]) -->
+          <div class="skill-dock skill-group-stance">
+            <button id="btn-wings-toggle" class="skill-slot sk-stance sk-wings active" data-action="wings" type="button" title="風雷翅展開/收入靈竅 [V] · 飛行提速 +42%、神行化為【雷遁瞬閃】">
+              <span class="sk-key">V</span>
+              <span id="wings-lv-badge" class="sk-mini-lv hidden">Lv1</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M13 15.5C9.5 11.5 6.2 7.8 2.8 7.2c1.2 2.8 2.2 4.8 4.2 6.5-1.8.3-3.2.8-4.5 1.7 2.4 1.2 4.8 1.5 7.4 1-1.3 1.4-2.2 2.7-2.8 4.2 2.7-.6 4.7-2 5.9-3.8" fill="rgba(68,202,208,0.22)" stroke="#62dce0" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M15 15.5c3.5-4 6.8-7.7 10.2-8.3-1.2 2.8-2.2 4.8-4.2 6.5 1.8.3 3.2.8 4.5 1.7-2.4 1.2-4.8 1.5-7.4 1 1.3 1.4 2.2 2.7 2.8 4.2-2.7-.6-4.7-2-5.9-3.8" fill="rgba(164,196,122,0.22)" stroke="#d9c676" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M14.5 6.5L12.6 12h2.6l-1.5 5.2" fill="none" stroke="#ffe17d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="sk-name" id="wings-slot-name">風雷翅</span>
+            </button>
+
+            <button class="skill-slot sk-stance" data-action="flight" id="slot-flight" title="風雷翼飛 / 御劍飛行 (F)">
+              <span class="sk-key">F</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <path d="M5 17.5c2.2-2.4 4.8-3.4 9-3.4 3.5 0 6.2-1.4 8.5-4.6M4.5 21c3.2-1.4 6.8-1.8 11-1.2 2.8.4 5.2-.5 7.5-2.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+                <path d="M17.5 7.8l5-1.6-1.4 5" fill="none" stroke="#59d4b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="sk-name">風雷翼飛</span>
+              <div class="sk-cd"></div>
+            </button>
+
+            <button class="skill-slot sk-stance" data-action="meditate" id="slot-meditate" title="打坐吐納修煉 (C)">
+              <span class="sk-key">C</span>
+              <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
+                <circle cx="14" cy="14" r="8.5" fill="none" stroke="currentColor" stroke-width="1.45"/>
+                <path d="M14 5.5a4.25 4.25 0 0 1 0 8.5 4.25 4.25 0 0 0 0 8.5" fill="none" stroke="#e8c678" stroke-width="1.45"/>
+                <circle cx="14" cy="9.8" r="1.25" fill="#e8c678"/>
+                <circle cx="14" cy="18.2" r="1.25" fill="currentColor"/>
+              </svg>
+              <span class="sk-name">打坐</span>
+              <div class="sk-cd"></div>
+            </button>
+          </div>
+
+          <div class="dock-divider ink-sep pill-divider" aria-hidden="true"></div>
+
+          <!-- Group C: 3 Circular Alchemy Pill Medallions -->
+          <div id="pill-dock" class="pill-dock">
+            <button class="pill-slot pill-heal" data-quick-pill="0" title="回春丹 [5] · 恢復氣血與靈力">
+              <span class="pl-key">5</span>
+              <svg class="pl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.2" fill="rgba(89,212,176,0.22)" stroke="#62e8b8" stroke-width="1.5"/>
+                <path d="M12 8.8v6.4M8.8 12h6.4" fill="none" stroke="#d8fff0" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span class="pl-name">回春</span>
+              <span class="pl-cnt" id="qpill-0">1</span>
+            </button>
+            <button class="pill-slot pill-break" data-quick-pill="1" title="築基丹 [6] · 修為暴增＋護劫減傷">
+              <span class="pl-key">6</span>
+              <svg class="pl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.2" fill="rgba(232,198,120,0.20)" stroke="#f0ca6b" stroke-width="1.5"/>
+                <path d="M12 7.8l3.2 4.2-3.2 4.2L8.8 12z" fill="none" stroke="#fff2c2" stroke-width="1.4" stroke-linejoin="round"/>
+              </svg>
+              <span class="pl-name">築基</span>
+              <span class="pl-cnt" id="qpill-1">0</span>
+            </button>
+            <button class="pill-slot pill-fury" data-quick-pill="2" title="狂暴丹 [7] · 30s 攻擊+35% 暴擊+25%">
+              <span class="pl-key">7</span>
+              <svg class="pl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.2" fill="rgba(232,88,68,0.22)" stroke="#ff7c5c" stroke-width="1.5"/>
+                <path d="M12 7.5c1.8 2 2.7 3.4 2.7 5.2a2.7 2.7 0 1 1-5.4 0c0-1.8.9-3.2 2.7-5.2z" fill="none" stroke="#ffd8c4" stroke-width="1.4" stroke-linejoin="round"/>
+              </svg>
+              <span class="pl-name">狂暴</span>
+              <span class="pl-cnt" id="qpill-2">0</span>
+            </button>
+          </div>
         </div>
 
-        <div class="dock-divider pill-divider" aria-hidden="true"></div>
-
-        <!-- 3-Slot Quick Alchemy Pill Bar -->
-        <div id="pill-dock" class="pill-dock">
-          <button class="pill-slot" data-quick-pill="0" title="回春丹 [5] · 恢復氣血與靈力">
-            <span class="pl-key">5</span>
-            <span class="pl-ico">💚</span>
-            <span class="pl-name">回春</span>
-            <span class="pl-cnt" id="qpill-0">1</span>
-          </button>
-          <button class="pill-slot" data-quick-pill="1" title="築基丹 [6] · 修為暴增＋護劫減傷">
-            <span class="pl-key">6</span>
-            <span class="pl-ico">💠</span>
-            <span class="pl-name">築基</span>
-            <span class="pl-cnt" id="qpill-1">0</span>
-          </button>
-          <button class="pill-slot" data-quick-pill="2" title="狂暴丹 [7] · 30s 攻擊+35% 暴擊+25%">
-            <span class="pl-key">7</span>
-            <span class="pl-ico">🔥</span>
-            <span class="pl-name">狂暴</span>
-            <span class="pl-cnt" id="qpill-2">0</span>
-          </button>
+        <!-- Tier 3: Full-Width Ultra-Slim Golden Cultivation XP Silk Thread -->
+        <div class="ink-xp-row" id="xp-bar-wrap">
+          <div class="ink-xp-track">
+            <div id="xp-fill" class="bar-fill fill-xp"></div>
+          </div>
+          <div class="ink-xp-meta">
+            <span>修為</span>
+            <b id="xp-text">0 / 100</b>
+          </div>
         </div>
       </div>
     </div>
