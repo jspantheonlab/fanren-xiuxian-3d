@@ -1,6 +1,7 @@
 import { createDonghuaTextures } from "./char_textures.js";
 import { VrmCharacterEngine } from "./vrm_engine.js";
 import { createSolidTex, loadBloodshotStudioAssets } from "./studio_assets.js";
+import { GrassFieldRenderer, SwordRibbonRenderer } from "./aaa_fx.js";
 
 // WebGL2 Photorealistic Wuxia + Stylized Donghua Character 3D Renderer (《凡人修仙傳》)
 // Pipeline:
@@ -955,23 +956,28 @@ void main() {
     float fres = 0.025 + 0.975 * pow(1.0 - ndotv, 4.4);
 
     float shWater = sampleShadow(vShadowCoord, 0.55);
-    // Physical Beer-Lambert exponential light absorption by depth (clear amber-pebble shore -> deep obsidian-jade center)
-    vec3 absorb = exp(-depth * vec3(4.6, 2.5, 2.2));
-    vec3 shallowBed = vec3(0.13, 0.11, 0.07) * (0.42 + 0.58 * shWater);
-    vec3 deepTint = vec3(0.012, 0.036, 0.042) * (0.40 + 0.60 * shWater);
+    // Physical Beer-Lambert exponential light absorption + shimmering sunlit lakebed caustics
+    vec3 absorb = exp(-depth * vec3(4.5, 2.35, 2.05));
+    float cA = sin(wp2.x * 4.4 + uTime * 2.2 + sin(wp2.y * 3.1 - uTime * 1.6));
+    float cB = cos(wp2.y * 4.8 - uTime * 1.9 + cos(wp2.x * 3.5 + uTime * 1.4));
+    float caustic = pow(max(0.0, cA * cB), 2.0) * smoothstep(0.55, 0.04, depth) * shWater;
+    vec3 shallowBed = (vec3(0.14, 0.12, 0.075) + uSunColor * caustic * 0.34) * (0.44 + 0.56 * shWater);
+    vec3 deepTint = vec3(0.010, 0.040, 0.048) * (0.42 + 0.58 * shWater);
     vec3 waterBody = mix(deepTint, shallowBed, absorb);
 
-    // Reflected dusk sky, dark mountain contrast & sparkling HDR golden sun glitter path
-    vec3 envRefl = sampleDuskEnv(R, L, 0.06);
-    float sunGlint = pow(max(dot(R, L), 0.0), 170.0) * 4.2 + pow(max(dot(R, L), 0.0), 20.0) * 0.42;
-    lit = mix(waterBody, envRefl * 0.92, clamp(0.14 + fres * 0.84, 0.0, 0.94))
+    // Reflected dusk sky, mountain mirror sheen & sparkling HDR golden sun glitter path
+    vec3 envRefl = sampleDuskEnv(R, L, 0.045);
+    float sunGlint = pow(max(dot(R, L), 0.0), 190.0) * 4.6 + pow(max(dot(R, L), 0.0), 22.0) * 0.46;
+    lit = mix(waterBody, envRefl * 0.98, clamp(0.18 + fres * 0.82, 0.0, 0.95))
         + uSunColor * sunGlint * (0.25 + 0.75 * shWater);
 
-    // Delicate shoreline meniscus ripple right where water kisses the mossy bank
-    float foamWave = sin(depth * 44.0 - uTime * 2.4 + valueNoise(vec3(wp2 * 2.4, 0.0)) * 4.0);
-    float foam = smoothstep(0.11, 0.015, depth) * smoothstep(0.28, 0.85, foamWave) * 0.34;
-    lit = mix(lit, vec3(0.76, 0.72, 0.64), foam);
-    outAlpha = smoothstep(0.0, 0.065, depth) * 0.96;
+    // Dual-crest animated shoreline meniscus ripples right where water kisses the mossy bank
+    float shoreNoise = valueNoise(vec3(wp2 * 2.6, uTime * 0.25)) * 4.2;
+    float foamWave1 = sin(depth * 48.0 - uTime * 2.5 + shoreNoise);
+    float foamWave2 = sin(depth * 76.0 - uTime * 3.2 - shoreNoise * 0.7);
+    float foam = smoothstep(0.15, 0.012, depth) * (smoothstep(0.24, 0.88, foamWave1) * 0.34 + smoothstep(0.50, 0.95, foamWave2) * 0.18);
+    lit = mix(lit, vec3(0.84, 0.82, 0.74), clamp(foam, 0.0, 0.52));
+    outAlpha = smoothstep(0.0, 0.055, depth) * 0.96;
   } else {
     float ndotl = dot(N, L);
     float shadow = isTranslucent ? 1.0 : sampleShadow(vShadowCoord, max(ndotl, 0.0));
@@ -1219,6 +1225,9 @@ uniform float uTime;
 uniform float uFilmStock; // 0 = Bloodshot OCIO AgX (default), 1 = Ink-Wash Scroll, 2 = Classic ACES
 uniform float uInkPulse;  // 0..1 bloodshot InkWater transition envelope
 uniform vec3 uInkTint;    // InkWater plume pigment (jade / wine-crimson / sovereign gold)
+uniform float uImpactFlash; // 0..1 radial chromatic aberration + impact punch on Parry / Stagger / Execution
+uniform float uDofStrength; // 0..1 cinema depth-of-field bokeh on Title / Boss Intro / Execution
+uniform int uSsaoTaps;      // 10 = Ultra, 6 = High, 0 = Medium
 
 // Linearize OpenGL perspective depth [0..1] for near=0.25, far=260.0
 float linearDepth(float d) {
@@ -1339,18 +1348,52 @@ void main() {
   float rawD = texture(uDepthTex, vUv).r;
   vec3 bloom = texture(uBloomTex, vUv).rgb;
 
-  // 1. Real Depth-Based Crevice SSAO (10-tap golden-angle screen-space horizon occlusion with anti-halo range check)
+  // 0a. Cinema Micro-DOF Bokeh (Title Screen, Boss Reveal & Execution Finisher!)
+  if (uDofStrength > 0.01) {
+    float zDof = rawD >= 0.9992 ? 220.0 : linearDepth(rawD);
+    float coc = smoothstep(13.0, 48.0, zDof) * uDofStrength * 3.4;
+    if (coc > 0.15) {
+      vec3 dofAcc = hdr;
+      float wAcc = 1.0;
+      for (int di = 0; di < 6; di++) {
+        float ang = float(di) * 1.0471975 + 0.35;
+        vec2 duv = clamp(vUv + vec2(cos(ang), sin(ang)) * coc * uTexelSize, 0.002, 0.998);
+        float sd = texture(uDepthTex, duv).r;
+        float sz = sd >= 0.9992 ? 220.0 : linearDepth(sd);
+        // Prevent sharp foreground hero silhouette from bleeding onto blurred distant mountains
+        float w = smoothstep(9.0, 18.0, sz);
+        dofAcc += texture(uHdrTex, duv).rgb * w;
+        wAcc += w;
+      }
+      hdr = dofAcc / wAcc;
+    }
+  }
+
+  // 0b. Impact Radial Chromatic Aberration + Shock Flash (Perfect Parry / Posture Break / Execution!)
+  if (uImpactFlash > 0.01) {
+    float imp = clamp(uImpactFlash, 0.0, 1.0);
+    vec2 caShift = vNdc * (0.0068 * imp);
+    float rCh = texture(uHdrTex, clamp(vUv + caShift, 0.001, 0.999)).r;
+    float bCh = texture(uHdrTex, clamp(vUv - caShift, 0.001, 0.999)).b;
+    hdr = mix(hdr, vec3(rCh, hdr.g, bCh), 0.72 * imp);
+    float rimHit = smoothstep(0.32, 1.25, length(vNdc));
+    hdr += vec3(0.42, 0.36, 0.22) * imp * (0.12 + 0.32 * rimHit);
+  }
+
+  // 1. Real Depth-Based Crevice SSAO (quality-scaled golden-angle screen-space horizon occlusion)
   float ao = 1.0;
-  if (rawD < 0.9992) {
+  if (uSsaoTaps > 0 && rawD < 0.9992) {
     float zCenter = linearDepth(rawD);
     // Physical radius in screen pixels (~1.05m radius clamped cleanly)
     float pxRad = clamp(18.0 / max(zCenter, 2.2), 2.5, 16.0);
     float baseAng = ign(gl_FragCoord.xy) * 6.283185;
     float occ = 0.0;
+    float tapsF = float(uSsaoTaps);
     for (int i = 0; i < 10; i++) {
+      if (i >= uSsaoTaps) break;
       float fi = float(i);
       float ang = baseAng + fi * 2.399963;
-      float r = (fi + 0.5) / 10.0;
+      float r = (fi + 0.5) / tapsF;
       vec2 off = vec2(cos(ang), sin(ang)) * (r * pxRad) * uTexelSize;
       float zSamp = linearDepth(texture(uDepthTex, clamp(vUv + off, 0.001, 0.999)).r);
       float dz = zCenter - zSamp;
@@ -1359,7 +1402,7 @@ void main() {
       occ += smoothstep(0.04, 0.38, dz) * rangeCheck;
     }
     float distFade = smoothstep(85.0, 20.0, zCenter);
-    ao = 1.0 - (occ / 10.0) * 0.50 * distFade;
+    ao = 1.0 - (occ / tapsF) * 0.50 * distFade;
   }
 
   hdr *= ao;
@@ -1738,7 +1781,17 @@ export class XianxiaRenderer {
       filmStock: gl.getUniformLocation(this.compProg, "uFilmStock"),
       inkPulse: gl.getUniformLocation(this.compProg, "uInkPulse"),
       inkTint: gl.getUniformLocation(this.compProg, "uInkTint"),
+      impactFlash: gl.getUniformLocation(this.compProg, "uImpactFlash"),
+      dofStrength: gl.getUniformLocation(this.compProg, "uDofStrength"),
+      ssaoTaps: gl.getUniformLocation(this.compProg, "uSsaoTaps"),
     };
+
+    // Next-gen AAA Foliage (14,000 grass clumps + 360 fireflies), 3D Sword-Qi Ribbons & Blink Afterimage Pool
+    this.qualityTier = this.isMobile ? 1 : 2; // 2=Ultra, 1=High, 0=Medium
+    this.grassField = new GrassFieldRenderer(gl);
+    this.swordRibbons = new SwordRibbonRenderer(gl);
+    this.afterimages = [];
+    this._afterimageCd = 0;
 
     // Bloodshot Studio Baked Textures (1x1 neutral defaults replaced async by loadBloodshotStudioAssets)
     this.studioTex = {
@@ -1814,6 +1867,18 @@ export class XianxiaRenderer {
 
   setFilmStock(idx) {
     this.filmStock = Math.max(0, Math.min(2, Math.round(idx || 0)));
+  }
+
+  setQualityTier(tier) {
+    const next = Math.max(0, Math.min(2, Math.round(tier)));
+    if (this.qualityTier === next) return;
+    this.qualityTier = next;
+    this.resize();
+  }
+
+  resetFxTrails() {
+    this.swordRibbons.reset();
+    this.afterimages.length = 0;
   }
 
   triggerInkPulse(r = 0.08, g = 0.30, b = 0.26, strength = 1.0) {
@@ -2055,7 +2120,11 @@ export class XianxiaRenderer {
   }
 
   resize() {
-    const dprCap = this.isMobile ? 1.5 : 2.0;
+    const dprCap = this.qualityTier >= 2
+      ? (this.isMobile ? 1.5 : 2.0)
+      : this.qualityTier === 1
+      ? 1.35
+      : 1.0;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     const cssW = this.canvas.clientWidth || window.visualViewport?.width || window.innerWidth;
     const cssH = this.canvas.clientHeight || window.visualViewport?.height || window.innerHeight;
@@ -2112,6 +2181,9 @@ export class XianxiaRenderer {
             time, moveSpeed, walkPhase,
             flying: Boolean(charState?.flying),
             dashing: Boolean(charState?.dashing),
+            grounded: charState?.grounded !== false,
+            vy: charState?.vy || 0,
+            yawVel: charState?.yawVel || 0,
             wingsActive: charState?.wingsActive !== false,
             wingsTier: charState?.wingsTier || 0,
             meditating,
@@ -2120,6 +2192,9 @@ export class XianxiaRenderer {
             castSkill: charState?.castSkill || 0,
             castProgress: charState?.castProgress || 0,
             attackSeq: charState?.attackSeq || 0,
+            comboStep: charState?.comboStep || 0,
+            heavyCharge: charState?.heavyCharge || 0,
+            isTitle: Math.round(header[63]) === 0,
             hitFlash: hitFlash ? 1 : (charState?.hitFlash || 0),
             archetype: "han_li",
             phaseOffset: 0,
@@ -2349,6 +2424,13 @@ export class XianxiaRenderer {
       if (!translucent) drawInstance(i);
     }
 
+    // ---- Pass 2g: GPU Instanced Swaying 3D Grass Sea & Bamboo Undergrowth (Overworld) ----
+    if (Math.round(charState?.zone ?? 0) === 0) {
+      this.grassField.drawGrass(gl, vp, this.tmpLightVp, header, this.shadowTex, this.qualityTier);
+      gl.useProgram(this.sceneProg);
+      bindStudioPbr();
+    }
+
     // ---- Pass 2a: Rigged Anime VRM Characters (MToon Shading + Crisp Outlines + Bone-Attached Xianxia Accessories!) ----
     if (vrmItems.length > 0) {
       const vEnv = this._vrmEnv;
@@ -2370,10 +2452,42 @@ export class XianxiaRenderer {
       vEnv.lightPosRad = this.tmpLightPosRad;
       vEnv.lightColInt = this.tmpLightColInt;
 
+      const dtAfter = this._lastRenderTime > 0 ? Math.min(0.08, Math.max(0.001, time - this._lastRenderTime)) : 0.016;
+      this._afterimageCd = Math.max(0, this._afterimageCd - dtAfter);
+      for (let gi = this.afterimages.length - 1; gi >= 0; gi--) {
+        this.afterimages[gi].age += dtAfter;
+        if (this.afterimages[gi].age >= this.afterimages[gi].maxAge) this.afterimages.splice(gi, 1);
+      }
+
       const accDraws = [];
       for (const item of vrmItems) {
         this.vrm.poseModel(item.model, item.state);
         this.vrm.drawMain(item.model, item.mat, item.hitFlash, vEnv);
+        // Snapshot Wind-Thunder Blink / Execution / Parry Afterimage Clones!
+        if (
+          item.slot === "han_li" &&
+          this._afterimageCd <= 0 &&
+          (charState?.dashing || (charState?.execTimer || 0) > 0.05 || charState?.castSkill === 6 || charState?.castSkill === 8 || charState?.castSkill === 9 || charState?.castSkill === 10)
+        ) {
+          this._afterimageCd = charState?.dashing ? 0.042 : 0.075;
+          const school = charState?.school || 0;
+          const gCol = (charState?.execTimer || 0) > 0.05 || charState?.castSkill === 6
+            ? [1.35, 1.05, 0.36]
+            : school === 1
+            ? [1.30, 0.96, 0.30]
+            : school === 2
+            ? [0.36, 0.96, 1.38]
+            : [0.28, 1.08, 0.90];
+          this.afterimages.push({
+            model: item.model,
+            mat: new Float32Array(item.mat),
+            bones: this.vrm.snapshotBones(item.model),
+            age: 0,
+            maxAge: charState?.dashing ? 0.34 : 0.42,
+            color: gCol,
+          });
+          if (this.afterimages.length > 5) this.afterimages.shift();
+        }
         const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating, item.state);
         for (const a of accs) accDraws.push(a);
       }
@@ -2462,6 +2576,30 @@ export class XianxiaRenderer {
     for (let i = 0; i < instCount; i++) {
       const flags = instances[i * STRIDE + 23];
       if ((Math.floor(flags) & 1) !== 0) drawInstance(i);
+    }
+
+    // ---- Pass 4b: Translucent Wind-Thunder Blink Afterimage Clones (雷遁殘影分身) ----
+    if (this.afterimages.length > 0) {
+      const vEnv = this._vrmEnv;
+      vEnv.vp = vp;
+      vEnv.lightVp = this.tmpLightVp;
+      vEnv.camPos[0] = header[32]; vEnv.camPos[1] = header[33]; vEnv.camPos[2] = header[34];
+      vEnv.time = time;
+      for (const gh of this.afterimages) {
+        const lifeFrac = Math.max(0, 1.0 - gh.age / gh.maxAge);
+        this.vrm.drawGhost(gh.model, gh.mat, gh.bones, vEnv, gh.color, lifeFrac * lifeFrac * 0.62);
+      }
+    }
+
+    // ---- Pass 4c: GPU 3D HDR Sword-Qi Ribbon Trails + Overworld Valley Fireflies ----
+    const camPosArr = [header[32], header[33], header[34]];
+    const combatBoost = ((charState?.execTimer || 0) > 0.05 || charState?.castSkill === 8 || charState?.castSkill === 9 || charState?.castSkill === 10 || charState?.arrayActive) ? 1.0 : ((charState?.casting || 0) > 0.05 ? 0.5 : 0.0);
+    this.swordRibbons.updateAndDraw(
+      gl, vp, camPosArr, instances, instCount, time,
+      charState?.auraStyle || 0, charState?.school || 0, combatBoost,
+    );
+    if (Math.round(charState?.zone ?? 0) === 0) {
+      this.grassField.drawFireflies(gl, vp, view, time, this.qualityTier);
     }
 
     // ---- Pass 5: Premultiplied Particles (Solid Autumn Maple Leaves + Additive HDR Sparks) ----
@@ -2553,6 +2691,16 @@ export class XianxiaRenderer {
     if (this.inkPulse > 0) this.inkPulse = Math.max(0, this.inkPulse - dtR * 0.72);
     gl.uniform1f(this.compU.inkPulse, this.inkPulse);
     gl.uniform3f(this.compU.inkTint, this.inkTint[0], this.inkTint[1], this.inkTint[2]);
+    gl.uniform1f(this.compU.impactFlash, charState?.impactFlash || 0.0);
+    const dofTarget = isTitle
+      ? 0.44
+      : (charState?.bossIntroTimer || 0) > 0.05
+      ? 0.42
+      : (charState?.execTimer || 0) > 0.05
+      ? 0.46
+      : 0.0;
+    gl.uniform1f(this.compU.dofStrength, this.qualityTier >= 1 ? dofTarget : 0.0);
+    gl.uniform1i(this.compU.ssaoTaps, this.qualityTier >= 2 ? 10 : this.qualityTier === 1 ? 6 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.depthMask(true);

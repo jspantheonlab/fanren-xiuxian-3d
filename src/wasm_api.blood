@@ -113,6 +113,16 @@ pub fn fanren_upgrade_artifact(mut w: World, slot: u32) -> u32 {
     upgrade_artifact(mut w, slot)
 }
 
+@export("fanren_engrave_rune")
+pub fn fanren_engrave_rune(mut w: World, rune_id: u32) -> u32 {
+    engrave_forge_rune(mut w, rune_id)
+}
+
+@export("fanren_refine_material")
+pub fn fanren_refine_material(mut w: World, recipe_id: u32) -> u32 {
+    refine_forge_material(mut w, recipe_id)
+}
+
 @export("fanren_export_save")
 pub fn fanren_export_save(w: World, mut out: [f32]) -> u32 {
     export_save(w, mut out)
@@ -165,4 +175,24 @@ pub fn fanren_grant_story_reward(
     flags: u32,
 ) -> u32 {
     grant_story_reward(mut w, stones, herbs, xp, pill_heal, pill_break, pill_fury, flags)
+}
+
+@export("fanren_set_school")
+pub fn fanren_set_school(mut w: World, school: u32) -> u32 {
+    set_school(mut w, school)
+}
+
+@export("fanren_start_boss_rush")
+pub fn fanren_start_boss_rush(mut w: World) -> u32 {
+    start_boss_rush(mut w)
+}
+
+@export("fanren_start_ng_plus")
+pub fn fanren_start_ng_plus(mut w: World) -> u32 {
+    start_ng_plus(mut w)
+}
+
+@export("fanren_skip_cinematic")
+pub fn fanren_skip_cinematic(mut w: World) -> u32 {
+    skip_cinematic(mut w)
 }

@@ -18,6 +18,41 @@ pub fn realm_sword_count(realm: u32) -> u64 {
     }
 }
 
+/// Effective orbiting sword count incorporating 青竹劍修流 (+2 swords up to MAX_SWORDS).
+pub fn effective_sword_count(w: World) -> u64 {
+    let base = realm_sword_count(w.player.realm)
+    let bonus: u64 = if w.player.school == SCHOOL_BAMBOO { 2 } else { 0 }
+    if base + bonus > MAX_SWORDS { MAX_SWORDS } else { base + bonus }
+}
+
+/// Switches Han Li's active Cultivation Martial School (`0=青竹劍修, 1=神雷天師, 2=乾藍冰魂`).
+pub fn set_school(mut w: World, school: u32) -> u32 {
+    if school > SCHOOL_FROST { return 0u32 }
+    w.player.school = school
+    w.sfx_mask |= SFX_ALCHEMY
+    set_notice(mut w, NOTICE_SCHOOL_SWITCH, school)
+    let fx_col = if school == SCHOOL_THUNDER {
+        FX_COL_GOLD
+    } else if school == SCHOOL_FROST {
+        FX_COL_THUNDER
+    } else {
+        FX_COL_CYAN
+    }
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, fx_col, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.2, 0.62)
+    spawn_burst(mut w, 20, 1, w.player.x, w.player.y + 1.35f32, w.player.z, 8.2, if school == SCHOOL_THUNDER { 1.0f32 } else if school == SCHOOL_FROST { 0.42f32 } else { 0.28f32 }, if school == SCHOOL_THUNDER { 0.88f32 } else { 0.96f32 }, if school == SCHOOL_THUNDER { 0.34f32 } else if school == SCHOOL_FROST { 1.0f32 } else { 0.78f32 }, 0.28, 0.52)
+    1u32
+}
+
+/// Immediately skips an active Boss Reveal cinematic camera sweep.
+pub fn skip_cinematic(mut w: World) -> u32 {
+    if w.boss_intro_timer > 0.0f32 {
+        w.boss_intro_timer = 0.0f32
+        w.boss_intro_kind = 0
+        return 1u32
+    }
+    0u32
+}
+
 /// Base max HP for each realm from 煉氣一層 (0) to 化神飛升 (9).
 pub fn realm_max_hp(realm: u32) -> f32 {
     match realm {
@@ -34,10 +69,26 @@ pub fn realm_max_hp(realm: u32) -> f32 {
     }
 }
 
-/// Effective max HP incorporating the permanent 虛天鼎 (Xu Tian Cauldron) +25% bonus!
-pub fn effective_max_hp(realm: u32, relics: u32) -> f32 {
+/// Effective max HP incorporating the permanent 虛天鼎 Relic (+25%) & forged 虛天鼎 Tier (+8%/Lv)!
+pub fn effective_max_hp(realm: u32, relics: u32, cauldron_tier: u32) -> f32 {
     let base = realm_max_hp(realm)
-    if (relics & RELIC_CAULDRON) != 0 { base * 1.25f32 } else { base }
+    let relic_m = if (relics & RELIC_CAULDRON) != 0 { 1.25f32 } else { 1.0f32 }
+    let forge_m = 1.0f32 + cauldron_tier.to_f32() * 0.08f32
+    base * relic_m * forge_m
+}
+
+/// Effective skill cooldown multiplier combining 金闕玉書護符 (-6%/Lv) & 疾風銘文 (-18%)!
+pub fn effective_cd_mult(w: World) -> f32 {
+    let talisman_m = clampf(1.0f32 - w.player.talisman_tier.to_f32() * 0.06f32, 0.65, 1.0)
+    let rune_m = if w.player.forge_rune == FORGE_RUNE_GALE { 0.82f32 } else { 1.0f32 }
+    clampf(talisman_m * rune_m, 0.50, 1.0)
+}
+
+/// Effective posture damage multiplier combining 虛天鼎 (+6%/Lv) & 破軍銘文 (+25%)!
+pub fn effective_posture_mult(w: World) -> f32 {
+    let caul_m = 1.0f32 + w.player.cauldron_tier.to_f32() * 0.06f32
+    let rune_m = if w.player.forge_rune == FORGE_RUNE_BREAKER { 1.25f32 } else { 1.0f32 }
+    caul_m * rune_m
 }
 
 /// Effective player attack multiplier combining Realm, 青竹蜂雲劍 Forge Tier, and 狂暴丹 Fury Aura!
@@ -48,12 +99,21 @@ pub fn effective_atk_mult(w: World) -> f32 {
     base * forge * fury
 }
 
-/// Effective crit probability combining base 15%, Sword Forge (+4%/tier), Fury Pill (+25%), and 10+ Combo (+10%).
+/// Effective crit probability combining base 15%, Sword Forge (+4%/tier), Fury Pill (+25%), 10+ Combo (+10%), and Style Rank!
 pub fn effective_crit_chance(w: World) -> f32 {
     let mut_c = 0.15f32 + w.player.sword_tier.to_f32() * 0.04f32
     let c2 = if w.player.fury_timer > 0.0f32 { mut_c + 0.25f32 } else { mut_c }
     let c3 = if w.player.combo >= 10 { c2 + 0.10f32 } else { c2 }
-    clampf(c3, 0.05, 0.85)
+    let rank_b = if w.style_rank >= 4 {
+        0.22f32
+    } else if w.style_rank == 3 {
+        0.14f32
+    } else if w.style_rank == 2 {
+        0.08f32
+    } else {
+        0.0f32
+    }
+    clampf(c3 + rank_b, 0.05, 0.90)
 }
 
 /// Base max Qi (靈力) for each realm.
@@ -105,31 +165,74 @@ pub fn gain_xp(mut w: World, amount: f32) {
         return
     }
     w.player.xp += amount
+    w.player.score += amount.to_u32()
+    // Auto-advance minor cultivation stages when XP fills; major Tribulation realms still prompt [B] or break through on stage clear!
+    while w.player.realm < MAX_REALM && w.player.xp >= w.player.xp_need - 0.01f32 && !is_tribulation_realm(w.player.realm + 1) {
+        let excess = clampf(w.player.xp - w.player.xp_need, 0.0, 400.0)
+        let _ = stage_level_up(mut w, 0)
+        if w.player.realm < MAX_REALM {
+            w.player.xp = clampf(excess, 0.0, w.player.xp_need)
+        }
+    }
     if w.player.xp > w.player.xp_need {
         w.player.xp = w.player.xp_need
     }
-    w.player.score += amount.to_u32()
+}
+
+/// Immediately levels up Han Li's cultivation realm upon clearing any stage.
+/// `mode`: `0` = set realm banner, `1` = preserve stage banner, `2` = full breakthrough allowing Ascension Victory.
+pub fn stage_level_up(mut w: World, mode: u32) -> u32 {
+    let keep_notice = mode == 1u32
+    let allow_victory = mode == 2u32
+    if w.player.realm >= MAX_REALM {
+        // Already at Immortal Ascension (化神飛升): grant Ascended Empowerment + Spirit Stones!
+        w.player.hp = w.player.max_hp
+        w.player.qi = w.player.max_qi
+        w.player.spirit_stones += 45u32
+        w.player.score += 600u32
+        w.sfx_mask |= SFX_BREAKTHROUGH
+        w.sfx_mask2 |= SFX2_RANK_UP
+        push_combat_event(mut w, EV_LEVEL_UP, MAX_REALM.to_f32(), w.player.x, w.player.y + 2.55f32, w.player.z, 1)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 9.2, 0.72)
+        spawn_burst(mut w, 26, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 10.5, 1.0, 0.90, 0.38, 0.36, 0.95)
+        return 0u32
+    }
+    w.player.realm += 1
+    w.player.xp = 0.0
+    w.player.xp_need = realm_xp_need(w.player.realm)
+    w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics, w.player.cauldron_tier)
+    w.player.max_qi = realm_max_qi(w.player.realm)
+    w.player.hp = w.player.max_hp
+    w.player.qi = w.player.max_qi
+    w.player.invuln_timer = if w.player.invuln_timer < 1.6f32 { 1.6f32 } else { w.player.invuln_timer }
+    w.player.trib_ward = 0
+    w.player.score += 400u32 * w.player.realm
+    w.cam.shake = if w.cam.shake < 0.72f32 { 0.72f32 } else { w.cam.shake }
+    w.sfx_mask |= SFX_BREAKTHROUGH
+    w.sfx_mask2 |= SFX2_RANK_UP
+
+    push_combat_event(mut w, EV_LEVEL_UP, w.player.realm.to_f32(), w.player.x, w.player.y + 2.55f32, w.player.z, 0)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 9.5, 0.78)
+    spawn_burst(mut w, 30, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 11.0, 1.0, 0.88, 0.34, 0.40, 1.05)
+    spawn_burst(mut w, 20, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 13.0, 0.28, 0.98, 0.78, 0.30, 0.80)
+
+    if w.player.realm >= MAX_REALM && allow_victory {
+        w.state = STATE_VICTORY
+        set_notice(mut w, NOTICE_ASCENSION, w.player.realm)
+    } else if !keep_notice {
+        set_notice(mut w, NOTICE_REALM_UP, w.player.realm)
+    }
+    sync_milestone2_unlocks(mut w)
+    update_quest_stage(mut w)
+    1u32
 }
 
 /// Completes a realm breakthrough, upgrading the hero's stats, swords, and unleashing golden aura!
 pub fn complete_breakthrough(mut w: World) {
     if w.player.realm >= MAX_REALM { return }
-    w.player.realm += 1
-    w.player.xp = 0.0
-    w.player.xp_need = realm_xp_need(w.player.realm)
-    w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics)
-    w.player.max_qi = realm_max_qi(w.player.realm)
-    w.player.hp = w.player.max_hp
-    w.player.qi = w.player.max_qi
+    let _ = stage_level_up(mut w, 2)
     w.player.invuln_timer = 2.0
-    w.player.trib_ward = 0
-    w.player.score += 400u32 * w.player.realm
     w.cam.shake = 0.85
-    w.sfx_mask |= SFX_BREAKTHROUGH
-
-    // Golden-jade lotus ascension shockwave
-    spawn_burst(mut w, 34, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 11.5, 1.0, 0.88, 0.34, 0.42, 1.15)
-    spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.0f32, w.player.z, 14.0, 0.28, 0.98, 0.78, 0.32, 0.85)
 
     // Knock back and sear nearby demons with Daoist Breakthrough pressure
     for i in 0..MAX_ENEMIES {
@@ -143,14 +246,6 @@ pub fn complete_breakthrough(mut w: World) {
             w.enemies[i].hit_flash = 0.25
         }
     }
-
-    if w.player.realm >= MAX_REALM {
-        w.state = STATE_VICTORY
-        set_notice(mut w, NOTICE_ASCENSION, w.player.realm)
-    } else {
-        set_notice(mut w, NOTICE_REALM_UP, w.player.realm)
-    }
-    update_quest_stage(mut w)
 }
 
 /// Initiates breakthrough — minor realms advance immediately; major realms summon Heavenly Tribulation!
@@ -275,6 +370,10 @@ pub fn step_herbs(mut w: World, dt: f32) {
             w.player.spirit_stones += stones_gain
             w.player.herbs_collected += 1
             w.player.herb_stock += if w.herbs[i].kind == 2 { 2 } else { 1 }
+            if w.herbs[i].matured != 0 || w.herbs[i].kind == 2 {
+                w.player.mat_jade += 1
+                push_combat_event(mut w, EV_MAT_DROP, 1.0f32, w.herbs[i].x, w.herbs[i].y + 1.65f32, w.herbs[i].z, 1)
+            }
             w.herbs[i].active = 0
             w.herbs[i].respawn_timer = 26.0f32
             w.sfx_mask |= SFX_HERB
@@ -382,34 +481,137 @@ pub fn use_pill(mut w: World, pill_id: u32) -> u32 {
     }
 }
 
-/// Permanently upgrades one core Artifact Forge slot (`slot`: 0=青竹蜂雲劍, 1=掌天瓶, 2=梵聖金光護體, 3=風雷翅), max tier 5.
+/// Permanently forges & tempers one of the 8 canonical 《凡人修仙傳》 法寶 slots (`0..7`), max Lv 5!
+/// Slots: 0=青竹蜂雲劍, 1=掌天瓶, 2=梵聖金光護體, 3=風雷翅,
+///        4=虛天鼎, 5=元磁神光珠, 6=噬金蟲群, 7=金闕玉書護符.
+/// Even slots consume 玄鐵精金 (`mat_iron`); odd slots consume 金雷竹心 (`mat_jade`); Lv 3+ also requires 太古妖丹 (`mat_core`).
 pub fn upgrade_artifact(mut w: World, slot: u32) -> u32 {
     let cur_tier = match slot {
         0 => w.player.sword_tier,
         1 => w.player.bottle_tier,
         2 => w.player.shield_tier,
         3 => w.player.wings_tier,
+        4 => w.player.cauldron_tier,
+        5 => w.player.magnet_tier,
+        6 => w.player.beetle_tier,
+        7 => w.player.talisman_tier,
         _ => return 0u32,
     }
     if cur_tier >= 5 { return 0u32 }
     let cost = 18u32 + cur_tier * 22u32
+    let mat_cost: u32 = if cur_tier <= 1 { 1u32 } else if cur_tier <= 3 { 2u32 } else { 3u32 }
+    let core_cost: u32 = if cur_tier <= 1 { 0u32 } else if cur_tier <= 3 { 1u32 } else { 2u32 }
+    let uses_iron = (slot % 2) == 0
     if w.player.spirit_stones < cost { return 0u32 }
+    if uses_iron {
+        if w.player.mat_iron < mat_cost { return 0u32 }
+    } else {
+        if w.player.mat_jade < mat_cost { return 0u32 }
+    }
+    if w.player.mat_core < core_cost { return 0u32 }
+
     w.player.spirit_stones -= cost
+    if uses_iron {
+        w.player.mat_iron -= mat_cost
+    } else {
+        w.player.mat_jade -= mat_cost
+    }
+    w.player.mat_core -= core_cost
     let new_tier = cur_tier + 1
     match slot {
         0 => { w.player.sword_tier = new_tier },
         1 => { w.player.bottle_tier = new_tier },
         2 => { w.player.shield_tier = new_tier },
-        _ => {
+        3 => {
             w.player.wings_tier = new_tier
             w.player.wings_active = 1
         },
+        4 => {
+            w.player.cauldron_tier = new_tier
+            let old_max = w.player.max_hp
+            w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics, new_tier)
+            w.player.hp = clampf(w.player.hp + (w.player.max_hp - old_max), 1.0, w.player.max_hp)
+        },
+        5 => { w.player.magnet_tier = new_tier },
+        6 => { w.player.beetle_tier = new_tier },
+        _ => { w.player.talisman_tier = new_tier },
     }
+    w.player.forge_count += 1
+    w.player.score += 180u32 * new_tier
     w.sfx_mask |= SFX_ALCHEMY
-    w.cam.shake = 0.28
+    w.sfx_mask2 |= SFX2_FORGE_HAMMER
+    w.cam.shake = 0.34
     set_notice(mut w, NOTICE_FORGE_OK, slot * 10 + new_tier)
-    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.2, 0.65)
-    spawn_burst(mut w, 24, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 8.2, 1.0, 0.88, 0.36, 0.32, 0.78)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.14f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.8, 0.68)
+    spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, w.player.x, w.player.y, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.3, 10.5, 0.72)
+    spawn_burst(mut w, 28, 0, w.player.x, w.player.y + 1.4f32, w.player.z, 8.8, 1.0, 0.86, 0.30, 0.32, 0.82)
+    1u32
+}
+
+/// Engraves (unlocks once, then freely switches!) one of the 4 器靈銘文淬火 (`rune_id`: 1..4) onto Han Li's arsenal!
+/// Unlock cost: 20 靈石 + 1 玄鐵精金 + 1 金雷竹心 (re-equipping an unlocked rune is free!).
+pub fn engrave_forge_rune(mut w: World, rune_id: u32) -> u32 {
+    if rune_id < 1 || rune_id > 4 { return 0u32 }
+    let bit = 1u32 << (rune_id - 1)
+    if (w.player.runes_unlocked & bit) == 0 {
+        if w.player.spirit_stones < 20 || w.player.mat_iron < 1 || w.player.mat_jade < 1 {
+            return 0u32
+        }
+        w.player.spirit_stones -= 20
+        w.player.mat_iron -= 1
+        w.player.mat_jade -= 1
+        w.player.runes_unlocked |= bit
+        w.player.forge_count += 1
+        w.player.score += 240u32
+    }
+    w.player.forge_rune = rune_id
+    w.sfx_mask |= SFX_ALCHEMY
+    w.sfx_mask2 |= SFX2_FORGE_HAMMER
+    w.cam.shake = 0.28
+    set_notice(mut w, NOTICE_ENGRAVE_OK, rune_id)
+    let col = if rune_id == FORGE_RUNE_BREAKER {
+        FX_COL_CRIMSON
+    } else if rune_id == FORGE_RUNE_GALE {
+        FX_COL_CYAN
+    } else if rune_id == FORGE_RUNE_VAMP {
+        FX_COL_EMERALD
+    } else {
+        FX_COL_GOLD
+    }
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, col, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, 6.4, 0.65)
+    spawn_burst(mut w, 24, 1, w.player.x, w.player.y + 1.4f32, w.player.z, 8.6, 1.0, 0.84, 0.34, 0.30, 0.72)
+    1u32
+}
+
+/// 熔爐靈材提煉: refines Spirit Stones & Spirit Herbs into Forging Materials inside 煉器閣!
+/// `recipe_id`: 0 = 玄鐵精金 (+2, cost 14 靈石 + 1 靈草), 1 = 金雷竹心 (+2, cost 14 靈石 + 1 靈草),
+///              2 = 太古妖丹 (+1, cost 28 靈石 + 1 玄鐵 + 1 竹心).
+pub fn refine_forge_material(mut w: World, recipe_id: u32) -> u32 {
+    if recipe_id == 0 {
+        if w.player.spirit_stones < 14 || w.player.herb_stock < 1 { return 0u32 }
+        w.player.spirit_stones -= 14
+        w.player.herb_stock -= 1
+        w.player.mat_iron += 2
+    } else if recipe_id == 1 {
+        if w.player.spirit_stones < 14 || w.player.herb_stock < 1 { return 0u32 }
+        w.player.spirit_stones -= 14
+        w.player.herb_stock -= 1
+        w.player.mat_jade += 2
+    } else if recipe_id == 2 {
+        if w.player.spirit_stones < 28 || w.player.mat_iron < 1 || w.player.mat_jade < 1 { return 0u32 }
+        w.player.spirit_stones -= 28
+        w.player.mat_iron -= 1
+        w.player.mat_jade -= 1
+        w.player.mat_core += 1
+    } else {
+        return 0u32
+    }
+    w.player.forge_count += 1
+    w.sfx_mask |= SFX_ALCHEMY
+    w.sfx_mask2 |= SFX2_FORGE_HAMMER
+    set_notice(mut w, NOTICE_REFINE_OK, recipe_id)
+    push_combat_event(mut w, EV_MAT_DROP, if recipe_id == 2 { 1.0f32 } else { 2.0f32 }, w.player.x, w.player.y + 2.2f32, w.player.z, recipe_id)
+    spawn_burst(mut w, 18, 0, w.player.x, w.player.y + 1.35f32, w.player.z, 7.2, 1.0, 0.78, 0.28, 0.28, 0.65)
     1u32
 }
 
@@ -484,6 +686,7 @@ pub fn claim_nangong_gift(mut w: World) -> u32 {
         set_notice(mut w, NOTICE_NANGONG_GIFT, 1)
         push_combat_event(mut w, EV_STONES, 25.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
         spawn_burst(mut w, 20, 0, NPC_NANGONG_X, terrain_height(NPC_NANGONG_X, NPC_NANGONG_Z) + 1.5f32, NPC_NANGONG_Z, 6.5, 1.0, 0.72, 0.82, 0.30, 0.85)
+        let _ = stage_level_up(mut w, 1)
         1u32
     } else if st == 1 {
         if w.player.enemies_slain < 2 && w.player.herbs_collected < 2 && w.player.realm < 1 {
@@ -502,6 +705,7 @@ pub fn claim_nangong_gift(mut w: World) -> u32 {
         push_combat_event(mut w, EV_STONES, 35.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
         spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 6.2, 0.68)
         spawn_burst(mut w, 28, 0, w.silver_x, w.silver_y, w.silver_z, 8.2, 0.82, 0.94, 1.0, 0.34, 0.95)
+        let _ = stage_level_up(mut w, 1)
         1u32
     } else if st == 2 {
         if w.player.realm < 3 && w.player.bosses_slain == 0 && w.dungeons_cleared == 0 {
@@ -516,6 +720,7 @@ pub fn claim_nangong_gift(mut w: World) -> u32 {
         set_notice(mut w, NOTICE_NANGONG_GIFT, 3)
         push_combat_event(mut w, EV_STONES, 80.0, w.player.x, w.player.y + 2.1f32, w.player.z, 0)
         spawn_skill_fx(mut w, VFX_LOTUS_WAVE, FX_COL_GOLD, w.player.x, w.player.y + 0.16f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 8.5, 0.85)
+        let _ = stage_level_up(mut w, 1)
         1u32
     } else {
         0u32
@@ -535,8 +740,13 @@ pub fn open_spirit_chest(mut w: World, idx: u64) -> u32 {
     w.player.spirit_stones += stones
     w.player.herb_stock += herbs
     if is_peak {
+        w.player.mat_iron += 2
+        w.player.mat_jade += 2
+        w.player.mat_core += 1
         if idx % 2 == 0 { w.player.pill_fury += 1 } else { w.player.pill_break += 1 }
     } else {
+        w.player.mat_iron += 1
+        w.player.mat_jade += 1
         w.player.pill_heal += 1
     }
     gain_xp(mut w, xp_bonus)
@@ -621,6 +831,9 @@ pub fn grant_story_reward(
         w.player.hp = w.player.max_hp
         w.player.qi = w.player.max_qi
     }
+    if (flags & 32u32) != 0 {
+        let _ = stage_level_up(mut w, 0)
+    }
 
     if st > 0 {
         push_combat_event(mut w, EV_STONES, st.to_f32(), w.player.x, w.player.y + 2.1f32, w.player.z, 0)
@@ -671,10 +884,26 @@ pub fn export_save(w: World, mut out: [f32]) -> u32 {
     out[29] = w.sky_preset.to_f32()
     out[30] = w.day_time
     out[31] = (16u32 | (w.player.wings_active & 1u32) | ((w.player.wings_tier & 7u32) << 1)).to_f32()
+    out[32] = w.player.school.to_f32()
+    out[33] = w.ng_plus_cycle.to_f32()
+    out[34] = w.boss_rush_best
+    out[35] = ((w.player.parries_landed & 4095u32) | ((w.player.executions_landed & 4095u32) << 12)).to_f32()
+    out[36] = w.player.cauldron_tier.to_f32()
+    out[37] = w.player.magnet_tier.to_f32()
+    out[38] = w.player.beetle_tier.to_f32()
+    out[39] = w.player.talisman_tier.to_f32()
+    out[40] = w.player.mat_iron.to_f32()
+    out[41] = w.player.mat_jade.to_f32()
+    out[42] = w.player.mat_core.to_f32()
+    out[43] = w.player.forge_rune.to_f32()
+    out[44] = w.player.runes_unlocked.to_f32()
+    out[45] = w.player.forge_count.to_f32()
+    out[46] = 0.0f32
+    out[47] = 0.0f32
     SAVE_FLOATS.to_u32()
 }
 
-/// Restores saved cultivation progression from v1 (`24` floats) or v2 (`32` floats). Returns `1` on valid restore.
+/// Restores saved cultivation progression from v1 (`24` floats) or v2 (`32`/`36`/`48` floats). Returns `1` on valid restore.
 pub fn import_save(mut w: World, data: [f32]) -> u32 {
     if data.len() < 24 { return 0u32 }
     let ver = data[0]
@@ -691,7 +920,24 @@ pub fn import_save(mut w: World, data: [f32]) -> u32 {
     w.dungeons_cleared = cleared
     w.player.xp_need = realm_xp_need(realm)
     w.player.xp = clampf(data[2], 0.0, w.player.xp_need)
-    w.player.max_hp = effective_max_hp(realm, relics)
+    if is_v2 && data.len() >= 46 {
+        let ct = if data[36] < 0.0f32 { 0u32 } else { data[36].to_u32() }
+        let mt = if data[37] < 0.0f32 { 0u32 } else { data[37].to_u32() }
+        let bt = if data[38] < 0.0f32 { 0u32 } else { data[38].to_u32() }
+        let tt = if data[39] < 0.0f32 { 0u32 } else { data[39].to_u32() }
+        w.player.cauldron_tier = if ct > 5 { 5 } else { ct }
+        w.player.magnet_tier = if mt > 5 { 5 } else { mt }
+        w.player.beetle_tier = if bt > 5 { 5 } else { bt }
+        w.player.talisman_tier = if tt > 5 { 5 } else { tt }
+        w.player.mat_iron = if data[40] < 0.0f32 { 0u32 } else { data[40].to_u32() }
+        w.player.mat_jade = if data[41] < 0.0f32 { 0u32 } else { data[41].to_u32() }
+        w.player.mat_core = if data[42] < 0.0f32 { 0u32 } else { data[42].to_u32() }
+        let fr = if data[43] < 0.0f32 { 0u32 } else { data[43].to_u32() }
+        w.player.forge_rune = if fr > 4 { 0 } else { fr }
+        w.player.runes_unlocked = (if data[44] < 0.0f32 { 0u32 } else { data[44].to_u32() }) & 15u32
+        w.player.forge_count = if data[45] < 0.0f32 { 0u32 } else { data[45].to_u32() }
+    }
+    w.player.max_hp = effective_max_hp(realm, relics, w.player.cauldron_tier)
     w.player.max_qi = realm_max_qi(realm)
     let restored_hp = if data[3] > 5.0f32 { data[3] } else { w.player.max_hp }
     w.player.hp = clampf(restored_hp, 1.0, w.player.max_hp)
@@ -733,6 +979,16 @@ pub fn import_save(mut w: World, data: [f32]) -> u32 {
                 let wt = (wf >> 1) & 7u32
                 w.player.wings_tier = if wt > 5 { 5 } else { wt }
             }
+        }
+        if data.len() >= 36 {
+            let sc = if data[32] < 0.0f32 { 0u32 } else { data[32].to_u32() }
+            w.player.school = if sc > SCHOOL_FROST { SCHOOL_BAMBOO } else { sc }
+            let ngp = if data[33] < 0.0f32 { 0u32 } else { data[33].to_u32() }
+            w.ng_plus_cycle = if ngp > 9 { 9 } else { ngp }
+            w.boss_rush_best = clampf(data[34], 0.0, 9999.0)
+            let pe = if data[35] < 0.0f32 { 0u32 } else { data[35].to_u32() }
+            w.player.parries_landed = pe & 4095u32
+            w.player.executions_landed = (pe >> 12) & 4095u32
         }
     }
     sync_milestone2_unlocks(mut w)

@@ -25,10 +25,47 @@ const IN_PILL_BREAK = 262144;
 const IN_PILL_FURY = 524288;
 const IN_INTERACT = 1048576;
 const IN_TOGGLE_WINGS = 2097152;
+const IN_PARRY = 4194304;
+const IN_EXECUTE = 8388608;
+const IN_LOCK_TOGGLE = 16777216;
+const IN_HEAVY_ATTACK = 33554432;
+const IN_LOCK_NEXT = 67108864;
+const IN_SKILL_CAULDRON = 134217728;
+const IN_SKILL_MAGNET = 268435456;
+
+const SCHOOL_NAMES = ["青竹劍修流", "神雷天師流", "乾藍冰魂流"];
+const SCHOOL_SHORT = ["劍修", "雷師", "冰魂"];
+const QUALITY_KEY = "fanren_quality_tier_v1";
+const QUALITY_NAMES = ["流暢 Medium", "高畫質 High", "極致 Ultra"];
+const STYLE_RANKS = [
+  { kanji: "凡", title: "凡塵初試", bonus: "連招積勢" },
+  { kanji: "靈", title: "靈動如風", bonus: "暴擊 +4%" },
+  { kanji: "仙", title: "劍仙破空", bonus: "暴擊 +8%" },
+  { kanji: "尊", title: "劍尊鎮世", bonus: "暴擊 +12%" },
+  { kanji: "道", title: "大道無雙", bonus: "暴擊 +16%" },
+];
+const BOSS_INTRO_META = {
+  1: { seal: "血禁", sub: "西方血色古戰場 · 妖氣貫日", zh: "血禁魔尊 · 墨蛟王", en: "INK-BLOOD DRAGON SOVEREIGN" },
+  2: { seal: "虛天", sub: "虛天冰殿深處 · 寒潮封天", zh: "虛天冰尊 · 玄骨寒驪", en: "XUAN GU FROST SOVEREIGN" },
+  3: { seal: "墜魔", sub: "墜魔古淵裂縫 · 魔焰焚空", zh: "墜魔古魔 · 血焰魔君", en: "ANCIENT DEVIL SOVEREIGN" },
+  4: { seal: "九霄", sub: "九霄劍塚之巔 · 太古龍吟", zh: "九霄劍龍 · 太古雷蛟", en: "PRIMORDIAL THUNDER DRAGON" },
+};
+function formatTimerClock(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const mins = Math.floor(s / 60);
+  const rem = s - mins * 60;
+  return `${String(mins).padStart(2, "0")}:${rem < 10 ? "0" : ""}${rem.toFixed(1)}`;
+}
 
 const SAVE_STORAGE_KEY = "fanren_xiuxian_save_v1";
 const PILL_NAMES = ["回春丹", "築基丹", "狂暴丹"];
-const FORGE_NAMES = ["青竹蜂雲劍", "掌天瓶", "梵聖金光護體", "風雷翅"];
+const FORGE_NAMES = [
+  "青竹蜂雲劍", "掌天瓶", "梵聖金光護體", "風雷翅",
+  "虛天鼎", "元磁神光珠", "噬金蟲群", "金闕玉書護符",
+];
+const FORGE_GRADES = ["凡品", "法寶", "靈寶", "古寶", "通天靈寶", "玄天至寶"];
+const RUNE_NAMES = ["未銘刻", "破軍銘文", "疾風銘文", "吸血魔紋", "辟邪雷紋"];
+const MAT_NAMES = ["玄鐵精金", "金雷竹心", "太古妖丹"];
 const RELIC_NAMES = { 1: "乾藍冰焰", 2: "虛天鼎", 3: "辟邪神雷珠" };
 const AURA_NAMES = ["青竹蜂雲", "大庚金鋒", "乾藍冰焰", "梵聖血焰"];
 const NANGONG_STAGES = [
@@ -152,10 +189,10 @@ function formatNotice(code, val) {
       return `⛩ 踏入秘境【${zn.zh}】· ${zn.en}！斬盡三波妖魔！`;
     }
     case 13:
-      return val >= 3 ? "🔥 秘境最終首領降臨！迎戰太古魔尊！" : `⚔ 秘境試煉 · 第 ${val} / 3 波妖潮現身！`;
+      return val >= 3 ? "✦ 境界晉升！秘境最終首領降臨，迎戰太古魔尊！" : `✦ 境界晉升！秘境試煉 · 第 ${val} / 3 波妖潮現身！`;
     case 14: {
       const zn = ZONES[Math.min(val, ZONES.length - 1)];
-      return `✨ 【${zn.zh}】破境成功！天靈果現世，修為大進！ ✨`;
+      return `✨ 【${zn.zh}】破境成功・境界晉升！天靈果現世！ ✨`;
     }
     case 15:
       return "✦ 空間傳送完成 · 歸返黃楓谷 ✦";
@@ -181,7 +218,8 @@ function formatNotice(code, val) {
     case 23: {
       const slot = Math.floor(val / 10);
       const lv = val % 10;
-      return `⚒ 煉器強化成功！【${FORGE_NAMES[slot] || "法寶"}】進階 Lv ${lv}！`;
+      const grade = FORGE_GRADES[Math.min(5, Math.max(0, lv))];
+      return `⚒ 煉器祭煉成功！【${FORGE_NAMES[slot] || "法寶"}】進階 ${grade} Lv ${lv}！`;
     }
     case 24:
       return `✦ 服用【${PILL_NAMES[val] || "靈丹"}】，靈力澎湃！ ✦`;
@@ -197,6 +235,32 @@ function formatNotice(code, val) {
       return "🏮 黃楓坊市執事：道友請入洞府坊市煉丹鍛寶！";
     case 30:
       return val > 0 ? "⚡ 風雷翅展開！雷鵬骨翼引辟邪金雷，神行化為【雷遁瞬閃】！" : "風雷翅已收入丹田靈竅";
+    case 31:
+      return `⚔ 禦劍化勁！完美彈反震碎敵勢・三劍反擊（第 ${val} 次）`;
+    case 32:
+      return "✦ 架勢崩碎！立即按 [E] 發動【七十二劍誅魔處決】！";
+    case 33:
+      return `🔥 七十二劍誅魔處決！斬斷魔尊真元！（累計 ${val} 次）`;
+    case 34:
+      return `☯ 已轉修功法流派：【${SCHOOL_NAMES[val] || SCHOOL_NAMES[0]}】！`;
+    case 35:
+      return val > 1
+        ? `✦ 境界晉升！萬妖極境第 ${val} / 4 尊魔尊降臨！`
+        : `🔥 萬妖極境 · Boss Rush 第 ${val} / 4 尊魔尊降臨！`;
+    case 36: {
+      const rank = val <= 95 ? "S+" : val <= 145 ? "S" : val <= 210 ? "A" : "B";
+      return `🏆 萬妖極境制霸！耗時 ${val}s · 評級【${rank}】· 賞賜 260+ 靈石！`;
+    }
+    case 37:
+      return `⚡ 踏入第 ${val + 1} 周目「九霄化神劫」NG+！萬妖皆強，靈石修為大增！`;
+    case 38:
+      return `✦ 器靈淬火成功！已銘刻【${RUNE_NAMES[val] || "器靈銘文"}】於諸天法寶！`;
+    case 39:
+      return `🔥 熔爐靈材提煉成功！獲得【${MAT_NAMES[val] || "靈材"}】！`;
+    case 40:
+      return `【虛天鼎】巨鼎鎮壓！範圍破勢 65%（Lv ${val}）！`;
+    case 41:
+      return `【元磁神光】展開！反制飛彈並壓制群魔（Lv ${val}）！`;
     default:
       return "";
   }
@@ -228,6 +292,18 @@ const STUDIO_HERO_SFX = [
   [16, "sfx_chest"],
 ];
 
+const AAA_SFX2_MAP = [
+  [1, "sfx_parry", 0.56],
+  [2, "sfx_stagger", 0.58],
+  [4, "sfx_execute", 0.62],
+  [8, "sfx_heavy", 0.52],
+  [16, "sfx_boss_intro", 0.60],
+  [32, "sfx_rank_up", 0.44],
+  [64, "sfx_parry_guard", 0.34],
+  [128, "sfx_forge_hammer", 0.58],
+  [256, "sfx_cauldron_slam", 0.64],
+];
+
 class BloodAudioEngine {
   constructor(wasm, module) {
     this.wasm = wasm;
@@ -235,8 +311,14 @@ class BloodAudioEngine {
     this.ctx = null;
     this.muted = false;
     this.ducked = false;
+    this.combatHeat = 0.0;
+    this.ambTarget = 0.24;
     this.sfxBuffers = new Map();
     this.studioSfxBuffers = new Map();
+    this.aaaSfxBuffers = new Map();
+    this.ambBuffer = null;
+    this.ambNode = null;
+    this.ambGain = null;
     this.bgmBuffers = new Map();
     this.studioBgmBuffers = new Map();
     this.studioBgmPending = new Set();
@@ -253,7 +335,13 @@ class BloodAudioEngine {
 
   _targetBgmGain() {
     if (this.muted) return 0;
-    return this.ducked ? BGM_VOLUME * 0.14 : BGM_VOLUME;
+    const base = this.ducked ? BGM_VOLUME * 0.14 : BGM_VOLUME;
+    return base * (1.0 + this.combatHeat * 0.24);
+  }
+
+  _targetAmbGain() {
+    if (this.muted || this.ducked) return 0;
+    return this.ambTarget;
   }
 
   _requestStudioBgm(trackId) {
@@ -285,6 +373,77 @@ class BloodAudioEngine {
           if (buf) this.studioSfxBuffers.set(id, buf);
         })
         .catch(() => {});
+    }
+    for (const [, name] of AAA_SFX2_MAP) {
+      if (this.aaaSfxBuffers.has(name)) continue;
+      fetch(`./assets/audio/${name}.ogg`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+        .then((buf) => {
+          if (buf) this.aaaSfxBuffers.set(name, buf);
+        })
+        .catch(() => {});
+    }
+    if (!this.ambBuffer) {
+      fetch("./assets/audio/amb_valley.ogg")
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+        .then((buf) => {
+          if (!buf || !this.ctx) return;
+          this.ambBuffer = buf;
+          this._startAmbienceLoop();
+        })
+        .catch(() => {});
+    }
+  }
+
+  _startAmbienceLoop() {
+    if (!this.ctx || !this.ambBuffer || this.ambNode) return;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+    g.gain.linearRampToValueAtTime(this._targetAmbGain(), this.ctx.currentTime + 1.4);
+    g.connect(this.ctx.destination);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.ambBuffer;
+    src.loop = true;
+    src.connect(g);
+    src.start(this.ctx.currentTime);
+    this.ambGain = g;
+    this.ambNode = src;
+  }
+
+  setCombatHeat(heat) {
+    const h = Math.max(0, Math.min(1, Number(heat) || 0));
+    if (Math.abs(h - this.combatHeat) < 0.02) return;
+    this.combatHeat = h;
+    if (this.bgmMaster && this.ctx) {
+      this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), this.ctx.currentTime, 0.25);
+    }
+  }
+
+  setAmbience(isOverworld, heat = 0, isTitle = false) {
+    const want = isOverworld ? (isTitle ? 0.26 : Math.max(0.10, 0.22 - heat * 0.10)) : 0.04;
+    if (Math.abs(want - this.ambTarget) < 0.015) return;
+    this.ambTarget = want;
+    if (this.ambGain && this.ctx) {
+      this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.45);
+    }
+  }
+
+  playMask2(mask2) {
+    if (!this.ready || this.muted || !mask2) return;
+    for (const [bit, name, vol] of AAA_SFX2_MAP) {
+      if ((mask2 & bit) !== 0) {
+        const b = this.aaaSfxBuffers.get(name);
+        if (!b) continue;
+        const src = this.ctx.createBufferSource();
+        src.buffer = b;
+        const g = this.ctx.createGain();
+        g.gain.value = vol;
+        src.connect(g);
+        g.connect(this.ctx.destination);
+        src.start();
+      }
     }
   }
 
@@ -407,12 +566,18 @@ class BloodAudioEngine {
     if (this.bgmMaster && this.ctx) {
       this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), this.ctx.currentTime, 0.14);
     }
+    if (this.ambGain && this.ctx) {
+      this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.18);
+    }
   }
 
   toggleMute() {
     this.muted = !this.muted;
     if (this.bgmMaster && this.ctx) {
       this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), this.ctx.currentTime, 0.08);
+    }
+    if (this.ambGain && this.ctx) {
+      this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.10);
     }
     return this.muted;
   }
@@ -424,6 +589,8 @@ class BloodAudioEngine {
       activeIsStudio: this.activeIsStudio,
       studioBgmLoaded: Array.from(this.studioBgmBuffers.keys()).sort((a, b) => a - b),
       studioSfxLoaded: Array.from(this.studioSfxBuffers.keys()).sort((a, b) => a - b),
+      aaaSfxLoaded: Array.from(this.aaaSfxBuffers.keys()).sort(),
+      ambienceLoaded: Boolean(this.ambBuffer),
     };
   }
 
@@ -537,14 +704,34 @@ async function boot() {
     applyFilmStock(0, false);
   }
 
+  // Graphics Quality Preset Controller (Ultra / High / Medium)
+  const applyQualityTier = (tier, persist = true) => {
+    const q = Math.max(0, Math.min(2, Math.round(tier)));
+    renderer.setQualityTier(q);
+    document.querySelectorAll("[data-quality-pick]").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.qualityPick) === q);
+    });
+    const qLbl = document.getElementById("btn-quality-lbl");
+    if (qLbl) qLbl.textContent = `畫質：${QUALITY_NAMES[q] || QUALITY_NAMES[2]}`;
+    if (persist) {
+      try { localStorage.setItem(QUALITY_KEY, String(q)); } catch {}
+    }
+  };
+  try {
+    const savedQ = localStorage.getItem(QUALITY_KEY);
+    applyQualityTier(savedQ !== null ? Number(savedQ) : (renderer.isMobile ? 1 : 2), false);
+  } catch {
+    applyQualityTier(renderer.isMobile ? 1 : 2, false);
+  }
+
   const HEADER_FLOATS = 64;
   const INST_FLOATS = 960 * 28;
   const PART_FLOATS = 220 * 12;
   const LIGHT_FLOATS = 8 * 8;
-  const HUD_FLOATS = 192;
-  const ENEMY_HUD_FLOATS = 20 * 8;
+  const HUD_FLOATS = 256;
+  const ENEMY_HUD_FLOATS = 20 * 10;
   const EVENT_FLOATS = 24 * 6;
-  const SAVE_FLOATS = 32;
+  const SAVE_FLOATS = 48;
 
   const headerPtr = wasm.blood_alloc(HEADER_FLOATS * 4, 16) >>> 0;
   const instPtr = wasm.blood_alloc(INST_FLOATS * 4, 16) >>> 0;
@@ -565,8 +752,8 @@ async function boot() {
       const arr = JSON.parse(raw);
       if (!Array.isArray(arr) || arr.length < 24) return null;
       const ver = Number(arr[0]);
-      if (Math.abs(ver - 1) > 0.1 && Math.abs(ver - 2) > 0.1) return null;
-      const hasProgress = (arr[1] > 0) || (arr[5] > 0) || (arr[10] > 0) || (arr[12] > 0) || (arr[14] > 0) || (arr[15] > 0) || (arr[16] > 0) || ((arr[24] || 0) > 0);
+      if (Math.abs(ver - 1) > 0.1 && Math.abs(ver - 2) > 0.1 && Math.abs(ver - 3) > 0.1 && Math.abs(ver - 4) > 0.1) return null;
+      const hasProgress = (arr[1] > 0) || (arr[5] > 0) || (arr[10] > 0) || (arr[12] > 0) || (arr[14] > 0) || (arr[15] > 0) || (arr[16] > 0) || ((arr[24] || 0) > 0) || ((arr[45] || 0) > 0);
       return hasProgress ? arr.map((n) => (Number.isFinite(Number(n)) ? Number(n) : 0)) : null;
     } catch {
       return null;
@@ -720,6 +907,10 @@ async function boot() {
   let lastMx = 0;
   let lastMy = 0;
   let mouseAttackHeld = false;
+  let lmbDownAt = 0;
+  let lmbChargeFrac = 0;
+  let lmbHeavyFired = false;
+  let bossIntroActive = false;
 
   const isTypingField = (target) => {
     if (!target || !target.tagName) return false;
@@ -727,12 +918,44 @@ async function boot() {
     return tag === "INPUT" || tag === "TEXTAREA" || target.isContentEditable;
   };
 
-  // Mobile & Multi-Touch Environment Detection
+  // Mobile & Multi-Touch Environment Detection + Landscape-Only Orientation Guard (Portrait Mode Removed!)
   const isTouchEnv = Boolean(
     (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) ||
     (navigator.maxTouchPoints > 0 && Math.min(window.innerWidth, window.innerHeight) < 1024)
   );
   if (isTouchEnv) document.body.classList.add("touch-mode");
+
+  const isPortraitBlocked = () => window.innerHeight > window.innerWidth && window.innerWidth <= 900;
+  const syncPortraitGuard = () => {
+    const blocked = isPortraitBlocked();
+    document.body.classList.toggle("portrait-blocked", blocked);
+    if (blocked && document.pointerLockElement) {
+      try { document.exitPointerLock(); } catch {}
+    }
+    return blocked;
+  };
+  const tryLockLandscape = async () => {
+    try {
+      const root = document.documentElement;
+      const reqFs = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        await reqFs.call(root, { navigationUI: "hide" });
+      }
+    } catch {}
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === "function") {
+        await screen.orientation.lock("landscape");
+      }
+    } catch {}
+    syncPortraitGuard();
+  };
+  window.addEventListener("resize", syncPortraitGuard);
+  window.addEventListener("orientationchange", () => setTimeout(syncPortraitGuard, 120));
+  syncPortraitGuard();
+  const btnLockLandscape = document.getElementById("btn-lock-landscape");
+  if (btnLockLandscape) {
+    btnLockLandscape.addEventListener("click", () => { tryLockLandscape(); });
+  }
 
   // Desktop Fullscreen & FPS Pointer-Lock Controllers (never interferes with mobile touch!)
   const fpsCrosshairEl = document.getElementById("fps-crosshair");
@@ -822,6 +1045,7 @@ async function boot() {
   const syncFpsUi = () => {
     const desktop = isDesktopMode();
     const blocked = anyOverlayOrModalOpen();
+    document.body.classList.toggle("modal-open", blocked);
     const locked = document.pointerLockElement === canvas && desktop && !blocked;
     document.body.classList.toggle("fps-locked", locked);
     if (!locked) mouseAttackHeld = false;
@@ -882,8 +1106,28 @@ async function boot() {
       }
       return;
     }
-    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code)) {
       e.preventDefault();
+    }
+    if (bossIntroActive && (e.code === "Space" || e.code === "Escape" || e.code === "Enter")) {
+      if (wasm.fanren_skip_cinematic) wasm.fanren_skip_cinematic(worldPtr);
+      return;
+    }
+    if (e.code === "Tab" && !anyOverlayOrModalOpen()) {
+      pulseMask |= e.shiftKey ? IN_LOCK_NEXT : IN_LOCK_TOGGLE;
+      return;
+    }
+    if (e.code === "KeyQ" && !e.repeat && !anyOverlayOrModalOpen()) {
+      pulseMask |= IN_PARRY;
+      return;
+    }
+    if (e.code === "KeyE" && !e.repeat && !anyOverlayOrModalOpen()) {
+      pulseMask |= IN_EXECUTE;
+      return;
+    }
+    if (e.code === "KeyZ" && !e.repeat && !anyOverlayOrModalOpen()) {
+      pulseMask |= IN_HEAVY_ATTACK;
+      return;
     }
     if (e.code === "Escape") {
       if (story && story.isShowcaseOpen && story.isShowcaseOpen()) {
@@ -975,20 +1219,29 @@ async function boot() {
   canvas.addEventListener("mousedown", (e) => {
     audio.init();
     if (document.pointerLockElement === canvas) {
-      // True FPS pointer-locked combat: zero drag latency, hold LMB for rapid flying-sword barrage!
+      // Action combat mouse bindings: LMB tap = 4-hit combo, hold >= 0.42s release = Great Geng Heavy Cleave!
       if (e.button === 0) {
         mouseAttackHeld = true;
+        lmbDownAt = performance.now();
+        lmbHeavyFired = false;
         pulseMask |= IN_ATTACK;
       } else if (e.button === 2) {
         pulseMask |= IN_SKILL_ARRAY;
       } else if (e.button === 1) {
         e.preventDefault();
-        pulseMask |= IN_DASH;
+        pulseMask |= IN_LOCK_TOGGLE;
       }
+      return;
+    }
+    if (e.button === 1 && !anyOverlayOrModalOpen()) {
+      e.preventDefault();
+      pulseMask |= IN_LOCK_TOGGLE;
       return;
     }
     if (isDesktopMode() && !anyOverlayOrModalOpen()) {
       if (e.button === 0) {
+        lmbDownAt = performance.now();
+        lmbHeavyFired = false;
         requestFpsPointerLock();
       } else if (e.button === 2) {
         pulseMask |= IN_SKILL_ARRAY;
@@ -1022,9 +1275,18 @@ async function boot() {
     camDpitch += dy * 0.0046;
   });
   window.addEventListener("mouseup", (e) => {
-    if (e.button === 0) mouseAttackHeld = false;
+    if (e.button === 0) {
+      const heldMs = lmbDownAt > 0 ? (performance.now() - lmbDownAt) : 0;
+      if (heldMs >= 420 && !lmbHeavyFired && !anyOverlayOrModalOpen()) {
+        pulseMask |= IN_HEAVY_ATTACK;
+        lmbHeavyFired = true;
+      }
+      mouseAttackHeld = false;
+      lmbDownAt = 0;
+      lmbChargeFrac = 0;
+    }
     if (dragging && dragMoved < 8) {
-      if (dragButton === 0) pulseMask |= IN_ATTACK;
+      if (dragButton === 0 && !lmbHeavyFired) pulseMask |= IN_ATTACK;
       else if (dragButton === 2) pulseMask |= IN_SKILL_ARRAY;
     }
     dragging = false;
@@ -1183,6 +1445,9 @@ async function boot() {
   bindHoldBtn("btn-m-jump", (v) => { touchJumpHeld = v; }, () => { pulseMask |= IN_JUMP; });
   bindHoldBtn("btn-m-descend", (v) => { touchDescendHeld = v; });
   bindHoldBtn("btn-m-dash", null, () => { pulseMask |= IN_DASH; });
+  bindHoldBtn("btn-m-parry", null, () => { pulseMask |= IN_PARRY; });
+  bindHoldBtn("btn-m-exec", null, () => { pulseMask |= IN_EXECUTE; });
+  bindHoldBtn("btn-m-lock", null, () => { pulseMask |= IN_LOCK_TOGGLE; });
 
   // Modal close buttons
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -1216,7 +1481,10 @@ async function boot() {
   };
   const closeAllModals = () => {
     closeNonStoryModals();
-    if (story) story.closeChronicle();
+    if (story) {
+      story.closeChronicle();
+      story.closeAllStoryOverlays();
+    }
   };
   story = new StoryController({
     audio,
@@ -1483,6 +1751,8 @@ async function boot() {
     document.getElementById("title-overlay").classList.remove("visible");
     if (isDesktopMode()) {
       requestDesktopFullscreen(true);
+    } else if (isTouchEnv) {
+      tryLockLandscape();
     }
     syncFpsUi();
   });
@@ -1569,12 +1839,83 @@ async function boot() {
     btn.addEventListener("click", () => {
       const tab = btn.dataset.pavTab;
       document.querySelectorAll("[data-pav-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-      for (const name of ["alchemy", "forge", "relics", "style"]) {
+      for (const name of ["alchemy", "forge", "school", "relics", "style"]) {
         const panel = document.getElementById(`pav-panel-${name}`);
         if (panel) panel.classList.toggle("hidden", name !== tab);
       }
     });
   });
+  document.querySelectorAll("[data-school-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const s = Number(btn.dataset.schoolPick) >>> 0;
+      if (wasm.fanren_set_school) wasm.fanren_set_school(worldPtr, s);
+      saveProgressNow(true);
+      if (pavStatusEl) pavStatusEl.textContent = `☯ 已轉修【${SCHOOL_NAMES[s] || SCHOOL_NAMES[0]}】並自動存檔！`;
+    });
+  });
+  document.querySelectorAll("[data-quality-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const q = Number(btn.dataset.qualityPick);
+      applyQualityTier(q, true);
+      if (pavStatusEl) pavStatusEl.textContent = `⚡ 已切換 3D 畫質：【${QUALITY_NAMES[q] || "極致 Ultra"}】`;
+    });
+  });
+  const btnQualityCycle = document.getElementById("btn-quality-cycle");
+  if (btnQualityCycle) {
+    btnQualityCycle.addEventListener("click", () => {
+      audio.init();
+      const nextQ = (renderer.qualityTier + 2) % 3; // Ultra -> High -> Medium -> Ultra
+      applyQualityTier(nextQ, true);
+    });
+  }
+  const btnSkipBossIntro = document.getElementById("btn-skip-boss-intro");
+  if (btnSkipBossIntro) {
+    btnSkipBossIntro.addEventListener("click", () => {
+      if (wasm.fanren_skip_cinematic) wasm.fanren_skip_cinematic(worldPtr);
+    });
+  }
+  const btnStartBossRush = document.getElementById("btn-start-boss-rush");
+  if (btnStartBossRush) {
+    btnStartBossRush.addEventListener("click", () => {
+      audio.init();
+      if (wasm.fanren_start_boss_rush) wasm.fanren_start_boss_rush(worldPtr);
+      renderer.resetFxTrails();
+      closeAllModals();
+      if (isDesktopMode()) requestFpsPointerLock();
+      syncFpsUi();
+    });
+  }
+  const triggerNgPlus = () => {
+    audio.init();
+    if (wasm.fanren_start_ng_plus) wasm.fanren_start_ng_plus(worldPtr);
+    renderer.resetFxTrails();
+    saveProgressNow(true);
+    closeAllModals();
+    document.getElementById("end-overlay").classList.remove("visible");
+    if (isDesktopMode()) requestFpsPointerLock();
+    syncFpsUi();
+  };
+  const btnStartNgPlus = document.getElementById("btn-start-ngplus");
+  if (btnStartNgPlus) btnStartNgPlus.addEventListener("click", triggerNgPlus);
+  const btnEndNgPlus = document.getElementById("btn-end-ngplus");
+  if (btnEndNgPlus) btnEndNgPlus.addEventListener("click", triggerNgPlus);
+
+  // First-Combat Non-Intrusive Micro-Tutorial State
+  const CT_DISMISS_KEY = "fanren_ct_dismissed_v1";
+  let ctDismissed = false;
+  try { ctDismissed = localStorage.getItem(CT_DISMISS_KEY) === "1"; } catch {}
+  const ctDone = { combo: false, lock: false, parry: false, exec: false };
+  const btnCtDismiss = document.getElementById("btn-ct-dismiss");
+  if (btnCtDismiss) {
+    btnCtDismiss.addEventListener("click", () => {
+      ctDismissed = true;
+      try { localStorage.setItem(CT_DISMISS_KEY, "1"); } catch {}
+      const elCt = document.getElementById("combat-tutorial");
+      if (elCt) elCt.classList.add("hidden");
+    });
+  }
   document.querySelectorAll("[data-film-stock]").forEach((btn) => {
     btn.addEventListener("click", () => {
       audio.init();
@@ -1643,9 +1984,37 @@ async function boot() {
       const ok = wasm.fanren_upgrade_artifact ? (wasm.fanren_upgrade_artifact(worldPtr, slot) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `✦ 鍛造成功！【${FORGE_NAMES[slot]}】威力大幅提升並已存檔`;
+        if (pavStatusEl) pavStatusEl.textContent = `⚒ 祭煉成功！【${FORGE_NAMES[slot] || "法寶"}】品階進升並已自動存檔！`;
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `靈石不足或【${FORGE_NAMES[slot]}】已達滿階 Lv 5`;
+        pavStatusEl.textContent = `靈石或煉器靈材不足（或【${FORGE_NAMES[slot] || "法寶"}】已臻玄天至寶 Lv 5）`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-engrave-rune]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const rid = Number(btn.dataset.engraveRune) >>> 0;
+      const ok = wasm.fanren_engrave_rune ? (wasm.fanren_engrave_rune(worldPtr, rid) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `✦ 器靈淬火完成！已銘刻【${RUNE_NAMES[rid] || "器靈銘文"}】！`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = `解鎖【${RUNE_NAMES[rid] || "銘文"}】需 20 靈石 + 1 玄鐵精金 + 1 金雷竹心`;
+      }
+    });
+  });
+  document.querySelectorAll("[data-refine-mat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      audio.init();
+      const rec = Number(btn.dataset.refineMat) >>> 0;
+      const ok = wasm.fanren_refine_material ? (wasm.fanren_refine_material(worldPtr, rec) >>> 0) : 0;
+      if (ok) {
+        saveProgressNow(true);
+        if (pavStatusEl) pavStatusEl.textContent = `🔥 熔爐提煉完成！獲得【${MAT_NAMES[rec] || "靈材"}】！`;
+      } else if (pavStatusEl) {
+        pavStatusEl.textContent = rec === 2
+          ? "凝煉太古妖丹需 28 靈石 + 1 玄鐵精金 + 1 金雷竹心"
+          : `提煉【${MAT_NAMES[rec]}】需 14 靈石 + 1 靈草`;
       }
     });
   });
@@ -1921,10 +2290,14 @@ async function boot() {
       audio.init();
       const act = btn.dataset.action;
       if (act === "attack") pulseMask |= IN_ATTACK;
+      else if (act === "parry") pulseMask |= IN_PARRY;
+      else if (act === "execute") pulseMask |= IN_EXECUTE;
       else if (act === "array") pulseMask |= IN_SKILL_ARRAY;
       else if (act === "thunder") pulseMask |= IN_SKILL_THUNDER;
       else if (act === "bottle") pulseMask |= IN_SKILL_BOTTLE;
       else if (act === "shield") pulseMask |= IN_SKILL_SHIELD;
+      else if (act === "cauldron") pulseMask |= IN_SKILL_CAULDRON;
+      else if (act === "magnet") pulseMask |= IN_SKILL_MAGNET;
       else if (act === "wings") pulseMask |= IN_TOGGLE_WINGS;
       else if (act === "flight") pulseMask |= IN_TOGGLE_FLIGHT;
       else if (act === "meditate") pulseMask |= IN_TOGGLE_MEDITATE;
@@ -1968,6 +2341,9 @@ async function boot() {
     craftPill: (pid) => (wasm.fanren_craft_pill ? (wasm.fanren_craft_pill(worldPtr, pid >>> 0) >>> 0) : 0),
     usePill: (pid) => (wasm.fanren_use_pill ? (wasm.fanren_use_pill(worldPtr, pid >>> 0) >>> 0) : 0),
     upgradeArtifact: (slot) => (wasm.fanren_upgrade_artifact ? (wasm.fanren_upgrade_artifact(worldPtr, slot >>> 0) >>> 0) : 0),
+    engraveRune: (rid) => (wasm.fanren_engrave_rune ? (wasm.fanren_engrave_rune(worldPtr, rid >>> 0) >>> 0) : 0),
+    refineMaterial: (rec) => (wasm.fanren_refine_material ? (wasm.fanren_refine_material(worldPtr, rec >>> 0) >>> 0) : 0),
+    isPortraitBlocked,
     saveNow: () => saveProgressNow(true),
     clearSave: () => clearSavedProgress(),
     openPavilion: (tab = "alchemy") => {
@@ -1975,7 +2351,7 @@ async function boot() {
       closeAllModals();
       pavilionModal.classList.remove("hidden");
       document.querySelectorAll("[data-pav-tab]").forEach((b) => b.classList.toggle("active", b.dataset.pavTab === tab));
-      for (const name of ["alchemy", "forge", "relics", "style"]) {
+      for (const name of ["alchemy", "forge", "school", "relics", "style"]) {
         const panel = document.getElementById(`pav-panel-${name}`);
         if (panel) panel.classList.toggle("hidden", name !== tab);
       }
@@ -2019,6 +2395,22 @@ async function boot() {
     interact: () => triggerWorldInteract(),
     setSkyPreset: (p) => (wasm.fanren_set_sky_preset ? (wasm.fanren_set_sky_preset(worldPtr, p >>> 0) >>> 0) : 0),
     setAuraStyle: (a) => (wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, a >>> 0) >>> 0) : 0),
+    setSchool: (s) => (wasm.fanren_set_school ? (wasm.fanren_set_school(worldPtr, s >>> 0) >>> 0) : 0),
+    startBossRush: () => {
+      if (story) story.closeAllStoryOverlays();
+      closeAllModals();
+      if (wasm.fanren_start_boss_rush) wasm.fanren_start_boss_rush(worldPtr);
+      renderer.resetFxTrails();
+    },
+    startNgPlus: () => {
+      if (story) story.closeAllStoryOverlays();
+      closeAllModals();
+      if (wasm.fanren_start_ng_plus) wasm.fanren_start_ng_plus(worldPtr);
+      renderer.resetFxTrails();
+    },
+    skipCinematic: () => { if (wasm.fanren_skip_cinematic) wasm.fanren_skip_cinematic(worldPtr); },
+    setQualityTier: (q) => { applyQualityTier(q, false); return renderer.qualityTier; },
+    getQualityTier: () => renderer.qualityTier,
     toggleWings: () => { pulseMask |= IN_TOGGLE_WINGS; },
     setFilmStock: (s) => { applyFilmStock(s, false); return renderer.filmStock; },
     triggerInkPulse: (kind = 0) => {
@@ -2093,7 +2485,37 @@ async function boot() {
     bossNameEn: document.getElementById("boss-name-en"),
     bossPhaseTag: document.getElementById("boss-phase-tag"),
     bossFill: document.getElementById("boss-fill"),
+    bossPostureFill: document.getElementById("boss-posture-fill"),
+    bossPostureLbl: document.getElementById("boss-posture-lbl"),
     bossHpText: document.getElementById("boss-hp-text"),
+    bossIntroBanner: document.getElementById("boss-intro-banner"),
+    biSeal: document.getElementById("bi-seal"),
+    biSub: document.getElementById("bi-sub"),
+    biTitle: document.getElementById("bi-title"),
+    biEn: document.getElementById("bi-en"),
+    bossRushPill: document.getElementById("boss-rush-pill"),
+    brStage: document.getElementById("br-stage"),
+    brTimer: document.getElementById("br-timer"),
+    brBest: document.getElementById("br-best"),
+    styleRankPanel: document.getElementById("style-rank-panel"),
+    srRingFill: document.getElementById("sr-ring-fill"),
+    srKanji: document.getElementById("sr-kanji"),
+    srTitle: document.getElementById("sr-title"),
+    srBonus: document.getElementById("sr-bonus"),
+    srComboDots: document.getElementById("sr-combo-dots"),
+    combatTutorial: document.getElementById("combat-tutorial"),
+    schoolMiniBadge: document.getElementById("school-mini-badge"),
+    ngPlusBadge: document.getElementById("ng-plus-badge"),
+    btnEndNgPlus: document.getElementById("btn-end-ngplus"),
+    dTagRush: document.getElementById("d-tag-rush"),
+    dTagNgPlus: document.getElementById("d-tag-ngplus"),
+    slotParry: document.getElementById("slot-parry"),
+    cdParry: document.getElementById("cd-parry"),
+    slotExec: document.getElementById("slot-exec"),
+    btnMExec: document.getElementById("btn-m-exec"),
+    btnMLock: document.getElementById("btn-m-lock"),
+    pavStatParries: document.getElementById("pav-stat-parries"),
+    pavStatExecs: document.getElementById("pav-stat-execs"),
     relic1: document.getElementById("relic-1"),
     relic2: document.getElementById("relic-2"),
     relic3: document.getElementById("relic-3"),
@@ -2121,10 +2543,22 @@ async function boot() {
     pavTier1: document.getElementById("pav-tier-1"),
     pavTier2: document.getElementById("pav-tier-2"),
     pavTier3: document.getElementById("pav-tier-3"),
+    pavTier4: document.getElementById("pav-tier-4"),
+    pavTier5: document.getElementById("pav-tier-5"),
+    pavTier6: document.getElementById("pav-tier-6"),
+    pavTier7: document.getElementById("pav-tier-7"),
     pavCost0: document.getElementById("pav-cost-0"),
     pavCost1: document.getElementById("pav-cost-1"),
     pavCost2: document.getElementById("pav-cost-2"),
     pavCost3: document.getElementById("pav-cost-3"),
+    pavCost4: document.getElementById("pav-cost-4"),
+    pavCost5: document.getElementById("pav-cost-5"),
+    pavCost6: document.getElementById("pav-cost-6"),
+    pavCost7: document.getElementById("pav-cost-7"),
+    pavMatIron: document.getElementById("pav-mat-iron"),
+    pavMatJade: document.getElementById("pav-mat-jade"),
+    pavMatCore: document.getElementById("pav-mat-core"),
+    pavForgeCount: document.getElementById("pav-forge-count"),
     btnWingsToggle: document.getElementById("btn-wings-toggle"),
     wingsSlotName: document.getElementById("wings-slot-name"),
     wingsLvBadge: document.getElementById("wings-lv-badge"),
@@ -2167,6 +2601,8 @@ async function boot() {
     cdThunder: document.getElementById("cd-thunder"),
     cdBottle: document.getElementById("cd-bottle"),
     cdShield: document.getElementById("cd-shield"),
+    cdCauldron: document.getElementById("cd-cauldron"),
+    cdMagnet: document.getElementById("cd-magnet"),
     slotFlight: document.getElementById("slot-flight"),
     slotMeditate: document.getElementById("slot-meditate"),
     btnMDescend: document.getElementById("btn-m-descend"),
@@ -2280,6 +2716,78 @@ async function boot() {
       size = 18;
       life = 0.98;
       rise = 1.75;
+    } else if (kind === 12) {
+      text = `⚔ 禦劍化勁! +${v}靈`;
+      color = "#ffe678";
+      stroke = "rgba(68, 28, 6, 0.98)";
+      size = 26;
+      life = 1.38;
+      rise = 2.15;
+      big = true;
+    } else if (kind === 13) {
+      text = "✦ 架勢崩碎! [E] 處決";
+      color = "#ffbe48";
+      stroke = "rgba(86, 18, 8, 0.98)";
+      size = 25;
+      life = 1.50;
+      rise = 2.0;
+      big = true;
+    } else if (kind === 14) {
+      text = `🔥 誅魔處決 ${v}!`;
+      color = "#ff684a";
+      stroke = "rgba(62, 4, 8, 0.98)";
+      size = 30;
+      life = 1.65;
+      rise = 2.35;
+      big = true;
+    } else if (kind === 15) {
+      text = `⚡ 重劍斬 ${v}!`;
+      color = "#74ffda";
+      stroke = "rgba(10, 38, 36, 0.98)";
+      size = 24;
+      life = 1.25;
+      rise = 1.95;
+      big = true;
+    } else if (kind === 16) {
+      const rInfo = REALMS[Math.min(REALMS.length - 1, Math.max(0, Math.round(val)))];
+      text = aux === 1 ? "✦ 化神圓滿 · 靈力暴漲! +45靈石" : `✦ 破境晉升 · ${rInfo.zh}!`;
+      color = "#ffea78";
+      stroke = "rgba(84, 24, 6, 0.98)";
+      size = 28;
+      life = 1.85;
+      rise = 2.15;
+      big = true;
+    } else if (kind === 17) {
+      text = `✦ 噬金蟲 ${v}`;
+      color = "#ffd95e";
+      stroke = "rgba(68, 38, 4, 0.95)";
+      size = 18;
+      life = 0.95;
+      rise = 1.65;
+    } else if (kind === 18) {
+      text = `✦ 虛天鎮壓 ${v}!`;
+      color = "#ffe170";
+      stroke = "rgba(74, 26, 6, 0.98)";
+      size = 25;
+      life = 1.35;
+      rise = 2.05;
+      big = true;
+    } else if (kind === 19) {
+      text = aux > 0 ? `✦ 元磁反彈 ×${aux}!` : `✦ 元磁神光 ${v}!`;
+      color = "#70e8ff";
+      stroke = "rgba(8, 36, 56, 0.98)";
+      size = 23;
+      life = 1.25;
+      rise = 1.95;
+      big = true;
+    } else if (kind === 20) {
+      const mName = MAT_NAMES[Math.min(2, Math.max(0, aux))] || "靈材";
+      text = `⛏ +${v} ${mName}`;
+      color = aux === 2 ? "#ff9ef2" : (aux === 1 ? "#78ffbe" : "#ffd278");
+      stroke = "rgba(28, 18, 42, 0.95)";
+      size = 19;
+      life = 1.35;
+      rise = 1.75;
     }
     floatingPopups.push({
       text, color, stroke, size, big,
@@ -2354,9 +2862,37 @@ async function boot() {
       }
     }
 
-    // 2. Overhead Enemy HP Bars & Aimed-Target Diamond Reticle
+    // 1c. Charged Heavy Sword Cleave Arc around Screen Center while holding LMB
+    if (lmbChargeFrac > 0.04) {
+      const cx0 = w * 0.5;
+      const cy0 = h * 0.5;
+      const r0 = 24;
+      ctx.save();
+      ctx.strokeStyle = "rgba(12, 22, 28, 0.58)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx0, cy0, r0, 0, Math.PI * 2);
+      ctx.stroke();
+      const ready = lmbChargeFrac >= 0.99;
+      ctx.strokeStyle = ready ? "#ffd95c" : "#62f2c8";
+      ctx.lineWidth = ready ? 4.2 : 3.2;
+      ctx.shadowColor = ready ? "rgba(255, 217, 92, 0.9)" : "rgba(98, 242, 200, 0.7)";
+      ctx.shadowBlur = ready ? 12 : 6;
+      ctx.beginPath();
+      ctx.arc(cx0, cy0, r0, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * Math.min(1, lmbChargeFrac));
+      ctx.stroke();
+      if (ready) {
+        ctx.font = "800 12px 'Noto Serif TC', serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe684";
+        ctx.fillText("放開施放 · 重劍斬", cx0, cy0 + r0 + 16);
+      }
+      ctx.restore();
+    }
+
+    // 2. Overhead Enemy HP Bars, Posture Bars, Bagua Lock-On Reticle, Gold/Crimson Telegraphs & [E] Execution Prompt!
     for (let i = 0; i < enemyCount; i++) {
-      const o = i * 8;
+      const o = i * 10;
       const ek = Math.round(enemiesArr[o + 1]);
       const ex = enemiesArr[o + 2];
       const eyTop = enemiesArr[o + 3];
@@ -2364,60 +2900,176 @@ async function boot() {
       const hp = Math.max(0, enemiesArr[o + 5]);
       const maxHp = Math.max(1, enemiesArr[o + 6]);
       const flags = Math.round(enemiesArr[o + 7]);
+      const posRatio = Math.max(0, Math.min(1, enemiesArr[o + 8] || 0));
+      const staggerSec = enemiesArr[o + 9] || 0;
       const isAimed = (flags & 1) !== 0;
       const isFrosted = (flags & 2) !== 0;
       const isDamaged = (flags & 8) !== 0;
+      const isLocked = (flags & 16) !== 0;
+      const isParryable = (flags & 32) !== 0;
+      const isUnblockable = (flags & 64) !== 0;
+      const isStaggered = (flags & 128) !== 0 || staggerSec > 0.05;
       const isBoss = ek >= 4;
 
-      // Aimed-target diamond lock-on reticle at enemy torso center
-      if (isAimed) {
-        const centerY = eyTop - (isBoss ? 1.7 : 1.15);
-        const pc = projectToScreen(header, ex, centerY, ez, w, h);
-        if (pc && pc.depth < 48) {
+      const centerY = eyTop - (isBoss ? 1.7 : 1.15);
+      const pc = (isLocked || isAimed || isStaggered || isParryable || isUnblockable)
+        ? projectToScreen(header, ex, centerY, ez, w, h)
+        : null;
+
+      // 2a. Rotating Golden Bagua Lock-On Reticle (Tab / Middle-Click) or Soft Aimed Diamond
+      if (pc && pc.depth < 52) {
+        if (isLocked) {
+          const pulse = 1 + Math.sin(nowSec * 8.0) * 0.08;
+          const r = Math.max(19, Math.min(34, (320 / Math.max(6, pc.depth)))) * pulse;
+          ctx.save();
+          ctx.translate(pc.sx, pc.sy);
+          // Outer rotating octagonal Bagua ring
+          ctx.rotate(nowSec * 1.4);
+          ctx.strokeStyle = "rgba(255, 224, 114, 0.96)";
+          ctx.lineWidth = 2.2;
+          ctx.shadowColor = "rgba(255, 196, 68, 0.85)";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            const px1 = Math.cos(a) * r;
+            const py1 = Math.sin(a) * r;
+            if (k === 0) ctx.moveTo(px1, py1);
+            else ctx.lineTo(px1, py1);
+          }
+          ctx.closePath();
+          ctx.stroke();
+          // Inner counter-rotating jade diamond
+          ctx.rotate(-nowSec * 3.1);
+          ctx.strokeStyle = "rgba(92, 245, 200, 0.94)";
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(-r * 0.44, -r * 0.44, r * 0.88, r * 0.88);
+          ctx.restore();
+          ctx.fillStyle = "#fff4bd";
+          ctx.beginPath();
+          ctx.arc(pc.sx, pc.sy, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (isAimed) {
           const pulse = 1 + Math.sin(nowSec * 9.5) * 0.10;
-          const r = Math.max(13, Math.min(26, (260 / Math.max(6, pc.depth)))) * pulse;
+          const r = Math.max(13, Math.min(25, (250 / Math.max(6, pc.depth)))) * pulse;
           ctx.save();
           ctx.translate(pc.sx, pc.sy);
           ctx.rotate(Math.PI * 0.25);
-          ctx.strokeStyle = "rgba(255, 224, 118, 0.92)";
-          ctx.lineWidth = 2;
-          ctx.shadowColor = "rgba(60, 232, 181, 0.85)";
-          ctx.shadowBlur = 8;
+          ctx.strokeStyle = "rgba(255, 224, 118, 0.85)";
+          ctx.lineWidth = 1.8;
+          ctx.shadowColor = "rgba(60, 232, 181, 0.78)";
+          ctx.shadowBlur = 7;
           ctx.strokeRect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24);
           ctx.restore();
           ctx.fillStyle = "#59f2c8";
           ctx.beginPath();
-          ctx.arc(pc.sx, pc.sy, 2.6, 0, Math.PI * 2);
+          ctx.arc(pc.sx, pc.sy, 2.4, 0, Math.PI * 2);
           ctx.fill();
+        }
+
+        // 2b. Vermilion-Gold [E] 誅 Execution Finisher Seal on Posture-Broken Enemies!
+        if (isStaggered) {
+          const ep = 1 + Math.sin(nowSec * 14.0) * 0.12;
+          ctx.save();
+          ctx.translate(pc.sx, pc.sy);
+          ctx.scale(ep, ep);
+          ctx.fillStyle = "rgba(176, 22, 28, 0.92)";
+          ctx.strokeStyle = "#ffe482";
+          ctx.lineWidth = 2.4;
+          ctx.shadowColor = "rgba(255, 92, 62, 0.95)";
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.font = "900 20px 'Noto Serif TC', serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#fff5d0";
+          ctx.fillText("誅", 0, -1);
+          ctx.font = "800 11px ui-sans-serif, system-ui, sans-serif";
+          ctx.fillStyle = "#ffd966";
+          ctx.strokeStyle = "rgba(8, 12, 16, 0.94)";
+          ctx.lineWidth = 3;
+          ctx.strokeText("[E] 處決", 0, 30);
+          ctx.fillText("[E] 處決", 0, 30);
+          ctx.restore();
+        } else if (isUnblockable) {
+          // 2c. Crimson Unblockable Danger Telegraph (危 · 閃避!)
+          const up = 1 + Math.sin(nowSec * 18.0) * 0.14;
+          ctx.save();
+          ctx.translate(pc.sx, pc.sy - 34);
+          ctx.scale(up, up);
+          ctx.font = "900 30px 'Noto Serif TC', serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = "rgba(42, 4, 8, 0.96)";
+          ctx.shadowColor = "rgba(255, 42, 52, 0.95)";
+          ctx.shadowBlur = 16;
+          ctx.strokeText("危", 0, 0);
+          ctx.fillStyle = "#ff3c46";
+          ctx.fillText("危", 0, 0);
+          ctx.restore();
+        } else if (isParryable && pc.depth < 34) {
+          // 2d. Golden Parryable Attack Spark Flare (閃 · [Q] 化勁!)
+          const gp = 0.85 + Math.sin(nowSec * 22.0) * 0.20;
+          ctx.save();
+          ctx.translate(pc.sx, pc.sy - 28);
+          ctx.scale(gp, gp);
+          ctx.strokeStyle = "#ffe678";
+          ctx.lineWidth = 2.4;
+          ctx.shadowColor = "rgba(255, 214, 72, 0.95)";
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(-18, 0); ctx.lineTo(18, 0);
+          ctx.moveTo(0, -14); ctx.lineTo(0, 14);
+          ctx.stroke();
+          ctx.font = "800 11px 'Noto Serif TC', serif";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "rgba(12, 16, 20, 0.94)";
+          ctx.strokeText("[Q] 彈反", 0, -18);
+          ctx.fillStyle = "#ffe98c";
+          ctx.fillText("[Q] 彈反", 0, -18);
+          ctx.restore();
         }
       }
 
-      // Compact overhead HP bar for regular enemies when aimed, damaged, or frosted
-      if (!isBoss && (isAimed || isDamaged || isFrosted)) {
-        const pt = projectToScreen(header, ex, eyTop + 0.28, ez, w, h);
+      // Compact overhead HP + Posture bar for regular enemies when aimed, locked, damaged, staggered or frosted
+      if (!isBoss && (isAimed || isLocked || isDamaged || isFrosted || posRatio > 0.04)) {
+        const pt = projectToScreen(header, ex, eyTop + 0.30, ez, w, h);
         if (pt && pt.depth < 44) {
-          const bw = isAimed ? 66 : 52;
-          const bh = isAimed ? 6 : 5;
+          const bw = (isAimed || isLocked) ? 70 : 54;
+          const bh = (isAimed || isLocked) ? 6 : 5;
           const bx = pt.sx - bw * 0.5;
           const by = pt.sy - bh;
           const ratio = Math.max(0, Math.min(1, hp / maxHp));
-          if (isAimed || isFrosted) {
-            const label = (isFrosted ? "❄ " : "") + (ENEMY_SHORT_NAMES[ek] || "妖魔");
+          if (isAimed || isLocked || isFrosted || isStaggered) {
+            const label = (isStaggered ? "✦ 破勢 " : isFrosted ? "❄ " : "") + (ENEMY_SHORT_NAMES[ek] || "妖魔");
             ctx.font = "600 11px 'Noto Serif TC', 'Songti TC', serif";
             ctx.textAlign = "center";
             ctx.lineWidth = 3;
             ctx.strokeStyle = "rgba(6, 12, 18, 0.88)";
             ctx.strokeText(label, pt.sx, by - 4);
-            ctx.fillStyle = isFrosted ? "#86f3ff" : "#ffe9b8";
+            ctx.fillStyle = isStaggered ? "#ffd966" : isFrosted ? "#86f3ff" : "#ffe9b8";
             ctx.fillText(label, pt.sx, by - 4);
           }
-          ctx.fillStyle = "rgba(8, 14, 20, 0.80)";
+          ctx.fillStyle = "rgba(8, 14, 20, 0.82)";
           ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
           ctx.fillStyle = isFrosted ? "#4ce4ff" : (ratio > 0.35 ? "#ea4b42" : "#ff923a");
           ctx.fillRect(bx, by, bw * ratio, bh);
-          ctx.strokeStyle = isAimed ? "rgba(255, 224, 122, 0.85)" : "rgba(255, 255, 255, 0.22)";
+          ctx.strokeStyle = (isLocked || isAimed) ? "rgba(255, 224, 122, 0.88)" : "rgba(255, 255, 255, 0.22)";
           ctx.lineWidth = 1;
           ctx.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+          // Golden Posture Strip directly underneath HP bar
+          if (posRatio > 0.01 || isStaggered) {
+            const py = by + bh + 2;
+            ctx.fillStyle = "rgba(8, 12, 18, 0.78)";
+            ctx.fillRect(bx - 0.5, py, bw + 1, 3.5);
+            ctx.fillStyle = isStaggered ? "#ff6e42" : "#ffd654";
+            ctx.fillRect(bx, py + 0.5, bw * (isStaggered ? 1.0 : posRatio), 2.5);
+          }
         }
       }
     }
@@ -2897,11 +3549,12 @@ async function boot() {
           ? "你已踏碎虛空、渡過九霄化神天劫，成就《凡人修仙傳》不朽劍尊之位！"
           : "血色禁地兇險萬分，韓立重傷撤離。調整法寶與金光護體，再踏仙途！");
       el.btnContinue.classList.toggle("hidden", isDefeated);
+      if (el.btnEndNgPlus) el.btnEndNgPlus.classList.toggle("hidden", isDefeated);
       el.endStats.innerHTML = `
         ${ending ? `<div>飛升道號<b>${ending.daoTitle}</b></div>` : ""}
         <div>道果積分<b>${Math.round(hud[20])}</b></div>
         <div>斬妖除魔<b>${Math.round(hud[22])}</b></div>
-        <div>古修玉簡<b>${chestsFound} / 8</b></div>
+        <div>彈反 / 處決<b>${Math.round(hud[196] || 0)} / ${Math.round(hud[215] || 0)}</b></div>
       `;
     }
 
@@ -3020,12 +3673,59 @@ async function boot() {
       if (el.pavPill2) el.pavPill2.textContent = `持有 ${p2}`;
       const wingsRaw = Math.round(hud[191] || 0);
       const wingsTier = (wingsRaw >> 1) & 7;
-      const tiers = [Math.round(hud[170] || 0), Math.round(hud[171] || 0), Math.round(hud[172] || 0), wingsTier];
-      const tierEls = [el.pavTier0, el.pavTier1, el.pavTier2, el.pavTier3];
-      const costEls = [el.pavCost0, el.pavCost1, el.pavCost2, el.pavCost3];
-      for (let s = 0; s < 4; s++) {
-        if (tierEls[s]) tierEls[s].textContent = `Lv ${tiers[s]} / 5`;
-        if (costEls[s]) costEls[s].textContent = tiers[s] >= 5 ? "已滿階 MAX" : `${18 + tiers[s] * 22} 靈石`;
+      const tiers = [
+        Math.round(hud[170] || 0), Math.round(hud[171] || 0), Math.round(hud[172] || 0), wingsTier,
+        Math.round(hud[220] || 0), Math.round(hud[221] || 0), Math.round(hud[222] || 0), Math.round(hud[223] || 0),
+      ];
+      const tierEls = [
+        el.pavTier0, el.pavTier1, el.pavTier2, el.pavTier3,
+        el.pavTier4, el.pavTier5, el.pavTier6, el.pavTier7,
+      ];
+      const costEls = [
+        el.pavCost0, el.pavCost1, el.pavCost2, el.pavCost3,
+        el.pavCost4, el.pavCost5, el.pavCost6, el.pavCost7,
+      ];
+      if (el.pavMatIron) el.pavMatIron.textContent = String(Math.round(hud[226] || 0));
+      if (el.pavMatJade) el.pavMatJade.textContent = String(Math.round(hud[227] || 0));
+      if (el.pavMatCore) el.pavMatCore.textContent = String(Math.round(hud[228] || 0));
+      if (el.pavForgeCount) el.pavForgeCount.textContent = String(Math.round(hud[231] || 0));
+      for (let s = 0; s < 8; s++) {
+        const lv = Math.max(0, Math.min(5, tiers[s]));
+        if (tierEls[s]) tierEls[s].textContent = `Lv ${lv} / 5`;
+        const gEl = document.getElementById(`pav-grade-${s}`);
+        if (gEl) {
+          gEl.textContent = FORGE_GRADES[lv];
+          gEl.className = `forge-grade grade-${lv}`;
+        }
+        if (costEls[s]) {
+          if (lv >= 5) {
+            costEls[s].textContent = "✦ 玄天至寶 MAX";
+          } else {
+            const stCost = 18 + lv * 22;
+            const mCost = lv <= 1 ? 1 : (lv <= 3 ? 2 : 3);
+            const cCost = lv <= 1 ? 0 : (lv <= 3 ? 1 : 2);
+            const mLbl = (s % 2 === 0) ? "玄鐵" : "竹心";
+            costEls[s].textContent = cCost > 0
+              ? `${stCost}石 · ${mCost}${mLbl} · ${cCost}妖丹`
+              : `${stCost}石 · ${mCost}${mLbl}`;
+          }
+        }
+      }
+      const activeRune = Math.round(hud[229] || 0);
+      const runeMask = Math.round(hud[230] || 0);
+      for (let r = 1; r <= 4; r++) {
+        const rCard = document.getElementById(`rune-card-${r}`);
+        const rTag = document.getElementById(`rune-tag-${r}`);
+        const unlocked = (runeMask & (1 << (r - 1))) !== 0;
+        const equipped = activeRune === r;
+        if (rCard) {
+          rCard.classList.toggle("active", equipped);
+          rCard.classList.toggle("unlocked", unlocked);
+        }
+        if (rTag) {
+          rTag.classList.toggle("cleared", equipped);
+          rTag.textContent = equipped ? "✦ 已銘刻" : (unlocked ? "免費切換" : "20石+1鐵1竹");
+        }
       }
       const rUnlocked = [hasIce, hasCauldron, hasOrb];
       const rCards = [el.pavRelic1, el.pavRelic2, el.pavRelic3];
@@ -3039,6 +3739,19 @@ async function boot() {
       }
       if (el.pavStatCrits) el.pavStatCrits.textContent = String(Math.round(hud[179] || 0));
       if (el.pavStatDodges) el.pavStatDodges.textContent = String(Math.round(hud[178] || 0));
+      if (el.pavStatParries) el.pavStatParries.textContent = String(Math.round(hud[196] || 0));
+      if (el.pavStatExecs) el.pavStatExecs.textContent = String(Math.round(hud[215] || 0));
+      // Sync 三大功法流派 (Schools) tab
+      const curSchool = Math.max(0, Math.min(2, Math.round(hud[199] || 0)));
+      for (let sc = 0; sc < 3; sc++) {
+        const sCard = document.getElementById(`school-card-${sc}`);
+        const sTag = document.getElementById(`school-tag-${sc}`);
+        if (sCard) sCard.classList.toggle("active", sc === curSchool);
+        if (sTag) {
+          sTag.classList.toggle("cleared", sc === curSchool);
+          sTag.textContent = sc === curSchool ? "✦ 修煉中" : "點擊轉修";
+        }
+      }
       // Sync 天象與劍意 (Style) tab
       document.querySelectorAll("[data-sky-pick]").forEach((b) => {
         b.classList.toggle("active", Number(b.dataset.skyPick) === skyPreset);
@@ -3074,11 +3787,15 @@ async function boot() {
         : "太極聚靈陣 · 打坐修煉 2.5×";
     }
 
-    // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses + Phase 2 Enrage!)
+    // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses + Phase 2 + Posture Bar!)
     const bossOn = hud[36] > 0.5;
     const bossPhase2 = bossOn && (hud[174] || 0) >= 1.5;
+    const bossPosture = hud[206] || 0;
+    const bossMaxPosture = Math.max(1, hud[207] || 100);
+    const bossStagger = hud[208] || 0;
     el.bossPanel.classList.toggle("hidden", !bossOn);
     el.bossPanel.classList.toggle("phase2", bossPhase2);
+    el.bossPanel.classList.toggle("staggered", bossOn && bossStagger > 0.05);
     if (el.bossPhaseTag) el.bossPhaseTag.classList.toggle("hidden", !bossPhase2);
     if (bossOn) {
       const bKind = Math.round(hud[155] || 1);
@@ -3088,6 +3805,113 @@ async function boot() {
       const bhp = Math.max(0, hud[37]), bmax = Math.max(1, hud[38]);
       el.bossFill.style.width = `${(bhp / bmax) * 100}%`;
       el.bossHpText.textContent = `${Math.round(bhp)} / ${Math.round(bmax)}`;
+      const posPct = bossStagger > 0.05 ? 100 : Math.min(100, (bossPosture / bossMaxPosture) * 100);
+      if (el.bossPostureFill) el.bossPostureFill.style.width = `${posPct.toFixed(1)}%`;
+      if (el.bossPostureLbl) el.bossPostureLbl.textContent = bossStagger > 0.05 ? "✦ 破勢 [E] 處決!" : `架勢 ${Math.round(posPct)}%`;
+    }
+
+    // AAA Boss Reveal 2.15s Cinematic Letterbox Banner (hud[204..205]) — cleanly hides HUD chrome during letterbox!
+    const bIntroTimer = hud[204] || 0;
+    const bIntroKind = Math.round(hud[205] || 0);
+    bossIntroActive = bIntroTimer > 0.05 && bIntroKind > 0 && !isTitle;
+    document.body.classList.toggle("boss-intro-cinematic", bossIntroActive);
+    if (bossIntroActive && story && story.isDialogueOrCardOpen()) {
+      story.closeAllStoryOverlays();
+    }
+    if (el.bossIntroBanner) {
+      el.bossIntroBanner.classList.toggle("hidden", !bossIntroActive);
+      if (bossIntroActive) {
+        const meta = BOSS_INTRO_META[bIntroKind] || BOSS_INTRO_META[1];
+        if (el.biSeal) el.biSeal.textContent = meta.seal;
+        if (el.biSub) el.biSub.textContent = meta.sub;
+        if (el.biTitle) el.biTitle.textContent = meta.zh;
+        if (el.biEn) el.biEn.textContent = meta.en;
+      }
+    }
+
+    // 萬妖極境 · Boss Rush Live Timer Pill & NG+ Badges (hud[210..214])
+    const rushOn = (hud[210] || 0) > 0.5;
+    const rushStage = Math.max(1, Math.min(4, Math.round(hud[211] || 1)));
+    const rushTimer = hud[212] || 0;
+    const rushBest = hud[213] || 0;
+    const ngCycle = Math.round(hud[214] || 0);
+    if (el.bossRushPill) {
+      el.bossRushPill.classList.toggle("hidden", !rushOn);
+      if (rushOn) {
+        if (el.brStage) el.brStage.textContent = `第 ${rushStage} / 4 尊`;
+        if (el.brTimer) el.brTimer.textContent = formatTimerClock(rushTimer);
+        if (el.brBest) {
+          el.brBest.classList.toggle("hidden", rushBest <= 0.1);
+          if (rushBest > 0.1) el.brBest.textContent = `最佳 ${formatTimerClock(rushBest)}`;
+        }
+      }
+    }
+    if (el.dTagRush) {
+      el.dTagRush.textContent = rushBest > 0.1 ? `最佳 ${formatTimerClock(rushBest)}` : "終局挑戰";
+      el.dTagRush.classList.toggle("cleared", rushBest > 0.1);
+    }
+    if (el.dTagNgPlus) el.dTagNgPlus.textContent = `第 ${ngCycle + 1} 周目`;
+    if (el.ngPlusBadge) {
+      el.ngPlusBadge.classList.toggle("hidden", ngCycle <= 0);
+      if (ngCycle > 0) el.ngPlusBadge.textContent = `NG+${ngCycle}`;
+    }
+    const curSchoolHud = Math.max(0, Math.min(2, Math.round(hud[199] || 0)));
+    if (el.schoolMiniBadge) el.schoolMiniBadge.textContent = SCHOOL_SHORT[curSchoolHud] || "劍修";
+
+    // Action Style Rank Calligraphic Stamp (凡 -> 靈 -> 仙 -> 尊 -> 道) & 4-Hit Combo Step Dots
+    const styleScore = hud[197] || 0;
+    const styleRank = Math.max(0, Math.min(4, Math.round(hud[198] || 0)));
+    const comboStep = Math.round(hud[193] || 0);
+    if (el.styleRankPanel) {
+      const showRank = !isTitle && !bossIntroActive && !anyOverlayOrModalOpen() && styleScore > 8;
+      el.styleRankPanel.classList.toggle("hidden", !showRank);
+      if (showRank) {
+        const sr = STYLE_RANKS[styleRank] || STYLE_RANKS[0];
+        el.styleRankPanel.className = `style-rank-panel rank-${styleRank}`;
+        if (el.srKanji) el.srKanji.textContent = sr.kanji;
+        if (el.srTitle) el.srTitle.textContent = sr.title;
+        if (el.srBonus) el.srBonus.textContent = sr.bonus;
+        const pctRing = Math.max(0, Math.min(1, styleScore / 1000));
+        if (el.srRingFill) el.srRingFill.setAttribute("stroke-dashoffset", String((188.5 * (1 - pctRing)).toFixed(1)));
+        if (el.srComboDots) {
+          el.srComboDots.querySelectorAll("i").forEach((dot) => {
+            dot.classList.toggle("lit", Number(dot.dataset.cstep) <= comboStep);
+          });
+        }
+      }
+    }
+
+    // Parry Cooldown, Execution Ready Glow & Lock-On Button Sync
+    setCd(el.cdParry, hud[195] || 0, 0.85);
+    if (el.slotParry) el.slotParry.classList.toggle("parry-active", (hud[194] || 0) > 0.02);
+    const execReady = (hud[209] ?? -1) >= 0;
+    if (el.slotExec) el.slotExec.classList.toggle("hidden", !execReady);
+    if (el.btnMExec) el.btnMExec.classList.toggle("hidden", !execReady);
+    const isLockedOn = (hud[192] ?? -1) >= 0;
+    if (el.btnMLock) el.btnMLock.classList.toggle("locked", isLockedOn);
+
+    // First-Combat Non-Intrusive Micro-Tutorial Strip Auto-Check
+    if (el.combatTutorial) {
+      if (comboStep >= 3) ctDone.combo = true;
+      if (isLockedOn) ctDone.lock = true;
+      if ((hud[196] || 0) >= 1) ctDone.parry = true;
+      if ((hud[215] || 0) >= 1) ctDone.exec = true;
+      const allDone = ctDone.combo && ctDone.lock && ctDone.parry && ctDone.exec;
+      const showCt = !isTitle && !ctDismissed && !allDone && !bossIntroActive && !anyOverlayOrModalOpen();
+      el.combatTutorial.classList.toggle("hidden", !showCt);
+      if (showCt) {
+        const setRow = (id, done) => {
+          const row = document.getElementById(id);
+          if (!row) return;
+          row.classList.toggle("done", done);
+          const chk = row.querySelector(".ct-chk");
+          if (chk) chk.textContent = done ? "✓" : "○";
+        };
+        setRow("ct-combo", ctDone.combo);
+        setRow("ct-lock", ctDone.lock);
+        setRow("ct-parry", ctDone.parry);
+        setRow("ct-exec", ctDone.exec);
+      }
     }
 
     // Secret-Realm Dungeon Wave Pill, Clear Badges & Adaptive BGM Track Crossfade!
@@ -3101,7 +3925,7 @@ async function boot() {
     const clearedCount = ((clearedMask & 1) ? 1 : 0) + ((clearedMask & 2) ? 1 : 0) + ((clearedMask & 4) ? 1 : 0);
     if (el.dungeonProg) el.dungeonProg.textContent = `${clearedCount}/3`;
     if (el.zonePill) {
-      el.zonePill.classList.toggle("hidden", curZone === 0 || curZone === 4);
+      el.zonePill.classList.toggle("hidden", curZone === 0 || curZone === 4 || rushOn);
       if (curZone > 0 && curZone !== 4) {
         const zInfo = ZONES[Math.min(curZone, ZONES.length - 1)];
         const tInfo = BGM_TRACKS[audio.activeTrack >= 0 ? audio.activeTrack : desiredTrack] || BGM_TRACKS[0];
@@ -3227,6 +4051,8 @@ async function boot() {
     if (el.lblMDash) el.lblMDash.textContent = wingsActive ? "風雷閃" : "神行";
 
     setCd(el.cdShield, hud[17], Math.max(5.5, 10.0 - Math.round(hud[172] || 0) * 0.8));
+    setCd(el.cdCauldron, hud[224] || 0, Math.max(5.0, 9.0 - Math.round(hud[220] || 0) * 0.7));
+    setCd(el.cdMagnet, hud[225] || 0, Math.max(4.8, 8.5 - Math.round(hud[221] || 0) * 0.65));
     const isFlying = hud[11] > 0.5;
     el.slotFlight.classList.toggle("active-toggle", isFlying);
     el.slotMeditate.classList.toggle("active-toggle", hud[12] > 0.5);
@@ -3241,6 +4067,8 @@ async function boot() {
   let lastTime = performance.now();
   let prevPx = 0;
   let prevPz = 0;
+  let prevHeroYaw = Math.PI;
+  let smoothYawVel = 0;
 
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
@@ -3261,7 +4089,7 @@ async function boot() {
     // Collect keyboard + mouse + mobile touch buttons (suppressed while story dialogue/card is active)
     let buttons = pulseMask;
     pulseMask = 0;
-    const storyFrozen = Boolean(story && story.isDialogueOrCardOpen());
+    const storyFrozen = Boolean((story && story.isDialogueOrCardOpen()) || isPortraitBlocked());
     if (storyFrozen) {
       buttons = 0;
       camDyaw = 0;
@@ -3270,12 +4098,12 @@ async function boot() {
     } else {
       if (keys.has("KeyW") || keys.has("ArrowUp") || joyY < -0.22) buttons |= IN_FORWARD;
       if (keys.has("KeyS") || keys.has("ArrowDown") || joyY > 0.22) buttons |= IN_BACK;
-      if (keys.has("KeyA") || keys.has("ArrowLeft") || joyX < -0.22) buttons |= IN_LEFT;
-      if (keys.has("KeyD") || keys.has("ArrowRight") || joyX > 0.22) buttons |= IN_RIGHT;
+      if (keys.has("KeyA") || joyX < -0.22) buttons |= IN_LEFT;
+      if (keys.has("KeyD") || joyX > 0.22) buttons |= IN_RIGHT;
       if (keys.has("Space") || touchJumpHeld) buttons |= IN_JUMP;
       if (keys.has("KeyX") || keys.has("ControlLeft") || keys.has("ControlRight") || touchDescendHeld) buttons |= IN_DESCEND;
       if (keys.has("ShiftLeft") || keys.has("ShiftRight")) buttons |= IN_DASH;
-      if (keys.has("KeyJ") || mouseAttackHeld) buttons |= IN_ATTACK;
+      if (keys.has("KeyJ")) buttons |= IN_ATTACK;
       if (keys.has("Digit1") || keys.has("KeyK")) buttons |= IN_SKILL_ARRAY;
       if (keys.has("Digit2") || keys.has("KeyL")) buttons |= IN_SKILL_THUNDER;
       if (keys.has("Digit3") || keys.has("KeyU")) buttons |= IN_SKILL_BOTTLE;
@@ -3283,6 +4111,8 @@ async function boot() {
       if (keys.has("Digit5")) buttons |= IN_PILL_HEAL;
       if (keys.has("Digit6")) buttons |= IN_PILL_BREAK;
       if (keys.has("Digit7")) buttons |= IN_PILL_FURY;
+      if (keys.has("Digit8") || keys.has("KeyO")) buttons |= IN_SKILL_CAULDRON;
+      if (keys.has("Digit9") || keys.has("KeyY")) buttons |= IN_SKILL_MAGNET;
       if (keys.has("KeyF")) buttons |= IN_TOGGLE_FLIGHT;
       if (keys.has("KeyV")) buttons |= IN_TOGGLE_WINGS;
       if (keys.has("KeyC")) buttons |= IN_TOGGLE_MEDITATE;
@@ -3290,8 +4120,17 @@ async function boot() {
       if (keys.has("KeyR")) buttons |= IN_RESTART;
       if (keys.has("Enter")) buttons |= IN_START_GAME;
 
-      if (keys.has("KeyQ")) camDyaw += 2.2 * dt;
-      if (keys.has("KeyE")) camDyaw -= 2.2 * dt;
+      // Keyboard camera-pan fallback via ArrowLeft / ArrowRight (Q=Parry & E=Execute!)
+      if (keys.has("ArrowLeft")) camDyaw += 2.2 * dt;
+      if (keys.has("ArrowRight")) camDyaw -= 2.2 * dt;
+
+      // Charged Heavy Sword Cleave progress while holding LMB
+      if (mouseAttackHeld && lmbDownAt > 0 && !anyOverlayOrModalOpen()) {
+        const heldMs = now - lmbDownAt;
+        lmbChargeFrac = heldMs > 140 ? Math.min(1, (heldMs - 140) / 280) : 0;
+      } else {
+        lmbChargeFrac = 0;
+      }
     }
 
     const aspect = renderer.resize();
@@ -3371,18 +4210,29 @@ async function boot() {
     }
 
     audio.playMask(Math.round(hud[29]));
+    audio.playMask2(Math.round(hud[218] || 0));
+    audio.setCombatHeat(hud[219] || 0);
+    audio.setAmbience(curZone === 0, hud[219] || 0, Math.round(hud[0]) === 0);
     // Trigger bloodshot InkWater calligraphic pulse on Zone Teleport, Boss Phase 2 Enrage & Realm Breakthrough!
     const realmNow = Math.round(hud[7] || 0);
     const bossP2Now = (hud[36] > 0.5 && (hud[174] || 0) >= 1.5);
     if (window._prevInkZone !== undefined && curZone !== window._prevInkZone) {
+      renderer.resetFxTrails();
       if (curZone === 2) renderer.triggerInkPulse(0.42, 0.06, 0.12, 0.95);
       else if (curZone === 3) renderer.triggerInkPulse(0.42, 0.32, 0.08, 0.95);
       else renderer.triggerInkPulse(0.06, 0.32, 0.30, 0.95);
     }
     if (window._prevInkRealm !== undefined && realmNow > window._prevInkRealm) {
-      renderer.triggerInkPulse(0.48, 0.36, 0.08, 1.0);
-      // Auto-play skippable Breakthrough Ascension cinematic on major realm leaps (結丹 / 元嬰 / 化神)
-      if ((realmNow === 5 || realmNow === 7 || realmNow === 9) && !playedBreakthroughCutscenes.has(realmNow)) {
+      renderer.triggerInkPulse(0.48, 0.36, 0.08, 0.85);
+      // Animate golden level-up pulse on Realm Seal & Name in bottom HUD!
+      const realmCluster = document.querySelector(".ink-realm-cluster");
+      if (realmCluster) {
+        realmCluster.classList.remove("realm-up-pop");
+        void realmCluster.offsetWidth;
+        realmCluster.classList.add("realm-up-pop");
+      }
+      // Auto-play skippable Breakthrough Ascension cinematic on major realm leaps (結丹 / 元嬰 / 化神) when not inside Boss Rush
+      if (Math.round(hud[210] || 0) === 0 && (realmNow === 5 || realmNow === 7 || realmNow === 9) && !playedBreakthroughCutscenes.has(realmNow)) {
         playedBreakthroughCutscenes.add(realmNow);
         playCutscene("breakthrough");
       }
@@ -3398,6 +4248,13 @@ async function boot() {
     window._prevInkRealm = realmNow;
     window._prevInkBossP2 = bossP2Now;
 
+    const heroYawNow = hud[46] || 0;
+    let dYawHero = heroYawNow - prevHeroYaw;
+    while (dYawHero > Math.PI) dYawHero -= Math.PI * 2;
+    while (dYawHero < -Math.PI) dYawHero += Math.PI * 2;
+    prevHeroYaw = heroYawNow;
+    smoothYawVel += ((dYawHero / dt) - smoothYawVel) * Math.min(1, dt * 10);
+
     const wingsStateRaw = Math.round(hud[191] || 0);
     renderer.render(header, instances, particles, lights, {
       flying: hud[11] > 0.5,
@@ -3406,11 +4263,21 @@ async function boot() {
       hitFlash: hud[41],
       arrayActive: hud[42] > 0.5,
       dashing: hud[43] > 0.02,
+      grounded: hud[44] > 0.5,
+      vy: hud[45] || 0,
+      yawVel: smoothYawVel,
       wingsActive: (wingsStateRaw & 1) !== 0,
       wingsTier: (wingsStateRaw >> 1) & 7,
       castSkill: Math.round(hud[160] || 0),
       castProgress: hud[161] || 0,
       attackSeq: Math.round(hud[162] || 0),
+      comboStep: Math.round(hud[193] || 0),
+      heavyCharge: Math.max(hud[217] || 0, lmbChargeFrac),
+      impactFlash: hud[200] || 0,
+      execTimer: hud[203] || 0,
+      bossIntroTimer: hud[204] || 0,
+      auraStyle: Math.round(hud[185] || 0),
+      school: Math.round(hud[199] || 0),
       dayPhase: hud[187] || 0.56,
       rain: hud[189] || 0.0,
       zone: curZone,

@@ -80,6 +80,37 @@ function quatMul(a, b, out) {
   return out;
 }
 
+// Shortest-arc Quaternion Slerp (smoothly interpolates bone rotations across stances with ZERO snapping!)
+function quatSlerp(a, b, t, out) {
+  let ax = a[0], ay = a[1], az = a[2], aw = a[3];
+  let bx = b[0], by = b[1], bz = b[2], bw = b[3];
+  let dot = ax * bx + ay * by + az * bz + aw * bw;
+  if (dot < 0) {
+    dot = -dot;
+    bx = -bx; by = -by; bz = -bz; bw = -bw;
+  }
+  let s0, s1;
+  if (dot > 0.9994) {
+    s0 = 1.0 - t;
+    s1 = t;
+  } else {
+    const omega = Math.acos(Math.min(1.0, dot));
+    const invSin = 1.0 / Math.sin(omega);
+    s0 = Math.sin((1.0 - t) * omega) * invSin;
+    s1 = Math.sin(t * omega) * invSin;
+  }
+  let ox = s0 * ax + s1 * bx;
+  let oy = s0 * ay + s1 * by;
+  let oz = s0 * az + s1 * bz;
+  let ow = s0 * aw + s1 * bw;
+  const invLen = 1.0 / (Math.hypot(ox, oy, oz, ow) || 1.0);
+  out[0] = ox * invLen;
+  out[1] = oy * invLen;
+  out[2] = oz * invLen;
+  out[3] = ow * invLen;
+  return out;
+}
+
 // ---- WebGL2 Skinned Shaders (Shadow + MToon Anime + Crisp Thin Ink Outline) ----
 const SKIN_GLSL = `
 uniform sampler2D uBoneTex;
@@ -391,6 +422,35 @@ void main() {
   float dist = length(uCamPos - vWorldPos);
   float fogF = clamp(1.0 - exp(-dist * uFogDensity * 0.72), 0.0, 0.90);
   fragColor = vec4(mix(col, uFogColor, fogF), uAlphaMode > 1.5 ? alpha : 1.0);
+}
+`;
+
+// Wind-Thunder Blink & Execution Translucent Afterimage Ghost Shader (雷遁殘影分身)
+const VRM_GHOST_FS = `#version 300 es
+precision highp float;
+in vec3 vWorldPos;
+in vec3 vNormal;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec3 uCamPos;
+uniform sampler2D uBaseTex;
+uniform float uAlphaCutoff;
+uniform float uAlphaMode;
+uniform vec3 uGhostColor;
+uniform float uGhostAlpha;
+uniform float uTime;
+
+void main() {
+  vec4 tex = texture(uBaseTex, vUv);
+  if (uAlphaMode > 0.5 && tex.a < max(uAlphaCutoff, 0.12)) discard;
+  vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.15);
+  float scan = 0.82 + 0.18 * sin(vWorldPos.y * 22.0 - uTime * 14.0);
+  float rimGlow = (0.28 + 1.45 * fres) * scan;
+  vec3 col = uGhostColor * rimGlow;
+  fragColor = vec4(col * uGhostAlpha, uGhostAlpha * (0.35 + 0.65 * fres));
 }
 `;
 
@@ -794,6 +854,7 @@ export class VrmCharacterEngine {
     this.shadowProg = linkProg(gl, VRM_SHADOW_VS, VRM_SHADOW_FS);
     this.outlineProg = linkProg(gl, VRM_OUTLINE_VS, VRM_OUTLINE_FS);
     this.mainProg = linkProg(gl, VRM_MAIN_VS, VRM_MAIN_FS);
+    this.ghostProg = linkProg(gl, VRM_MAIN_VS, VRM_GHOST_FS);
 
     const loc = (p, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.shU = loc(this.shadowProg, ["uLightVP", "uModel", "uSkinned", "uBoneTex", "uBaseTex", "uAlphaCutoff"]);
@@ -808,6 +869,19 @@ export class VrmCharacterEngine {
       "uBaseColor", "uShadeColor", "uEmissive",
       "uAlphaCutoff", "uAlphaMode", "uMatType", "uHitFlash", "uLightCount", "uLightPosRad", "uLightColInt",
     ]);
+    this.ghU = loc(this.ghostProg, [
+      "uViewProj", "uLightVP", "uModel", "uSkinned", "uBoneTex",
+      "uCamPos", "uBaseTex", "uAlphaCutoff", "uAlphaMode", "uGhostColor", "uGhostAlpha", "uTime",
+    ]);
+
+    // Reusable RGBA32F bone texture for Wind-Thunder Blink Afterimage clones (zero per-frame alloc!)
+    this._ghostBoneTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this._ghostBoneTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 4, MAX_JOINTS);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     // 1x1 white fallback texture
     this.whiteTex = gl.createTexture();
@@ -1203,13 +1277,15 @@ export class VrmCharacterEngine {
     };
   }
 
-  // ---- Procedural VRM Humanoid Skeletal Animation + Facial Morphs + SpringBone Sway ----
+  // ---- Procedural VRM Humanoid Skeletal Animation + Per-Bone Quaternion Slerp Cross-Fade + SpringBone Dynamics ----
   poseModel(model, state) {
     const {
       time = 0, moveSpeed = 0, walkPhase = 0, flying = false, meditating = false,
+      dashing = false, grounded = true, vy = 0, yawVel = 0,
       casting = 0, arrayActive = false, hitFlash = 0, archetype = "han_li", phaseOffset = 0,
       attackProgress = 0, isBoss = false,
       castSkill = 0, castProgress = 0, attackSeq = 0,
+      comboStep = 0, heavyCharge = 0, isTitle = false,
     } = state;
 
     const { nodes, rootNodes, skins, bones, springChains, armSign } = model;
@@ -1396,11 +1472,12 @@ export class VrmCharacterEngine {
       rotBone("rightLowerArm", 0, sFwd * 0.62, 0);
       curlFingers("right", 0.18, false);
     } else if (flying) {
-      // Han Li Sword-Riding Flight (御劍飛行): athletic balanced surf stance + Xianxia sword-seal mudra!
-      rotBone("hips", -sFwd * 0.04, 0.26, 0);
-      rotBone("spine", -sFwd * (0.08 + sp * 0.12), -0.16, 0);
-      rotBone("chest", -sFwd * 0.06, -0.08, 0);
-      rotBone("head", sFwd * (0.08 + sp * 0.06), 0, 0);
+      // Han Li Sword-Riding Flight (御劍飛行): athletic balanced surf stance + dynamic turn-banking + Xianxia sword-seal mudra!
+      const bank = Math.max(-0.26, Math.min(0.26, -yawVel * 0.085));
+      rotBone("hips", -sFwd * (0.04 + (dashing ? 0.16 : 0)), 0.26, bank);
+      rotBone("spine", -sFwd * (0.08 + sp * 0.12 + (dashing ? 0.14 : 0)), -0.16, bank * 0.65);
+      rotBone("chest", -sFwd * 0.06, -0.08, bank * 0.40);
+      rotBone("head", sFwd * (0.08 + sp * 0.06), 0, -bank * 0.55);
       rotBone("leftUpperLeg", sFwd * 0.22, 0, -sFwd * 0.10);
       rotBone("leftLowerLeg", sFwd * -0.32, 0, 0);
       rotBone("rightUpperLeg", sFwd * -0.12, 0, sFwd * 0.10);
@@ -1440,6 +1517,30 @@ export class VrmCharacterEngine {
         lDownF = 1.24 * (1 - castEnv) + 0.98 * castEnv;
         lFwdF = -0.22 * (1 - castEnv) + 1.48 * castEnv;
         lElbF = 0.34 * (1 - castEnv) + 0.20 * castEnv;
+      } else if (castSkill === 9 && castEnv > 0.04) {
+        // 虛天鼎鎮壓 mid-flight: twin palms summon overhead then press down!
+        const slam = ss(0.24, 0.54, castProgress);
+        const aF = 2.45 * (1 - slam) + 0.72 * slam;
+        const aD = 0.92 * (1 - slam) + 1.10 * slam;
+        rDownF = 1.06 * (1 - castEnv) + aD * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + aF * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + 0.28 * castEnv;
+        rMudraF = false;
+        lDownF = 1.24 * (1 - castEnv) + aD * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + aF * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + 0.28 * castEnv;
+      } else if (castSkill === 10 && castEnv > 0.04) {
+        // 元磁神光 mid-flight: sweeping wide horizontal dome release!
+        const open = ss(0.16, 0.44, castProgress);
+        const aD = 1.18 * (1 - open) + 0.36 * open;
+        const aF = 0.95 * (1 - open) + 0.32 * open;
+        rDownF = 1.06 * (1 - castEnv) + aD * castEnv;
+        rFwdF = 0.68 * (1 - castEnv) + aF * castEnv;
+        rElbF = 0.88 * (1 - castEnv) + (1.28 * (1 - open) + 0.16 * open) * castEnv;
+        rMudraF = false;
+        lDownF = 1.24 * (1 - castEnv) + aD * castEnv;
+        lFwdF = -0.22 * (1 - castEnv) + aF * castEnv;
+        lElbF = 0.34 * (1 - castEnv) + (1.28 * (1 - open) + 0.16 * open) * castEnv;
       }
       rotBone("rightUpperArm", sFwd * rFwdF, -sFwd * 0.08, -sFwd * rDownF);
       rotBone("rightLowerArm", 0, sFwd * rElbF, 0);
@@ -1448,20 +1549,76 @@ export class VrmCharacterEngine {
       rotBone("leftLowerArm", 0, -sFwd * lElbF, 0);
       curlFingers("left", lMudraF ? 0.88 : 0.28, lMudraF);
     } else {
-      // Han Li Standing Idle + Athletic Run Stride + 5 Signature 《誅仙》 Martial Skill Stances!
+      // Han Li Standing Idle + Title Hero Stance + Athletic Run + Airborne Jump/Fall + Aero Dash + 10 AAA Martial Skill Stances!
       const sw = Math.sin(walkPhase);
       const cw = Math.cos(walkPhase);
-      const bounce = Math.abs(sw) * 0.045 * sp;
-      const hoverBlend = (castSkill === 3 ? castEnv : (castSkill === 4 ? castEnv * 0.55 : 0)) * (1 - sp * 0.65);
-      moveBoneY("hips", bounce * (1 - hoverBlend) + breath * 0.006 * (1 - sp));
+      const airborne = !grounded && !isTitle;
+      const dashBlend = dashing && castSkill === 0 ? 1.0 : 0.0;
+      const bank = Math.max(-0.20, Math.min(0.20, -yawVel * 0.065 * sp));
+      const bounce = Math.abs(sw) * 0.045 * sp * (airborne ? 0 : 1) * (1 - dashBlend);
+      const comboFinisherHover = (castSkill === 1 && comboStep === 4) ? castEnv * 0.72 : 0;
+      const hoverBlend = Math.min(1.0, (castSkill === 3 ? castEnv : (castSkill === 7 ? castEnv * 0.92 : (castSkill === 4 || castSkill === 10 ? castEnv * 0.55 : comboFinisherHover))) * (1 - sp * 0.65));
+      moveBoneY("hips", bounce * (1 - hoverBlend) + breath * 0.006 * (1 - sp) + (castSkill === 7 ? castEnv * 0.24 : 0) - dashBlend * 0.09);
 
-      // Torso & head express dramatic martial twist or skyward arch during signature skills
+      // Torso & head express dramatic martial twist, combo arcs, parry guard, heavy cleave, cauldron slam or skyward arch
       const alt = (attackSeq % 2 === 0) ? 1 : -1;
-      let spPitch = -(0.02 + 0.14 * sp + breath * 0.015);
-      let spYaw = -sw * 0.10 * sp;
-      let hdPitch = 0.02 + 0.08 * sp - breath * 0.012;
-      if (castSkill === 1 && castEnv > 0.02) {
-        spYaw += alt * 0.28 * castEnv;
+      const cStep = comboStep >= 1 && comboStep <= 4 ? comboStep : (alt > 0 ? 1 : 2);
+      let spPitch = -(0.02 + 0.14 * sp + breath * 0.015) - dashBlend * 0.30;
+      let spYaw = -sw * 0.10 * sp * (1 - dashBlend);
+      let hdPitch = 0.02 + 0.08 * sp - breath * 0.012 + dashBlend * 0.24;
+      if (airborne && castSkill === 0) {
+        spPitch += vy > 0.8 ? 0.08 : -0.10;
+        hdPitch += vy > 0.8 ? -0.05 : 0.12;
+      }
+      if (isTitle && sp < 0.05 && castSkill === 0) {
+        // Frameless AAA Title Hero Stance: poised 3/4 silhouette facing sunset breeze on Taiji Altar!
+        spPitch = 0.02 + breath * 0.012;
+        spYaw = -0.14;
+        hdPitch = 0.05 - breath * 0.01;
+      } else if (castSkill === 1 && castEnv > 0.02) {
+        if (cStep === 1) {
+          spYaw += 0.34 * castEnv;
+          spPitch -= 0.08 * castEnv;
+        } else if (cStep === 2) {
+          spYaw -= 0.38 * castEnv;
+          spPitch -= 0.06 * castEnv;
+        } else if (cStep === 3) {
+          // Stage 3: forward piercing twin-finger thrust lunge!
+          spPitch -= 0.22 * castEnv;
+          spYaw += 0.16 * castEnv;
+          hdPitch += 0.12 * castEnv;
+        } else {
+          // Stage 4: 青竹劍花爆 soaring spinning flower burst!
+          spPitch += 0.16 * castEnv;
+          spYaw += Math.sin(castProgress * Math.PI * 2.0) * 0.45 * castEnv;
+          hdPitch += 0.16 * castEnv;
+        }
+      } else if (castSkill === 6 && castEnv > 0.02) {
+        // 禦劍化勁 (Sword Deflect / Parry): grounded diagonal sword-seal guard snap!
+        spPitch -= 0.08 * castEnv;
+        spYaw -= 0.26 * castEnv;
+        hdPitch += 0.06 * castEnv;
+      } else if (castSkill === 7 && castEnv > 0.02) {
+        // 七十二劍誅魔處決 (72-Sword Execution Finisher): sovereign levitation -> judgment drop!
+        const drop = ss(0.48, 0.72, castProgress);
+        spPitch += (0.24 * (1 - drop) - 0.18 * drop) * castEnv;
+        hdPitch += (0.20 * (1 - drop) - 0.08 * drop) * castEnv;
+      } else if (castSkill === 8 && castEnv > 0.02) {
+        // 大庚重劍斬 (Charged Heavy Cleave): high overhead gather -> devastating downward cleave!
+        const slam = ss(0.24, 0.50, castProgress);
+        spPitch += (0.20 * (1 - slam) - 0.28 * slam) * castEnv;
+        spYaw += (-0.24 * (1 - slam) + 0.32 * slam) * castEnv;
+        hdPitch += (0.12 * (1 - slam) + 0.06 * slam) * castEnv;
+      } else if (castSkill === 9 && castEnv > 0.02) {
+        // 虛天鼎鎮壓 (Xu Tian Cauldron Suppression Slam): rise skyward then drive earthward!
+        const slam = ss(0.22, 0.52, castProgress);
+        spPitch += (0.22 * (1 - slam) - 0.26 * slam) * castEnv;
+        hdPitch += (0.20 * (1 - slam) + 0.08 * slam) * castEnv;
+      } else if (castSkill === 10 && castEnv > 0.02) {
+        // 元磁神光 (Five-Element Magnetic Dome): chest gather then grand chest-open expansion!
+        const open = ss(0.18, 0.44, castProgress);
+        spPitch += (-0.12 * (1 - open) + 0.18 * open) * castEnv;
+        hdPitch += (0.04 * (1 - open) + 0.14 * open) * castEnv;
       } else if (castSkill === 2 && castEnv > 0.02) {
         spPitch += 0.14 * castEnv;
         spYaw -= 0.22 * castEnv;
@@ -1476,31 +1633,46 @@ export class VrmCharacterEngine {
         hdPitch += 0.14 * castEnv;
       } else if (castSkill === 5 && castEnv > 0.02) {
         spPitch -= 0.10 * castEnv;
+      } else if (heavyCharge > 0.08) {
+        // Gathering sword qi before Charged Heavy Cleave release!
+        const hc = Math.min(1.0, heavyCharge);
+        spPitch += 0.12 * hc;
+        spYaw -= 0.28 * hc;
       }
-      rotBone("hips", 0, sw * 0.12 * sp * (1 - hoverBlend) + (castSkill === 3 ? 0.18 * castEnv : 0), 0);
-      rotBone("spine", sFwd * spPitch, spYaw, 0);
-      rotBone("chest", -sFwd * (0.02 + 0.06 * sp + breath * 0.015 - (castSkill === 3 ? 0.10 * castEnv : 0)), -sw * 0.08 * sp + spYaw * 0.35, 0);
-      rotBone("head", sFwd * hdPitch, Math.sin(t * 0.6) * 0.05 * (1 - sp) * (1 - castEnv), 0);
+      rotBone("hips", 0, sw * 0.12 * sp * (1 - hoverBlend) * (1 - dashBlend) + (castSkill === 3 ? 0.18 * castEnv : (isTitle && sp < 0.05 ? 0.16 : 0)), bank);
+      rotBone("spine", sFwd * spPitch, spYaw, bank * 0.55);
+      rotBone("chest", -sFwd * (0.02 + 0.06 * sp + breath * 0.015 - (castSkill === 3 || castSkill === 7 || castSkill === 10 ? 0.10 * castEnv : 0)), -sw * 0.08 * sp * (1 - dashBlend) + spYaw * 0.35, bank * 0.35);
+      rotBone("head", sFwd * hdPitch, isTitle && sp < 0.05 ? (0.12 + Math.sin(t * 0.55) * 0.05) : (Math.sin(t * 0.6) * 0.05 * (1 - sp) * (1 - castEnv)), -bank * 0.45);
 
-      // Legs: calm grounded martial stance -> anime sprint -> ethereal airborne hover during 神劍御雷真訣!
+      // Legs: grounded stance -> athletic sprint -> aero-dash lunge -> airborne jump/fall -> ethereal hover!
       const lHipRun = sw * 0.62 * sp;
       const rHipRun = -sw * 0.62 * sp;
       const lKneeRun = -Math.max(0, -cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
       const rKneeRun = -Math.max(0, cw * 0.85 + 0.28) * sp - 0.03 * (1 - sp);
-      const lHip = lHipRun * (1 - hoverBlend) + 0.26 * hoverBlend;
-      const rHip = rHipRun * (1 - hoverBlend) - 0.18 * hoverBlend;
-      const lKnee = lKneeRun * (1 - hoverBlend) - 0.44 * hoverBlend;
-      const rKnee = rKneeRun * (1 - hoverBlend) - 0.26 * hoverBlend;
+      let lHip = lHipRun * (1 - hoverBlend) + 0.26 * hoverBlend;
+      let rHip = rHipRun * (1 - hoverBlend) - 0.18 * hoverBlend;
+      let lKnee = lKneeRun * (1 - hoverBlend) - 0.44 * hoverBlend;
+      let rKnee = rKneeRun * (1 - hoverBlend) - 0.26 * hoverBlend;
+      if (dashBlend > 0.5) {
+        lHip = 0.62; rHip = -0.54; lKnee = -0.68; rKnee = -0.52;
+      } else if (airborne && hoverBlend < 0.4) {
+        const rise = vy > 0.5 ? 1.0 : 0.0;
+        lHip = 0.56 * rise + 0.24 * (1 - rise);
+        rHip = -0.22 * rise - 0.14 * (1 - rise);
+        lKnee = -0.88 * rise - 0.46 * (1 - rise);
+        rKnee = -0.44 * rise - 0.34 * (1 - rise);
+      }
       rotBone("leftUpperLeg", sFwd * lHip, 0, -sFwd * (0.04 * (1 - sp) + 0.06 * hoverBlend));
       rotBone("rightUpperLeg", sFwd * rHip, 0, sFwd * (0.04 * (1 - sp) + 0.06 * hoverBlend));
       rotBone("leftLowerLeg", sFwd * lKnee, 0, 0);
       rotBone("rightLowerLeg", sFwd * rKnee, 0, 0);
-      if (hoverBlend > 0.05) {
-        rotBone("leftFoot", sFwd * -0.36 * hoverBlend, 0, 0);
-        rotBone("rightFoot", sFwd * -0.36 * hoverBlend, 0, 0);
+      if (hoverBlend > 0.05 || airborne || dashBlend > 0.5) {
+        const toeAmt = Math.max(hoverBlend, airborne ? 0.85 : 0, dashBlend * 0.75);
+        rotBone("leftFoot", sFwd * -0.36 * toeAmt, 0, 0);
+        rotBone("rightFoot", sFwd * -0.36 * toeAmt, 0, 0);
       }
 
-      // Arms: base relaxed/run posture cleanly blended into each of the 5 《誅仙》 martial stances!
+      // Arms: base relaxed/run posture cleanly blended into each AAA martial stance!
       const baseCast = Math.min(1.0, Math.max(casting > 0.02 ? 0.85 : 0.0, arrayActive ? 0.80 : 0.0));
       let rDown = 1.33 - baseCast * 0.26 - sp * 0.06;
       let rFwd = (0.06 + 0.56 * sw * sp) * (1 - baseCast) + 0.76 * baseCast;
@@ -1516,26 +1688,98 @@ export class VrmCharacterEngine {
       let lMudra = false;
       let lCurl = arrayActive ? 0.55 : 0.28;
 
-      if (castSkill === 1 && castEnv > 0.02) {
-        // 七劫斬龍 / 御劍訣: alternating crisp right/left sword-finger slash!
-        if (alt > 0) {
-          rDown = rDown * (1 - castEnv) + 1.08 * castEnv;
-          rFwd = rFwd * (1 - castEnv) + 1.52 * castEnv;
-          rElb = rElb * (1 - castEnv) + 0.34 * castEnv;
-          rMudra = true; rCurl = 0.90;
+      if (isTitle && sp < 0.05 && castSkill === 0) {
+        // Confident Immortal Swordsman Title Portrait: left hand behind waist, right hand crisp sword-mudra!
+        rDown = 1.12; rFwd = 0.58 + breath * 0.03; rElb = 1.02; rMudra = true; rCurl = 0.90;
+        lDown = 1.24; lFwd = -0.26; lElb = 0.68; lMudra = false; lCurl = 0.36;
+      } else if (castSkill === 1 && castEnv > 0.02) {
+        // 4-Stage Azure Bamboo Sword Art (青竹蜂雲劍四連斬)!
+        if (cStep === 1) {
+          // Stage 1: Crisp right diagonal downward sword-finger sweep
+          rDown = rDown * (1 - castEnv) + 1.02 * castEnv;
+          rFwd = rFwd * (1 - castEnv) + 1.62 * castEnv;
+          rElb = rElb * (1 - castEnv) + 0.26 * castEnv;
+          rMudra = true; rCurl = 0.92;
           lDown = lDown * (1 - castEnv) + 1.22 * castEnv;
-          lFwd = lFwd * (1 - castEnv) - 0.36 * castEnv;
-          lElb = lElb * (1 - castEnv) + 0.45 * castEnv;
-        } else {
-          lDown = lDown * (1 - castEnv) + 1.08 * castEnv;
-          lFwd = lFwd * (1 - castEnv) + 1.48 * castEnv;
-          lElb = lElb * (1 - castEnv) + 0.38 * castEnv;
-          lMudra = true; lCurl = 0.90;
+          lFwd = lFwd * (1 - castEnv) - 0.40 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.46 * castEnv;
+        } else if (cStep === 2) {
+          // Stage 2: Reverse left horizontal cross-cut + right Taiji guard
+          lDown = lDown * (1 - castEnv) + 0.96 * castEnv;
+          lFwd = lFwd * (1 - castEnv) + 1.58 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.28 * castEnv;
+          lMudra = true; lCurl = 0.92;
           rDown = rDown * (1 - castEnv) + 1.18 * castEnv;
-          rFwd = rFwd * (1 - castEnv) + 0.68 * castEnv;
-          rElb = rElb * (1 - castEnv) + 1.24 * castEnv;
-          rMudra = true; rCurl = 0.90;
+          rFwd = rFwd * (1 - castEnv) + 0.66 * castEnv;
+          rElb = rElb * (1 - castEnv) + 1.28 * castEnv;
+          rMudra = true; rCurl = 0.92;
+        } else if (cStep === 3) {
+          // Stage 3: Twin-sword forward piercing thrust!
+          rDown = rDown * (1 - castEnv) + 1.14 * castEnv;
+          rFwd = rFwd * (1 - castEnv) + 1.72 * castEnv;
+          rElb = rElb * (1 - castEnv) + 0.14 * castEnv;
+          rMudra = true; rCurl = 0.94;
+          lDown = lDown * (1 - castEnv) + 1.14 * castEnv;
+          lFwd = lFwd * (1 - castEnv) + 1.60 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.18 * castEnv;
+          lMudra = true; lCurl = 0.94;
+        } else {
+          // Stage 4: 青竹劍花爆 — arms sweep high & wide bursting 4 converging spirit swords!
+          rDown = rDown * (1 - castEnv) + 0.56 * castEnv;
+          rFwd = rFwd * (1 - castEnv) + 2.10 * castEnv;
+          rElb = rElb * (1 - castEnv) + 0.16 * castEnv;
+          rMudra = true; rCurl = 0.94;
+          lDown = lDown * (1 - castEnv) + 0.56 * castEnv;
+          lFwd = lFwd * (1 - castEnv) + 2.10 * castEnv;
+          lElb = lElb * (1 - castEnv) + 0.16 * castEnv;
+          lMudra = true; lCurl = 0.94;
         }
+      } else if (castSkill === 6 && castEnv > 0.02) {
+        // 禦劍化勁 (Parry Deflect Guard): crisp diagonal sword-seal brace in front of chest!
+        rDown = rDown * (1 - castEnv) + 1.06 * castEnv;
+        rFwd = rFwd * (1 - castEnv) + 1.24 * castEnv;
+        rElb = rElb * (1 - castEnv) + 1.38 * castEnv;
+        rMudra = true; rCurl = 0.94;
+        lDown = lDown * (1 - castEnv) + 1.14 * castEnv;
+        lFwd = lFwd * (1 - castEnv) + 0.98 * castEnv;
+        lElb = lElb * (1 - castEnv) + 1.22 * castEnv;
+        lMudra = false; lCurl = 0.18;
+      } else if (castSkill === 7 && castEnv > 0.02) {
+        // 七十二劍誅魔處決 (72-Sword Execution Finisher): spread heaven-commanding wings -> downward sword-drop snap!
+        const drop = ss(0.45, 0.72, castProgress);
+        const armD = 0.44 * (1 - drop) + 1.08 * drop;
+        const armF = 2.25 * (1 - drop) + 1.48 * drop;
+        const elb = 0.14 * (1 - drop) + 0.24 * drop;
+        rDown = rDown * (1 - castEnv) + armD * castEnv;
+        rFwd = rFwd * (1 - castEnv) + armF * castEnv;
+        rElb = rElb * (1 - castEnv) + elb * castEnv;
+        rMudra = true; rCurl = 0.95;
+        lDown = lDown * (1 - castEnv) + armD * castEnv;
+        lFwd = lFwd * (1 - castEnv) + armF * castEnv;
+        lElb = lElb * (1 - castEnv) + elb * castEnv;
+        lMudra = true; lCurl = 0.95;
+      } else if (castSkill === 8 && castEnv > 0.02) {
+        // 大庚重劍斬 (Charged Heavy Cleave): raise sword-seal overhead -> cleave forcefully forward-down!
+        const slam = ss(0.20, 0.52, castProgress);
+        rDown = rDown * (1 - castEnv) + (1.16 * (1 - slam) + 1.04 * slam) * castEnv;
+        rFwd = rFwd * (1 - castEnv) + (2.78 * (1 - slam) + 0.95 * slam) * castEnv;
+        rElb = rElb * (1 - castEnv) + (0.22 * (1 - slam) + 0.16 * slam) * castEnv;
+        rMudra = true; rCurl = 0.95;
+        lDown = lDown * (1 - castEnv) + (1.16 * (1 - slam) + 1.20 * slam) * castEnv;
+        lFwd = lFwd * (1 - castEnv) + (2.40 * (1 - slam) - 0.35 * slam) * castEnv;
+        lElb = lElb * (1 - castEnv) + (0.34 * (1 - slam) + 0.48 * slam) * castEnv;
+        lMudra = true; lCurl = 0.92;
+      } else if (heavyCharge > 0.08 && castSkill === 0) {
+        // Charging Qi wind-up while holding LMB!
+        const hc = Math.min(1.0, heavyCharge);
+        rDown = rDown * (1 - hc) + 1.12 * hc;
+        rFwd = rFwd * (1 - hc) + 2.48 * hc;
+        rElb = rElb * (1 - hc) + 0.42 * hc;
+        rMudra = true; rCurl = 0.94;
+        lDown = lDown * (1 - hc) + 1.14 * hc;
+        lFwd = lFwd * (1 - hc) + 1.10 * hc;
+        lElb = lElb * (1 - hc) + 1.18 * hc;
+        lMudra = true; lCurl = 0.92;
       } else if (castSkill === 2 && castEnv > 0.02) {
         // 大庚劍陣 / 萬劍歸宗: right sword-finger thrusts high skyward, left sweeps forward formation arc!
         rDown = rDown * (1 - castEnv) + 1.20 * castEnv;
@@ -1580,6 +1824,42 @@ export class VrmCharacterEngine {
         lFwd = lFwd * (1 - castEnv) + armF * castEnv;
         lElb = lElb * (1 - castEnv) + elb * castEnv;
         lMudra = false; lCurl = 0.10;
+      } else if (castSkill === 9 && castEnv > 0.02) {
+        // 虛天鼎鎮壓: hoist twin hands skyward summoning the giant bronze cauldron -> fierce downward palm suppression!
+        const slam = ss(0.22, 0.52, castProgress);
+        const armD = 0.88 * (1 - slam) + 1.12 * slam;
+        const armF = 2.52 * (1 - slam) + 0.68 * slam;
+        const elb = 0.34 * (1 - slam) + 0.22 * slam;
+        rDown = rDown * (1 - castEnv) + armD * castEnv;
+        rFwd = rFwd * (1 - castEnv) + armF * castEnv;
+        rElb = rElb * (1 - castEnv) + elb * castEnv;
+        rMudra = false; rCurl = 0.08;
+        lDown = lDown * (1 - castEnv) + armD * castEnv;
+        lFwd = lFwd * (1 - castEnv) + armF * castEnv;
+        lElb = lElb * (1 - castEnv) + elb * castEnv;
+        lMudra = false; lCurl = 0.08;
+      } else if (castSkill === 10 && castEnv > 0.02) {
+        // 元磁神光: cross palms inward at heart -> sweep arms wide horizontally expanding the 5-Element Magnetic Dome!
+        const open = ss(0.16, 0.44, castProgress);
+        const armD = 1.18 * (1 - open) + 0.34 * open;
+        const armF = 0.98 * (1 - open) + 0.30 * open;
+        const elb = 1.32 * (1 - open) + 0.14 * open;
+        rDown = rDown * (1 - castEnv) + armD * castEnv;
+        rFwd = rFwd * (1 - castEnv) + armF * castEnv;
+        rElb = rElb * (1 - castEnv) + elb * castEnv;
+        rMudra = false; rCurl = 0.06;
+        lDown = lDown * (1 - castEnv) + armD * castEnv;
+        lFwd = lFwd * (1 - castEnv) + armF * castEnv;
+        lElb = lElb * (1 - castEnv) + elb * castEnv;
+        lMudra = false; lCurl = 0.06;
+      } else if (dashBlend > 0.5) {
+        // 風雷瞬閃 Aero-Dash: wind-slicing aerodynamic forward lunge with sword-hand ready!
+        rDown = 1.12; rFwd = -0.62; rElb = 0.34; rMudra = true; rCurl = 0.90;
+        lDown = 1.10; lFwd = -0.58; lElb = 0.38; lMudra = false; lCurl = 0.35;
+      } else if (airborne && castSkill === 0) {
+        // Airborne Jump/Fall poise: balanced flowing martial arts arms
+        rDown = 0.84; rFwd = 0.52; rElb = 0.72; rMudra = true; rCurl = 0.85;
+        lDown = 0.88; lFwd = 0.24; lElb = 0.62; lMudra = false; lCurl = 0.28;
       }
 
       rotBone("rightUpperArm", sFwd * rFwd, rTwist, -sFwd * rDown);
@@ -1591,20 +1871,86 @@ export class VrmCharacterEngine {
       curlFingers("left", lCurl, lMudra);
     }
 
-    // 2. SpringBone Hair & Cloth Secondary Wind / Flight / Attack / 《誅仙》 Qi-Burst Whip Motion!
-    const castWind = isGrandCast ? (castSkill === 3 ? 0.28 : 0.18) * castEnv : (castSkill === 1 ? 0.08 * castEnv : 0.0);
-    const windAmp = 0.032 + sp * 0.095 + (flying ? 0.12 : 0.0) + (atkWind * 0.08 + atkStrike * 0.18) + castWind;
+    // 2. SpringBone Hair & Cloth Secondary Velocity-Driven Wind / Flight / Jump / Dash / Qi-Burst Whip Motion!
+    const castWind = isGrandCast ? ((castSkill === 3 || castSkill === 9 || castSkill === 10) ? 0.30 : 0.18) * castEnv : (castSkill === 1 ? 0.08 * castEnv : 0.0);
+    const windAmp = 0.032 + sp * 0.10 + (flying ? 0.13 : 0.0) + (dashing ? 0.18 : 0.0) + (atkWind * 0.08 + atkStrike * 0.18) + castWind;
+    const vyLift = (!grounded && !flying) ? Math.max(-0.22, Math.min(0.28, -vy * 0.022)) : 0;
     for (let i = 0; i < springChains.length; i++) {
       const sc = springChains[i];
       const n = nodes[sc.nodeIdx];
       const depthF = Math.min(2.2, 0.55 + sc.depth * 0.45) / Math.max(0.5, sc.stiffness);
-      const gust = Math.sin(t * 2.9 + sc.seed + sc.depth * 0.7) * windAmp * depthF;
-      const swayZ = Math.cos(t * 2.2 + sc.seed * 1.4) * windAmp * 0.65 * depthF;
-      // Trail gracefully backward when running or riding sword!
-      const lag = -sFwd * (sp * 0.16 + (flying ? 0.24 : 0.0)) * depthF;
+      const gust = Math.sin(t * 3.1 + sc.seed + sc.depth * 0.7) * windAmp * depthF;
+      const swayZ = Math.cos(t * 2.4 + sc.seed * 1.4) * windAmp * 0.65 * depthF - (yawVel || 0) * 0.045 * depthF;
+      // Trail gracefully backward when running, dashing, or riding sword; billow upward when falling!
+      const lag = -sFwd * (sp * 0.17 + (flying ? 0.25 : 0.0) + (dashing ? 0.36 : 0.0) + vyLift) * depthF;
       quatFromEuler(lag + gust * 0.55, 0, swayZ, this._qTmp1);
       quatMul(n.animR, this._qTmp1, this._qTmp2);
       n.animR.set(this._qTmp2);
+    }
+
+    // 2.5. Per-Bone Quaternion Slerp + Translation Lerp Cross-Fade Blending (ZERO 1-frame stance snapping!)
+    if (!model._poseCache) model._poseCache = new Map();
+    const cacheKey = `${archetype}_${Math.round(phaseOffset * 100)}`;
+    let pCache = model._poseCache.get(cacheKey);
+    if (!pCache || pCache.n !== nodes.length) {
+      pCache = {
+        n: nodes.length,
+        lastTime: time,
+        t: new Float32Array(nodes.length * 3),
+        r: new Float32Array(nodes.length * 4),
+      };
+      for (let i = 0; i < nodes.length; i++) {
+        pCache.t.set(nodes[i].animT, i * 3);
+        pCache.r.set(nodes[i].animR, i * 4);
+      }
+      model._poseCache.set(cacheKey, pCache);
+    } else {
+      const dtPose = time - pCache.lastTime;
+      if (dtPose > 0.0005 && dtPose < 0.35) {
+        const fastCombat = dashing || castSkill === 1 || castSkill === 6 || castSkill === 7 || castSkill === 8 || castSkill === 9 || castSkill === 10 || atkStrike > 0.05;
+        const rate = fastCombat ? 24.0 : 12.5;
+        const alpha = 1.0 - Math.exp(-rate * dtPose);
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const to = i * 3;
+          const ro = i * 4;
+          pCache.t[to]     += (n.animT[0] - pCache.t[to]) * alpha;
+          pCache.t[to + 1] += (n.animT[1] - pCache.t[to + 1]) * alpha;
+          pCache.t[to + 2] += (n.animT[2] - pCache.t[to + 2]) * alpha;
+          n.animT[0] = pCache.t[to];
+          n.animT[1] = pCache.t[to + 1];
+          n.animT[2] = pCache.t[to + 2];
+          this._qTmp1[0] = pCache.r[ro];
+          this._qTmp1[1] = pCache.r[ro + 1];
+          this._qTmp1[2] = pCache.r[ro + 2];
+          this._qTmp1[3] = pCache.r[ro + 3];
+          quatSlerp(this._qTmp1, n.animR, alpha, this._qTmp2);
+          pCache.r.set(this._qTmp2, ro);
+          n.animR.set(this._qTmp2);
+        }
+        pCache.lastTime = time;
+      } else if (dtPose <= 0.0005) {
+        // Same-frame second pass (Shadow Pass -> Main Pass): reuse exact smoothed pose cleanly!
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const to = i * 3;
+          const ro = i * 4;
+          n.animT[0] = pCache.t[to];
+          n.animT[1] = pCache.t[to + 1];
+          n.animT[2] = pCache.t[to + 2];
+          n.animR[0] = pCache.r[ro];
+          n.animR[1] = pCache.r[ro + 1];
+          n.animR[2] = pCache.r[ro + 2];
+          n.animR[3] = pCache.r[ro + 3];
+        }
+      } else {
+        // Large time jump (e.g. restart / scene cut): snap cleanly without rubber-banding
+        for (let i = 0; i < nodes.length; i++) {
+          pCache.t.set(nodes[i].animT, i * 3);
+          pCache.r.set(nodes[i].animR, i * 4);
+        }
+        pCache.lastTime = time;
+      }
     }
 
     // 3. Propagate World Transforms Down Scene Hierarchy
@@ -1635,7 +1981,7 @@ export class VrmCharacterEngine {
     const autoBlink = bc > 0.955 && bc < 0.992 ? Math.sin(((bc - 0.955) / 0.037) * Math.PI) : 0.0;
     const expr = {
       blink: meditating ? 0.92 : (archetype === "blood_cult" ? 0.0 : autoBlink),
-      angry: (archetype === "blood_cult" ? (0.72 + Math.min(0.28, (atkWind + atkStrike) * 0.35)) : (archetype === "wraith" && (atkWind + atkStrike) > 0.08 ? 0.92 : (casting > 0.02 || arrayActive || castSkill === 2 || castSkill === 3 || castSkill === 5 ? 0.72 : 0.0))),
+      angry: (archetype === "blood_cult" ? (0.72 + Math.min(0.28, (atkWind + atkStrike) * 0.35)) : (archetype === "wraith" && (atkWind + atkStrike) > 0.08 ? 0.92 : (casting > 0.02 || arrayActive || castSkill >= 2 || heavyCharge > 0.15 ? 0.78 : 0.0))),
       sorrow: (archetype === "wraith" ? Math.max(0.0, 0.72 - (atkWind + atkStrike) * 0.68) : (hitFlash > 0.02 ? 0.85 : 0.0)),
       joy: 0.0,
     };
@@ -1839,5 +2185,54 @@ export class VrmCharacterEngine {
 
     gl.cullFace(gl.BACK);
     gl.disable(gl.CULL_FACE);
+  }
+
+  // Snapshot the posed joint arrays of a VRM for Wind-Thunder Blink / Execution Afterimage Clones!
+  snapshotBones(model) {
+    return model.skins.map((sk) => new Float32Array(sk.boneData));
+  }
+
+  // Render translucent glowing Fresnel silhouette afterimage clone (雷遁殘影分身)
+  drawGhost(model, instanceMat, boneSnapshots, env, color = [0.28, 0.96, 0.88], alpha = 0.55) {
+    const gl = this.gl;
+    const rootM = this._computeRootMat(model, instanceMat);
+    gl.useProgram(this.ghostProg);
+    gl.uniformMatrix4fv(this.ghU.uViewProj, false, env.vp);
+    gl.uniformMatrix4fv(this.ghU.uLightVP, false, env.lightVp);
+    gl.uniform3fv(this.ghU.uCamPos, env.camPos);
+    gl.uniform3f(this.ghU.uGhostColor, color[0], color[1], color[2]);
+    gl.uniform1f(this.ghU.uGhostAlpha, alpha);
+    gl.uniform1f(this.ghU.uTime, env.time);
+    gl.uniform1i(this.ghU.uBoneTex, 7);
+    gl.uniform1i(this.ghU.uBaseTex, 8);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
+
+    let lastSkin = -1;
+    for (const pr of model.primitives) {
+      if (pr.mat.alphaMode === 2 || pr.mat.matType >= 3) continue;
+      const skIdx = pr.skinIdx;
+      const hasSk = skIdx >= 0 && boneSnapshots && boneSnapshots[skIdx];
+      const drawM = hasSk ? rootM : mat4Mul(rootM, model.nodes[pr.nodeIdx].worldMat, this._mTmp2);
+      gl.uniformMatrix4fv(this.ghU.uModel, false, drawM);
+      gl.uniform1f(this.ghU.uSkinned, hasSk ? 1.0 : 0.0);
+      if (hasSk && skIdx !== lastSkin) {
+        lastSkin = skIdx;
+        const snap = boneSnapshots[skIdx];
+        const jCount = Math.min(MAX_JOINTS, Math.floor(snap.length / 16));
+        gl.activeTexture(gl.TEXTURE7);
+        gl.bindTexture(gl.TEXTURE_2D, this._ghostBoneTex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, jCount, gl.RGBA, gl.FLOAT, snap.subarray(0, jCount * 16));
+      }
+      gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D, pr.mat.baseTex);
+      gl.uniform1f(this.ghU.uAlphaCutoff, pr.mat.alphaCutoff);
+      gl.uniform1f(this.ghU.uAlphaMode, pr.mat.alphaMode);
+      gl.bindVertexArray(pr.vao);
+      gl.drawElements(gl.TRIANGLES, pr.indexCount, gl.UNSIGNED_INT, 0);
+    }
   }
 }

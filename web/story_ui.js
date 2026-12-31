@@ -667,6 +667,8 @@ export class StoryController {
       }
       if (sc.nextVolume && sc.nextVolume > this.chronicle.currentVolume) {
         this.chronicle.currentVolume = sc.nextVolume;
+        // Level up Han Li's cultivation realm upon completing every Story Act / Stage!
+        this.hooks.grantReward?.({ flags: 32 });
         const nextVol = STORY_VOLUMES[sc.nextVolume - 1];
         if (nextVol && nextVol.openingSceneId && !this.chronicle.completedScenes.includes(nextVol.openingSceneId)) {
           this.pendingScenes.push(nextVol.openingSceneId);

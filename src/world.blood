@@ -19,7 +19,19 @@ pub const MAX_SKILL_FX: u64 = 32
 pub const MAX_EVENTS: u64 = 24
 pub const MAX_DANGER_ZONES: u64 = 12
 pub const MAX_CHESTS: u64 = 8
-pub const SAVE_FLOATS: u64 = 32
+pub const SAVE_FLOATS: u64 = 48
+
+// Forge Spirit Runes / Artifact Engravings (煉器・器靈銘文淬火)
+pub const FORGE_RUNE_NONE: u32 = 0
+pub const FORGE_RUNE_BREAKER: u32 = 1 // 破軍銘文: +22% Heavy/Execution dmg & +25% Posture break
+pub const FORGE_RUNE_GALE: u32 = 2    // 疾風銘文: -18% all skill CDs & +15% attack/move speed
+pub const FORGE_RUNE_VAMP: u32 = 3    // 吸血魔紋: Crit & Execution restore +10% Max HP & +12% Qi
+pub const FORGE_RUNE_THUNDER: u32 = 4 // 辟邪雷紋: 4th combo finisher & Cauldron slam call Heavenly Golden Thunder
+
+// Cultivation Martial Schools (三大功法流派)
+pub const SCHOOL_BAMBOO: u32 = 0   // 青竹劍修流: +20% sword combo speed, +2 extra orbiting swords, +35% Execution Finisher damage
+pub const SCHOOL_THUNDER: u32 = 1  // 神雷天師流: Parry & Crit summon Golden Thunder, -35% Wind-Thunder Blink CD, expanded Thunder range
+pub const SCHOOL_FROST: u32 = 2    // 乾藍冰魂流: Sword attacks inflict frost slow, Parry & Shield freeze nearby foes, Shatter +22% Qi
 
 // Friendly Yellow Maple Valley NPC positions
 pub const NPC_NANGONG_X: f32 = 5.4
@@ -91,6 +103,24 @@ pub const IN_PILL_BREAK: u32 = 262144
 pub const IN_PILL_FURY: u32 = 524288
 pub const IN_INTERACT: u32 = 1048576
 pub const IN_TOGGLE_WINGS: u32 = 2097152
+pub const IN_PARRY: u32 = 4194304
+pub const IN_EXECUTE: u32 = 8388608
+pub const IN_LOCK_TOGGLE: u32 = 16777216
+pub const IN_HEAVY_ATTACK: u32 = 33554432
+pub const IN_LOCK_NEXT: u32 = 67108864
+pub const IN_SKILL_CAULDRON: u32 = 134217728 // [8] 虛天鼎鎮壓 (Xu Tian Cauldron Suppression Slam)
+pub const IN_SKILL_MAGNET: u32 = 268435456   // [9] 元磁神光 (Five-Element Magnetic Light Dome)
+
+// Extended AAA Audio Event Bitmask (w.sfx_mask2)
+pub const SFX2_PARRY: u32 = 1
+pub const SFX2_STAGGER: u32 = 2
+pub const SFX2_EXECUTE: u32 = 4
+pub const SFX2_HEAVY: u32 = 8
+pub const SFX2_BOSS_INTRO: u32 = 16
+pub const SFX2_RANK_UP: u32 = 32
+pub const SFX2_PARRY_GUARD: u32 = 64
+pub const SFX2_FORGE_HAMMER: u32 = 128
+pub const SFX2_CAULDRON_SLAM: u32 = 256
 
 // Audio event bitmask (Blood triggers -> WebAudio plays Blood-synthesized PCM)
 pub const SFX_SWORD: u32 = 1
@@ -130,6 +160,15 @@ pub const EV_STONES: u32 = 8
 pub const EV_HURT: u32 = 9
 pub const EV_PHASE2: u32 = 10
 pub const EV_SILVER: u32 = 11
+pub const EV_PARRY: u32 = 12
+pub const EV_STAGGER: u32 = 13
+pub const EV_EXECUTE: u32 = 14
+pub const EV_HEAVY: u32 = 15
+pub const EV_LEVEL_UP: u32 = 16
+pub const EV_BEETLE: u32 = 17
+pub const EV_CAULDRON: u32 = 18
+pub const EV_MAGNET: u32 = 19
+pub const EV_MAT_DROP: u32 = 20
 
 // Boss telegraphed ground AoE kinds
 pub const DZ_FROST_NOVA: u32 = 1
@@ -168,6 +207,17 @@ pub const NOTICE_NANGONG_GIFT: u32 = 27
 pub const NOTICE_AURA_UNLOCK: u32 = 28
 pub const NOTICE_NPC_GREET: u32 = 29
 pub const NOTICE_WINGS_TOGGLE: u32 = 30
+pub const NOTICE_PARRY_PERFECT: u32 = 31
+pub const NOTICE_POSTURE_BREAK: u32 = 32
+pub const NOTICE_EXECUTION: u32 = 33
+pub const NOTICE_SCHOOL_SWITCH: u32 = 34
+pub const NOTICE_BOSS_RUSH_STAGE: u32 = 35
+pub const NOTICE_BOSS_RUSH_CLEAR: u32 = 36
+pub const NOTICE_NG_PLUS: u32 = 37
+pub const NOTICE_ENGRAVE_OK: u32 = 38
+pub const NOTICE_REFINE_OK: u32 = 39
+pub const NOTICE_CAULDRON_CAST: u32 = 40
+pub const NOTICE_MAGNET_CAST: u32 = 41
 
 // P2P Multiplayer constants
 pub const REMOTE_TARGET_IDX: i32 = 99
@@ -184,6 +234,11 @@ pub const CAST_ARRAY: u32 = 2    // Skyward sword-seal + sweeping formation arm 
 pub const CAST_THUNDER: u32 = 3  // Levitating heaven-pointing sword-seal (神劍御雷真訣)
 pub const CAST_BOTTLE: u32 = 4   // Two-handed Daoist artifact invocation (掌天瓶催動)
 pub const CAST_SHIELD: u32 = 5   // Palms-outward Vajra barrier burst (梵聖金光護體)
+pub const CAST_PARRY: u32 = 6    // Horizontal Azure-Bamboo Deflect Guard (禦劍化勁)
+pub const CAST_EXECUTE: u32 = 7  // Cinematic 72-Sword Execution Finisher (七十二劍誅魔處決)
+pub const CAST_HEAVY: u32 = 8    // Charged Great Geng Heavy Cleave (大庚重劍斬)
+pub const CAST_CAULDRON: u32 = 9 // Double-palm heaven-to-earth Cauldron Suppression Slam (虛天鼎鎮壓)
+pub const CAST_MAGNET: u32 = 10  // Twin-palm Five-Element Magnetic Light Dome Expansion (元磁神光)
 
 // 3D Skill VFX kinds & palettes (52-byte Copy struct!)
 pub const VFX_SWORD_ARC: u32 = 1   // Sweeping crescent sword-qi slash blade wave
@@ -308,6 +363,28 @@ pub struct Player {
     pub auras_unlocked: u32
     pub wings_active: u32
     pub wings_tier: u32
+    pub combo_step: u32
+    pub combo_window: f32
+    pub parry_window: f32
+    pub parry_cd: f32
+    pub parries_landed: u32
+    pub executions_landed: u32
+    pub school: u32
+    pub heavy_charge: f32
+    pub cauldron_tier: u32
+    pub magnet_tier: u32
+    pub beetle_tier: u32
+    pub talisman_tier: u32
+    pub cauldron_cd: f32
+    pub magnet_cd: f32
+    pub mat_iron: u32
+    pub mat_jade: u32
+    pub mat_core: u32
+    pub forge_rune: u32
+    pub runes_unlocked: u32
+    pub forge_count: u32
+    pub buffered_input: u32
+    pub buffer_timer: f32
 }
 
 @repr(C) @derive(Copy)
@@ -628,6 +705,36 @@ pub struct World {
     pub events: [CombatEvent; 24]
     pub danger_zones: [DangerZone; 12]
     pub enemy_frost: [f32; 20]
+    pub enemy_posture: [f32; 20]
+    pub enemy_max_posture: [f32; 20]
+    pub enemy_stagger: [f32; 20]
+    pub enemy_posture_delay: [f32; 20]
+    pub enemy_unblockable: [u8; 20]
+    pub lock_target: i32
+    pub hitstop_timer: f32
+    pub impact_flash: f32
+    pub fov_kick: f32
+    pub style_score: f32
+    pub style_rank: u32
+    pub exec_timer: f32
+    pub exec_target: i32
+    pub boss_intro_timer: f32
+    pub boss_intro_kind: u32
+    pub boss_intro_seen: u32
+    pub title_blend: f32
+    pub sfx_mask2: u32
+    pub combat_heat: f32
+    pub boss_rush_active: u32
+    pub boss_rush_stage: u32
+    pub boss_rush_timer: f32
+    pub boss_rush_best: f32
+    pub ng_plus_cycle: u32
+    pub cauldron_fx_timer: f32
+    pub cauldron_fx_x: f32
+    pub cauldron_fx_y: f32
+    pub cauldron_fx_z: f32
+    pub magnet_fx_timer: f32
+    pub beetle_tick: f32
 }
 
 pub fn push_combat_event(mut w: World, kind: u32, value: f32, x: f32, y: f32, z: f32, aux: u32) {
@@ -884,7 +991,8 @@ priv fn populate_enemies(mut w: World) {
         } else {
             ENEMY_WRAITH.to_u8()
         }
-        let max_hp = if is_boss {
+        let ng_mult = 1.0f32 + w.ng_plus_cycle.to_f32() * 0.55f32
+        let max_hp = (if is_boss {
             920.0f32
         } else if kind.to_u32() == ENEMY_BLOOD_CULT {
             115.0f32
@@ -892,7 +1000,13 @@ priv fn populate_enemies(mut w: World) {
             95.0f32
         } else {
             80.0f32
-        }
+        }) * ng_mult
+        let max_pos = (if is_boss { 260.0f32 } else if kind.to_u32() == ENEMY_BLOOD_CULT { 75.0f32 } else { 60.0f32 }) * ng_mult
+        w.enemy_posture[i] = 0.0
+        w.enemy_max_posture[i] = max_pos
+        w.enemy_stagger[i] = 0.0
+        w.enemy_posture_delay[i] = 0.0
+        w.enemy_unblockable[i] = 0
         let y = if is_boss {
             BLOOD_RIDGE_Y + 5.2f32
         } else {
@@ -1016,7 +1130,7 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
         xp: 0.0,
         xp_need: 100.0,
         realm: 0,
-        spirit_stones: 0,
+        spirit_stones: 30,
         bottle_charge: 65.0, // Starts partially charged so player can test Palm Heaven Bottle soon!
         flying: 0,
         meditating: 0,
@@ -1063,6 +1177,28 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
         auras_unlocked: 1, // Bit 0 (青竹蜂雲 Azure) always unlocked!
         wings_active: 1,   // 風雷翅 (Wind-Thunder Wings) unfurled by default; toggle anytime with [V]!
         wings_tier: 0,
+        combo_step: 0,
+        combo_window: 0.0,
+        parry_window: 0.0,
+        parry_cd: 0.0,
+        parries_landed: 0,
+        executions_landed: 0,
+        school: SCHOOL_BAMBOO,
+        heavy_charge: 0.0,
+        cauldron_tier: 0,
+        magnet_tier: 0,
+        beetle_tier: 0,
+        talisman_tier: 0,
+        cauldron_cd: 0.0,
+        magnet_cd: 0.0,
+        mat_iron: 4,
+        mat_jade: 4,
+        mat_core: 1,
+        forge_rune: FORGE_RUNE_NONE,
+        runes_unlocked: 0,
+        forge_count: 0,
+        buffered_input: 0,
+        buffer_timer: 0.0,
     }
 
     w.cam = Camera {
@@ -1122,7 +1258,37 @@ pub fn world_init(mut w: World, seed: u32, start_playing: bool) {
     clear_danger_zones(mut w)
     for i in 0..MAX_ENEMIES {
         w.enemy_frost[i] = 0.0
+        w.enemy_posture[i] = 0.0
+        w.enemy_max_posture[i] = 60.0
+        w.enemy_stagger[i] = 0.0
+        w.enemy_posture_delay[i] = 0.0
+        w.enemy_unblockable[i] = 0
     }
+    w.lock_target = -1
+    w.hitstop_timer = 0.0
+    w.impact_flash = 0.0
+    w.fov_kick = 0.0
+    w.style_score = 0.0
+    w.style_rank = 0
+    w.exec_timer = 0.0
+    w.exec_target = -1
+    w.boss_intro_timer = 0.0
+    w.boss_intro_kind = 0
+    w.boss_intro_seen = 0
+    w.title_blend = 0.0
+    w.sfx_mask2 = 0
+    w.combat_heat = 0.0
+    w.boss_rush_active = 0
+    w.boss_rush_stage = 0
+    w.boss_rush_timer = 0.0
+    w.boss_rush_best = 0.0
+    w.ng_plus_cycle = 0
+    w.cauldron_fx_timer = 0.0
+    w.cauldron_fx_x = 0.0
+    w.cauldron_fx_y = 0.0
+    w.cauldron_fx_z = 0.0
+    w.magnet_fx_timer = 0.0
+    w.beetle_tick = 0.4
 
     populate_herbs(mut w)
     populate_enemies(mut w)
@@ -1137,14 +1303,24 @@ priv fn clear_enemies(mut w: World) {
             hit_flash: 0.0, respawn_timer: 9999.0, phase: 0.0, walk_phase: 0.0,
         }
         w.enemy_frost[i] = 0.0
+        w.enemy_posture[i] = 0.0
+        w.enemy_max_posture[i] = 60.0
+        w.enemy_stagger[i] = 0.0
+        w.enemy_posture_delay[i] = 0.0
+        w.enemy_unblockable[i] = 0
     }
+    w.lock_target = -1
+    w.exec_timer = 0.0
+    w.exec_target = -1
 }
 
 priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp: f32, tier: u8) {
     if idx >= MAX_ENEMIES { return }
+    let ng_mult = 1.0f32 + w.ng_plus_cycle.to_f32() * 0.55f32
+    let scaled_hp = hp * ng_mult
     let ground = zone_surface_height(w.zone, x, z)
-    let y = if kind == ENEMY_BOSS_THUNDER {
-        ground + 7.5f32
+    let y = if kind == ENEMY_BOSS_THUNDER || kind == ENEMY_DRAGON_BOSS {
+        ground + 7.2f32
     } else if kind == ENEMY_BOSS_FROST {
         ground + 1.85f32
     } else if kind == ENEMY_WRAITH {
@@ -1154,6 +1330,16 @@ priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp:
     } else {
         ground
     }
+    let max_pos = (if is_boss_kind(kind) {
+        280.0f32 + tier.to_f32() * 45.0f32
+    } else {
+        70.0f32 + tier.to_f32() * 20.0f32
+    }) * ng_mult
+    w.enemy_posture[idx] = 0.0
+    w.enemy_max_posture[idx] = max_pos
+    w.enemy_stagger[idx] = 0.0
+    w.enemy_posture_delay[idx] = 0.0
+    w.enemy_unblockable[idx] = 0
     w.enemies[idx] = Enemy {
         kind: kind.to_u8(),
         alive: 1,
@@ -1167,14 +1353,100 @@ priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp:
         home_x: x,
         home_z: z,
         yaw: 0.0,
-        hp,
-        max_hp: hp,
+        hp: scaled_hp,
+        max_hp: scaled_hp,
         atk_cd: 1.1f32 + (idx % 4).to_f32() * 0.35f32,
         hit_flash: 0.0,
         respawn_timer: 9999.0,
         phase: idx.to_f32() * 0.85f32,
         walk_phase: idx.to_f32() * 1.25f32,
     }
+}
+
+/// Spawns one stage (1..4) of the 萬妖極境 · Boss Rush Gauntlet inside the Nine-Heavens Sword Tomb Arena!
+pub fn spawn_boss_rush_stage(mut w: World, stage: u32) {
+    clear_enemies(mut w)
+    clear_danger_zones(mut w)
+    for i in 0..MAX_PROJS { w.projs[i].active = 0 }
+    w.boss_rush_stage = stage
+    w.boss_phase = 1
+    w.boss_special_cd = 2.6f32
+    let r_scale = 1.0f32 + w.player.realm.to_f32() * 0.16f32
+    let (b_kind, b_hp, fx_col) = match stage {
+        1 => (ENEMY_DRAGON_BOSS, 1100.0f32 * r_scale, FX_COL_CRIMSON),
+        2 => (ENEMY_BOSS_FROST, 1380.0f32 * r_scale, FX_COL_THUNDER),
+        3 => (ENEMY_BOSS_ABYSS, 1750.0f32 * r_scale, FX_COL_CRIMSON),
+        _ => (ENEMY_BOSS_THUNDER, 2280.0f32 * r_scale, FX_COL_GOLD),
+    }
+    let bx = 0.0f32
+    let bz = -15.0f32
+    let by = zone_surface_height(w.zone, bx, bz)
+    put_dungeon_enemy(mut w, 15, b_kind, bx, bz, b_hp, stage.to_u8())
+    w.player.hp = w.player.max_hp
+    w.player.qi = w.player.max_qi
+    w.player.invuln_timer = 1.8f32
+    w.boss_intro_timer = 2.15f32
+    w.boss_intro_kind = stage
+    w.sfx_mask |= SFX_BOSS_ROAR
+    w.sfx_mask2 |= SFX2_BOSS_INTRO
+    w.cam.shake = 0.72f32
+    set_notice(mut w, NOTICE_BOSS_RUSH_STAGE, stage)
+    spawn_skill_fx(mut w, VFX_PILLAR, fx_col, bx, by, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 22.0, 1.05)
+    spawn_skill_fx(mut w, VFX_SHOCK_RING, fx_col, bx, by + 0.16f32, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 15.0, 0.95)
+    spawn_burst(mut w, 36, 0, bx, by + 3.0f32, bz, 12.5, 1.0, 0.76, 0.30, 0.44, 0.95)
+}
+
+/// Launches the 4-Sovereign 萬妖極境 · Boss Rush Gauntlet!
+pub fn start_boss_rush(mut w: World) -> u32 {
+    if w.remote.pvp_mode != 0 { return 0u32 }
+    enter_zone(mut w, ZONE_SWORD_TOMB)
+    w.boss_rush_active = 1
+    w.boss_rush_timer = 0.0f32
+    w.dungeon_wave = 3
+    w.player.x = 0.0
+    w.player.z = 6.0
+    w.player.y = zone_surface_height(w.zone, 0.0, 6.0)
+    w.player.yaw = PI
+    w.cam.yaw = 0.0
+    w.cam.pitch = 0.22
+    w.cam.dist = 15.2
+    w.cam.cur_x = 0.0
+    w.cam.cur_y = w.player.y + 6.4f32
+    w.cam.cur_z = 19.5
+    w.cam.look_x = 0.0
+    w.cam.look_y = w.player.y + 2.4f32
+    w.cam.look_z = -4.0
+    spawn_boss_rush_stage(mut w, 1)
+    1u32
+}
+
+/// Starts New Game+ (二周目「九霄化神劫」), preserving forged artifacts, relics, chests, school & companions while scaling foes!
+pub fn start_ng_plus(mut w: World) -> u32 {
+    w.ng_plus_cycle += 1
+    w.dungeons_cleared = 0
+    w.boss_rush_active = 0
+    w.boss_rush_stage = 0
+    w.boss_intro_seen = 0
+    w.boss_announced = 0
+    // Keep all forged gear, relics, Silver Moon, Nangong gifts, chests, school & auras; reset to Foundation Realm (3) with full vigor!
+    if w.player.realm > 3 {
+        w.player.realm = 3
+    }
+    w.player.xp = 0.0
+    w.player.xp_need = realm_xp_need(w.player.realm)
+    w.player.max_hp = effective_max_hp(w.player.realm, w.player.relics, w.player.cauldron_tier)
+    w.player.max_qi = realm_max_qi(w.player.realm)
+    w.player.hp = w.player.max_hp
+    w.player.qi = w.player.max_qi
+    w.player.spirit_stones += 120u32 * w.ng_plus_cycle
+    w.player.pill_heal += 2
+    w.player.pill_break += 1
+    w.player.pill_fury += 1
+    w.state = STATE_PLAYING
+    enter_zone(mut w, ZONE_OVERWORLD)
+    w.sfx_mask |= SFX_BREAKTHROUGH
+    set_notice(mut w, NOTICE_NG_PLUS, w.ng_plus_cycle)
+    1u32
 }
 
 /// Populates one escalating wave (`wave` 1..3) across the enlarged 120m multi-wing Secret-Realm Dungeon `zone` (1..3).
@@ -1262,6 +1534,14 @@ pub fn spawn_dungeon_wave(mut w: World, zone: u32, wave: u32) {
         w.boss_phase = 1
         w.boss_special_cd = 2.8
         w.cam.shake = 0.80
+        let intro_id: u32 = if zone == ZONE_FROST_PALACE { 2u32 } else if zone == ZONE_DEMON_ABYSS { 3u32 } else { 4u32 }
+        let intro_bit = 1u32 << intro_id
+        if (w.boss_intro_seen & intro_bit) == 0 {
+            w.boss_intro_seen |= intro_bit
+            w.boss_intro_timer = 2.15f32
+            w.boss_intro_kind = intro_id
+            w.sfx_mask2 |= SFX2_BOSS_INTRO
+        }
         spawn_skill_fx(mut w, VFX_PILLAR, fx_col, bx, by, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 2.2, 22.0, 1.05)
         spawn_skill_fx(mut w, VFX_SHOCK_RING, fx_col, bx, by + 0.16f32, bz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 15.0, 0.95)
         spawn_burst(mut w, 36, 0, bx, by + 3.0f32, bz, 12.5, 1.0, 0.68, 0.28, 0.44, 0.95)
@@ -1313,6 +1593,12 @@ pub fn enter_zone(mut w: World, target_zone: u32) {
         w.state = STATE_PLAYING
     }
     w.zone = z
+    w.boss_rush_active = 0
+    w.boss_rush_stage = 0
+    w.boss_intro_timer = 0.0
+    w.exec_timer = 0.0
+    w.exec_target = -1
+    w.lock_target = -1
     w.portal_cooldown = 2.2f32
     w.dungeon_wave_timer = 0.0f32
     w.array.active = 0

@@ -24,6 +24,11 @@ priv fn make_test_world() -> World {
             perfect_dodge_window: 0.0, perfect_dodge_cd: 0.0, dodge_counters: 0, crits_landed: 0,
             silver_unlocked: 0, nangong_stage: 0, aura_style: AURA_AZURE, auras_unlocked: 1,
             wings_active: 1, wings_tier: 0,
+            combo_step: 0, combo_window: 0.0, parry_window: 0.0, parry_cd: 0.0,
+            parries_landed: 0, executions_landed: 0, school: SCHOOL_BAMBOO, heavy_charge: 0.0,
+            cauldron_tier: 0, magnet_tier: 0, beetle_tier: 0, talisman_tier: 0,
+            cauldron_cd: 0.0, magnet_cd: 0.0, mat_iron: 0, mat_jade: 0, mat_core: 0,
+            forge_rune: 0, runes_unlocked: 0, forge_count: 0, buffered_input: 0, buffer_timer: 0.0,
         },
         cam: Camera { yaw: 0.0, pitch: 0.0, dist: 10.0, cur_x: 0.0, cur_y: 0.0, cur_z: 0.0, look_x: 0.0, look_y: 0.0, look_z: 0.0, shake: 0.0 },
         array: SwordArray { active: 0, x: 0.0, y: 0.0, z: 0.0, radius: 5.0, timer: 0.0, tick_timer: 0.0 },
@@ -40,6 +45,36 @@ priv fn make_test_world() -> World {
         events: [zero_combat_event(); 24],
         danger_zones: [zero_danger_zone(); 12],
         enemy_frost: [0.0; 20],
+        enemy_posture: [0.0; 20],
+        enemy_max_posture: [100.0; 20],
+        enemy_stagger: [0.0; 20],
+        enemy_posture_delay: [0.0; 20],
+        enemy_unblockable: [0; 20],
+        lock_target: -1,
+        hitstop_timer: 0.0,
+        impact_flash: 0.0,
+        fov_kick: 0.0,
+        style_score: 0.0,
+        style_rank: 0,
+        exec_timer: 0.0,
+        exec_target: -1,
+        boss_intro_timer: 0.0,
+        boss_intro_kind: 0,
+        boss_intro_seen: 0,
+        title_blend: 1.0,
+        sfx_mask2: 0,
+        combat_heat: 0.0,
+        boss_rush_active: 0,
+        boss_rush_stage: 0,
+        boss_rush_timer: 0.0,
+        boss_rush_best: 0.0,
+        ng_plus_cycle: 0,
+        cauldron_fx_timer: 0.0,
+        cauldron_fx_x: 0.0,
+        cauldron_fx_y: 0.0,
+        cauldron_fx_z: 0.0,
+        magnet_fx_timer: 0.0,
+        beetle_tick: 0.4,
     }
     world_init(mut w, 424242, true)
     w
@@ -357,6 +392,7 @@ test "P2P PvP Arena duel runs countdown, homes flying swords & thunder, honors V
 test "enemies integrate walk phase while moving and transition through wind-up, strike, and follow-through" {
     let w = make_test_world()
     // Move Han Li outside the Central Taiji Sanctuary Ward so enemies can engage freely
+    w.boss_intro_seen = 255
     w.player.x = -24.0
     w.player.z = 12.0
     w.player.y = terrain_height(w.player.x, w.player.z)
@@ -573,7 +609,7 @@ test "Alchemy crafting, Artifact Forge upgrades, Pill usage, and Save/Load round
     assert w.player.pill_heal == before_heal + 2u32
 
     // Export save & restore into a brand-new world (version 2, 32 floats)
-    let save_buf: [f32; 32] = [0.0; 32]
+    let save_buf: [f32; 48] = [0.0; 48]
     assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
     let w2 = make_test_world()
     assert import_save(mut w2, save_buf) == 1u32
@@ -615,7 +651,7 @@ test "Perfect-Dodge counter triggers slow-mo, Qi burst, 3-sword counter volley, 
         if ev_buf[i * 6] == EV_DODGE.to_f32() { saw_dodge = true }
     }
     assert saw_dodge
-    let eh_buf = Vec.filled<f32>(MAX_ENEMIES * 8, 0.0)
+    let eh_buf = Vec.filled<f32>(MAX_ENEMIES * 10, 0.0)
     let eh_n = pack_enemies_hud(w, mut eh_buf)
     assert eh_n > 0u32
 }
@@ -624,6 +660,8 @@ test "Boss Phase 2 enrage spawns telegraphed ground AoE danger zones and Dungeon
     let w = make_test_world()
     enter_zone(mut w, ZONE_FROST_PALACE)
     spawn_dungeon_wave(mut w, ZONE_FROST_PALACE, 3)
+    assert w.boss_intro_timer > 1.5f32
+    assert skip_cinematic(mut w) == 1u32
     assert w.boss_phase == 1u32
     // Drop Frost Sovereign below 50% HP -> triggers Phase 2 Enrage & telegraphed AoE danger zones!
     w.enemies[15].hp = w.enemies[15].max_hp * 0.42f32
@@ -723,7 +761,7 @@ test "NPCs, Silver Moon companion wisps, 8 Spirit Chests, Dynamic Weather, and S
     assert w.player.aura_style == AURA_ICE
     assert w.player.auras_unlocked == 15u32
 
-    let save_buf: [f32; 32] = [0.0; 32]
+    let save_buf: [f32; 48] = [0.0; 48]
     assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
     let w2 = make_test_world()
     assert import_save(mut w2, save_buf) == 1u32
@@ -779,7 +817,7 @@ test "Wind-Thunder Wings toggle, boost flight speed, cut flight Qi drain, unleas
     let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
     let _ = pack_hud(w, mut hud)
     assert hud[191].to_u32() == (1u32 | (2u32 << 1))
-    let save_buf: [f32; 32] = [0.0; 32]
+    let save_buf: [f32; 48] = [0.0; 48]
     assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
     let w2 = make_test_world()
     assert import_save(mut w2, save_buf) == 1u32
@@ -802,4 +840,276 @@ test "story chronicle reward hook grants clamped resources, pills, Silver Moon a
     assert w.player.wings_tier == 1u32 && w.player.wings_active == 1u32
     assert w.player.sword_tier == 1u32
     assert w.player.hp == w.player.max_hp && w.player.qi == w.player.max_qi
+}
+
+test "AAA combat: 4-hit combo, heavy cleave, parry deflect, posture break, execution finisher & lock-on" {
+    let w = make_test_world()
+    w.enemies[0].alive = 1
+    w.enemies[0].kind = ENEMY_MANTIS.to_u8()
+    w.enemies[0].x = w.player.x
+    w.enemies[0].z = w.player.z - 4.0f32
+    w.enemies[0].y = w.player.y
+    w.enemies[0].hp = 400.0
+    w.enemies[0].max_hp = 400.0
+    w.enemy_posture[0] = 0.0
+    w.enemy_max_posture[0] = 60.0
+    w.enemy_stagger[0] = 0.0
+
+    // 1. Lock-on toggles cleanly onto enemy 0
+    world_step(mut w, 0.016, IN_LOCK_TOGGLE, 0.0, 0.0, 0.0)
+    assert w.lock_target == 0i32
+
+    // 2. 4-hit combo advances step 1..4 & raises Style Score
+    for _ in 0..4u64 {
+        w.player.attack_cd = 0.0
+        world_step(mut w, 0.02, IN_ATTACK, 0.0, 0.0, 0.0)
+        world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+    }
+    assert w.player.combo_step == 4u32
+    assert w.style_score > 40.0f32
+
+    // 3. Active Parry intercepts enemy melee strike, triggers hitstop, restores Qi & breaks enemy posture!
+    w.player.qi = 30.0
+    w.player.parry_cd = 0.0
+    world_step(mut w, 0.016, IN_PARRY, 0.0, 0.0, 0.0)
+    assert w.player.parry_window > 0.2f32
+    damage_player_from(mut w, 25.0, 0i32, false)
+    assert w.player.parries_landed == 1u32
+    assert w.hitstop_timer > 0.04f32
+    assert w.player.qi > 50.0f32
+    assert w.enemy_posture[0] > 20.0f32
+
+    // 4. Break posture -> Execution Finisher [E] triggers slow-mo cinematic & massive damage!
+    add_enemy_posture(mut w, 0, 120.0)
+    assert w.enemy_stagger[0] > 2.0f32
+    assert find_executable_target(w) == 0i32
+    world_step(mut w, 0.016, IN_EXECUTE, 0.0, 0.0, 0.0)
+    assert w.player.executions_landed == 1u32
+    assert w.exec_timer > 0.8f32
+    assert w.enemies[0].alive == 0u8
+}
+
+test "AAA schools, Boss Rush 4-stage gauntlet, NG+ scaling & v3 save persistence" {
+    let w = make_test_world()
+    assert effective_sword_count(w) == 6u64 // Realm 0 (4) + SCHOOL_BAMBOO (+2)
+    assert set_school(mut w, SCHOOL_THUNDER) == 1u32
+    assert w.player.school == SCHOOL_THUNDER
+    assert effective_sword_count(w) == 4u64
+    assert set_school(mut w, SCHOOL_FROST) == 1u32
+    assert w.player.school == SCHOOL_FROST
+
+    // Boss Rush starts at Stage 1 (墨蛟王) with intro cinematic, advances to Stage 2 when slain
+    assert start_boss_rush(mut w) == 1u32
+    assert w.boss_rush_active == 1u32 && w.boss_rush_stage == 1u32
+    assert w.enemies[15].alive == 1u8 && w.enemies[15].kind.to_u32() == ENEMY_DRAGON_BOSS
+    assert skip_cinematic(mut w) == 1u32
+    w.enemies[15].alive = 0
+    for _ in 0..80u64 {
+        world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+    }
+    assert w.boss_rush_stage == 2u32
+    assert w.player.realm >= 1u32 // Boss Rush Stage 1 clear immediately levels up Han Li!
+    assert w.enemies[15].alive == 1u8 && w.enemies[15].kind.to_u32() == ENEMY_BOSS_FROST
+
+    // New Game+ increments cycle, preserves school & scales enemy HP up
+    assert start_ng_plus(mut w) == 1u32
+    assert w.ng_plus_cycle == 1u32
+    assert w.player.school == SCHOOL_FROST
+    assert w.enemies[15].max_hp > 1200.0f32
+
+    // v3 save round-trip preserves school, NG+ cycle & boss rush best
+    w.boss_rush_best = 88.5f32
+    let save_buf: [f32; 48] = [0.0; 48]
+    assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
+    let w2 = make_test_world()
+    assert import_save(mut w2, save_buf) == 1u32
+    assert w2.player.school == SCHOOL_FROST
+    assert w2.ng_plus_cycle == 1u32
+    assert (w2.boss_rush_best - 88.5f32).abs() < 0.1f32
+}
+
+test "every dungeon wave, Boss Rush stage, Overworld boss, Nangong stage, and story volume levels up Han Li" {
+    let w = make_test_world()
+    assert w.player.realm == 0u32
+
+    // 1. Overworld Dragon Boss clear levels up immediately
+    w.enemies[15].hp = 1.0
+    damage_enemy(mut w, 15, 500.0, 0.0, 0.0)
+    assert w.player.realm >= 1u32
+
+    // 2. Story Volume completion flag (32) levels up immediately
+    let r_story = w.player.realm
+    assert grant_story_reward(mut w, 10, 0, 0.0, 0, 0, 0, 32) == 1u32
+    assert w.player.realm == r_story + 1u32
+
+    // 3. Nangong Wan Stage gift levels up immediately
+    let r_ng = w.player.realm
+    assert claim_nangong_gift(mut w) == 1u32
+    assert w.player.realm == r_ng + 1u32
+
+    // 4. Every Secret-Realm Dungeon Wave (Wave 1, Wave 2, Wave 3 Boss) levels up!
+    w.player.realm = 0
+    w.player.xp = 0.0
+    w.player.xp_need = realm_xp_need(0)
+    enter_zone(mut w, ZONE_FROST_PALACE)
+    let r0 = w.player.realm
+    for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+    for _ in 0..80u64 { world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0) }
+    assert w.dungeon_wave == 2u32
+    assert w.player.realm > r0
+    let r1 = w.player.realm
+    for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+    for _ in 0..80u64 { world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0) }
+    assert w.dungeon_wave == 3u32
+    assert w.player.realm > r1
+    let r2 = w.player.realm
+    let _ = skip_cinematic(mut w)
+    for i in 0..MAX_ENEMIES { if w.enemies[i].alive != 0 { damage_enemy(mut w, i, 99999.0, 0.0, 0.0) } }
+    world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+    assert w.dungeon_wave == 4u32
+    assert w.player.realm > r2
+}
+
+test "180ms combat input buffer and instant dash/parry recovery cancels feel crisp" {
+    let w = make_test_world()
+    // Place enemy nearby so flying sword launches cleanly
+    w.enemies[0].alive = 1
+    w.enemies[0].x = w.player.x
+    w.enemies[0].z = w.player.z - 6.0f32
+    w.enemies[0].y = terrain_height(w.enemies[0].x, w.enemies[0].z)
+    w.enemies[0].hp = 400.0
+    w.enemies[0].max_hp = 400.0
+
+    // Attack 1 sets attack_cd > 0
+    world_step(mut w, 0.016, IN_ATTACK, 0.0, 0.0, 0.0)
+    assert w.player.attack_cd > 0.05f32
+    let seq1 = w.player.attack_seq
+    assert seq1 >= 1u32
+
+    // Buffer a Heavy Attack press while still on attack_cd (within 180ms window)
+    w.player.attack_cd = 0.08f32
+    world_step(mut w, 0.016, IN_HEAVY_ATTACK, 0.0, 0.0, 0.0)
+    assert (w.player.buffered_input & IN_HEAVY_ATTACK) != 0u32
+    // Release button and step 6 frames (~96ms): buffered Heavy Attack auto-fires on exact ready frame!
+    for _ in 0..7u64 {
+        world_step(mut w, 0.016, 0, 0.0, 0.0, 0.0)
+    }
+    assert w.player.cast_skill == CAST_HEAVY
+
+    // Instant Dash Cancel clears attack_cd immediately!
+    w.player.attack_cd = 0.35f32
+    w.player.dash_cd = 0.0f32
+    world_step(mut w, 0.016, IN_DASH, 0.0, 0.0, 0.0)
+    assert w.player.dash_timer > 0.05f32
+    assert w.player.attack_cd <= 0.01f32
+
+    // Instant Parry Cancel clears attack_cd immediately!
+    w.player.attack_cd = 0.35f32
+    w.player.parry_cd = 0.0f32
+    world_step(mut w, 0.016, IN_PARRY, 0.0, 0.0, 0.0)
+    assert w.player.parry_window > 0.1f32
+    assert w.player.attack_cd <= 0.01f32
+}
+
+test "8-artifact 煉器閣 forging, material refining, 4 器靈銘文 runes, and v4 save persistence" {
+    let w = make_test_world()
+    w.player.spirit_stones = 400
+    w.player.herb_stock = 8
+    w.player.mat_iron = 10
+    w.player.mat_jade = 10
+    w.player.mat_core = 6
+
+    // Refine materials via 熔爐靈材提煉
+    let iron0 = w.player.mat_iron
+    assert refine_forge_material(mut w, 0) == 1u32
+    assert w.player.mat_iron == iron0 + 2u32
+    let jade0 = w.player.mat_jade
+    assert refine_forge_material(mut w, 1) == 1u32
+    assert w.player.mat_jade == jade0 + 2u32
+    let core0 = w.player.mat_core
+    assert refine_forge_material(mut w, 2) == 1u32
+    assert w.player.mat_core == core0 + 1u32
+
+    // Forge all 4 brand-new canonical artifacts (slots 4..7)
+    let hp_before = w.player.max_hp
+    assert upgrade_artifact(mut w, 4) == 1u32 // 虛天鼎 (+8% max HP)
+    assert w.player.cauldron_tier == 1u32
+    assert w.player.max_hp > hp_before + 8.0f32
+    assert upgrade_artifact(mut w, 5) == 1u32 // 元磁神光珠
+    assert w.player.magnet_tier == 1u32
+    assert upgrade_artifact(mut w, 6) == 1u32 // 噬金蟲群
+    assert w.player.beetle_tier == 1u32
+    assert upgrade_artifact(mut w, 7) == 1u32 // 金闕玉書護符 (-6% CD)
+    assert w.player.talisman_tier == 1u32
+    assert effective_cd_mult(w) < 0.96f32
+
+    // Engrave 器靈銘文淬火 (疾風銘文 = 2, then 辟邪雷紋 = 4, then free re-equip 2!)
+    assert engrave_forge_rune(mut w, FORGE_RUNE_GALE) == 1u32
+    assert w.player.forge_rune == FORGE_RUNE_GALE
+    assert effective_cd_mult(w) < 0.80f32
+    assert engrave_forge_rune(mut w, FORGE_RUNE_THUNDER) == 1u32
+    assert w.player.forge_rune == FORGE_RUNE_THUNDER
+    let stones_before_switch = w.player.spirit_stones
+    assert engrave_forge_rune(mut w, FORGE_RUNE_GALE) == 1u32
+    assert w.player.spirit_stones == stones_before_switch // Re-equipping unlocked rune is free!
+
+    // Round-trip 48-float v4 save preserves all 8 artifacts, materials, runes & forge_count!
+    let save_buf: [f32; 48] = [0.0; 48]
+    assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
+    let w2 = make_test_world()
+    assert import_save(mut w2, save_buf) == 1u32
+    assert w2.player.cauldron_tier == 1u32
+    assert w2.player.magnet_tier == 1u32
+    assert w2.player.beetle_tier == 1u32
+    assert w2.player.talisman_tier == 1u32
+    assert w2.player.forge_rune == FORGE_RUNE_GALE
+    assert w2.player.runes_unlocked == w.player.runes_unlocked
+    assert w2.player.forge_count == w.player.forge_count
+}
+
+test "active [8] 虛天鼎 slam, [9] 元磁神光 projectile conversion, and autonomous 噬金蟲 swarm" {
+    let w = make_test_world()
+    w.player.qi = w.player.max_qi
+    w.enemies[0].alive = 1
+    w.enemies[0].x = w.player.x
+    w.enemies[0].z = w.player.z - 6.0f32
+    w.enemies[0].y = terrain_height(w.enemies[0].x, w.enemies[0].z)
+    w.enemies[0].hp = 500.0
+    w.enemies[0].max_hp = 500.0
+    w.enemy_max_posture[0] = 100.0
+    w.enemy_posture[0] = 0.0
+
+    // [8] 虛天鼎鎮壓 slams 3D cauldron, deals massive AoE dmg & shatters >=65% posture!
+    world_step(mut w, 0.016, IN_SKILL_CAULDRON, 0.0, 0.0, 0.0)
+    assert w.player.cauldron_cd > 1.0f32
+    assert w.cauldron_fx_timer > 0.5f32
+    assert w.enemies[0].hp < 440.0f32
+    assert w.enemy_posture[0] >= 60.0f32 || w.enemy_stagger[0] > 0.1f32
+
+    // Spawn an incoming hostile demonic projectile and cast [9] 元磁神光!
+    w.projs[0] = Projectile {
+        active: 1, friendly: 0, kind: 1,
+        x: w.player.x, y: w.player.y + 1.4f32, z: w.player.z - 5.0f32,
+        vx: 0.0, vy: 0.0, vz: 10.0, damage: 25.0, radius: 0.5, life: 3.0,
+    }
+    w.player.qi = w.player.max_qi
+    world_step(mut w, 0.016, IN_SKILL_MAGNET, 0.0, 0.0, 0.0)
+    assert w.player.magnet_cd > 1.0f32
+    assert w.magnet_fx_timer > 0.5f32
+    assert w.projs[0].friendly == 1u32 // Hostile projectile converted to friendly counter-bolt!
+    assert w.enemy_frost[0] > 1.0f32   // Enemy magnetically slowed!
+
+    // Autonomous 噬金蟲群 (Gold-Devouring Beetles) chew nearby enemy HP & restore Qi!
+    w.hitstop_timer = 0.0f32
+    w.player.qi = 10.0f32
+    let hp_pre_beetle = w.enemies[0].hp
+    w.beetle_tick = 0.01f32
+    world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+    assert w.enemies[0].hp < hp_pre_beetle
+    assert w.player.qi > 12.0f32
+
+    // Pack HUD telemetry confirms extended 256-float layout!
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[224] > 0.5f32 && hud[225] > 0.5f32
 }

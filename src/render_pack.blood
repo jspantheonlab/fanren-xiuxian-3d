@@ -6,7 +6,7 @@ pub const MAX_INSTANCES: u64 = 960
 pub const PARTICLE_FLOATS: u64 = 12
 pub const LIGHT_FLOATS: u64 = 8
 pub const MAX_LIGHTS: u64 = 8
-pub const HUD_FLOATS: u64 = 192
+pub const HUD_FLOATS: u64 = 256
 
 // Dragon boss body segments between the head and the tail
 priv const DRAGON_SEGMENTS: u64 = 13
@@ -255,7 +255,8 @@ pub fn pack_render_frame(
     let eye = vec3(w.cam.cur_x + sx, w.cam.cur_y + sy, w.cam.cur_z)
     let look = vec3(w.cam.look_x, w.cam.look_y, w.cam.look_z)
     let view = mat4_look_at(eye, look, vec3(0.0, 1.0, 0.0))
-    let proj = mat4_perspective(1.04f32, aspect, 0.25, 260.0)
+    let dyn_fov = clampf(1.04f32 + w.fov_kick, 0.80, 1.24)
+    let proj = mat4_perspective(dyn_fov, aspect, 0.25, 260.0)
     let vp = mat4_mul(proj, view)
 
     let inst_count: u64 = 0
@@ -1344,7 +1345,7 @@ pub fn pack_render_frame(
     }
 
     // 10. Azure Bamboo Cloud-Swarm Flying Swords (青竹蜂雲劍 — tinted by equipped Sword Aura cosmetic!)
-    let active_swords = realm_sword_count(w.player.realm)
+    let active_swords = effective_sword_count(w)
     for i in 0..active_swords {
         let sw = w.swords[i]
         if close_up && sw.state == SWORD_ORBIT { continue }
@@ -1396,6 +1397,102 @@ pub fn pack_render_frame(
             mat4_trs(vec3(sx, sy, sz), -w.time * 2.9f32, -0.68, -0.45, 0.44, 1.0, 0.44),
             MESH_RUNE_RING, 1.0, 0.96, 0.78, 0.62, 0.90, 1.0, FLAG_ADDITIVE,
         )
+    }
+
+    // 10a2. 噬金蟲群 (Gold-Devouring Beetle Swarm): autonomous 3D metallic-gold spirit insects orbiting Han Li & darting at foes!
+    if !close_up {
+        let beetle_count: u64 = 2u64 + w.player.beetle_tier.to_u64() * 2u64
+        let dart_t = if w.beetle_tick < 0.34f32 { std.f32.sin((w.beetle_tick / 0.34f32) * PI) } else { 0.0f32 }
+        let b_tx = w.player.x
+        let b_ty = w.player.y + 1.5f32
+        let b_tz = w.player.z
+        let has_bt = false
+        if dart_t > 0.02f32 && w.aim_target >= 0 && w.aim_target.to_u64() < MAX_ENEMIES {
+            let te = w.enemies[w.aim_target.to_u64()]
+            if te.alive != 0 && v3_dist_xz(w.player.x, w.player.z, te.x, te.z) < 18.0f32 {
+                b_tx = te.x
+                b_ty = te.y + 1.35f32
+                b_tz = te.z
+                has_bt = true
+            }
+        }
+        for bi in 0..beetle_count {
+            let bf = bi.to_f32()
+            let ang = w.time * (3.1f32 + (bi % 3).to_f32() * 0.45f32) + (bf / beetle_count.to_f32()) * TAU
+            let rad = 1.55f32 + (bi % 3).to_f32() * 0.38f32
+            let ox = w.player.x + std.f32.cos(ang) * rad
+            let oy = w.player.y + 1.55f32 + std.f32.sin(ang * 2.2f32 + bf) * 0.58f32
+            let oz = w.player.z + std.f32.sin(ang) * rad
+            let bx = if has_bt { lerpf(ox, b_tx + std.f32.cos(ang * 2.0f32) * 0.9f32, dart_t * 0.85f32) } else { ox }
+            let by = if has_bt { lerpf(oy, b_ty + std.f32.sin(ang * 3.0f32) * 0.45f32, dart_t * 0.85f32) } else { oy }
+            let bz = if has_bt { lerpf(oz, b_tz + std.f32.sin(ang * 2.0f32) * 0.9f32, dart_t * 0.85f32) } else { oz }
+            let flap = std.f32.sin(w.time * 32.0f32 + bf * 2.3f32) * 0.65f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(bx, by, bz), -ang + 1.57f32, 0.18, 0.0, 0.14, 0.11, 0.21),
+                MESH_ORB, 1.0, 0.84, 0.20, 1.0, 0.55, 0.95, FLAG_NONE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(bx, by + 0.05f32, bz), -ang, flap, 0.35, 0.28, 0.24, 0.28),
+                MESH_RUNE_RING, 1.0, 0.92, 0.42, 0.72, 0.88, 1.0, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+    // 10a3. Active [8] 虛天鼎鎮壓 Colossal Descending 3D Xu Tian Cauldron + Dual Sealing Halos!
+    if w.cauldron_fx_timer > 0.01f32 {
+        let ct = clampf(1.0f32 - w.cauldron_fx_timer / 1.45f32, 0.0, 1.0)
+        let drop_t = clampf(ct / 0.26f32, 0.0, 1.0)
+        let drop_ease = 1.0f32 - (1.0f32 - drop_t) * (1.0f32 - drop_t) * (1.0f32 - drop_t)
+        let fade_out = if ct > 0.76f32 { clampf((1.0f32 - ct) / 0.24f32, 0.0, 1.0) } else { 1.0f32 }
+        let c_sc = (3.1f32 + w.player.cauldron_tier.to_f32() * 0.24f32) * (0.45f32 + 0.55f32 * fade_out)
+        let c_y = w.cauldron_fx_y + lerpf(13.5f32, 0.28f32, drop_ease)
+        let c_yaw = w.time * 2.8f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.cauldron_fx_x, c_y, w.cauldron_fx_z), c_yaw, 0.0, 0.0, c_sc, c_sc, c_sc),
+            MESH_CAULDRON, 1.05, 0.94, 0.64, fade_out, 0.48, 0.95, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.cauldron_fx_x, w.cauldron_fx_y + 0.16f32, w.cauldron_fx_z), c_yaw * 1.4f32, 0.0, 0.0, 5.2f32 + drop_ease * 3.8f32, 1.0, 5.2f32 + drop_ease * 3.8f32),
+            MESH_RUNE_RING, 1.0, 0.84, 0.28, 0.82f32 * fade_out, 1.0, 1.0, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.cauldron_fx_x, c_y + 2.2f32, w.cauldron_fx_z), -c_yaw * 1.8f32, 0.28, 0.0, 4.4f32, 1.0, 4.4f32),
+            MESH_LOTUS_HALO, 0.30, 1.0, 0.72, 0.70f32 * fade_out, 0.95, 1.0, FLAG_ADDITIVE,
+        )
+        push_light(mut light_count, mut lights, max_l, w.cauldron_fx_x, c_y + 2.4f32, w.cauldron_fx_z, 26.0, 1.0, 0.84, 0.32, 2.8f32 * fade_out)
+    }
+
+    // 10a4. Active [9] 元磁神光 Five-Element Magnetic Light Dome + Gyroscopic Polarity Rings!
+    if w.magnet_fx_timer > 0.01f32 {
+        let mt = clampf(1.0f32 - w.magnet_fx_timer / 1.25f32, 0.0, 1.0)
+        let alpha_m = clampf((1.0f32 - mt) * 1.45f32, 0.0, 1.0)
+        let dome_r = lerpf(2.8f32, 9.8f32 + w.player.magnet_tier.to_f32() * 0.9f32, 1.0f32 - (1.0f32 - mt) * (1.0f32 - mt))
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + 1.35f32, w.player.z), w.time * 2.2f32, 0.0, 0.0, dome_r, dome_r * 0.72f32, dome_r),
+            MESH_ORB, 0.28, 0.88, 1.0, 0.64f32 * alpha_m, 1.0, 1.0, FLAG_SHIELD + FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + 1.40f32, w.player.z), w.time * 4.5f32, 0.55, 0.25, dome_r * 0.84f32, 1.0, dome_r * 0.84f32),
+            MESH_RUNE_RING, 1.0, 0.86, 0.34, 0.92f32 * alpha_m, 1.0, 1.0, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + 1.40f32, w.player.z), -w.time * 3.8f32, -0.62, -0.35, dome_r * 0.95f32, 1.0, dome_r * 0.95f32),
+            MESH_RUNE_RING, 0.32, 0.96, 1.0, 0.90f32 * alpha_m, 1.0, 1.0, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(w.player.x, w.player.y + 0.22f32, w.player.z), w.time * 3.1f32, 0.0, 0.0, dome_r * 1.05f32, 1.0, dome_r * 1.05f32),
+            MESH_LOTUS_HALO, 0.42, 0.94, 1.0, 0.85f32 * alpha_m, 1.0, 1.0, FLAG_ADDITIVE,
+        )
+        push_light(mut light_count, mut lights, max_l, w.player.x, w.player.y + 2.4f32, w.player.z, 28.0, 0.34, 0.90, 1.0, 3.1f32 * alpha_m)
     }
 
     // 10b. Connected P2P Rival / Co-op Dao-Fellow Cultivator (聯機道友 / 論劍強敵)!
@@ -1671,6 +1768,26 @@ pub fn pack_render_frame(
                 }
                 ahead = pos
             }
+            // Sovereign Dragon Halo Rings & Nine-Heavens / Blood-Miasma Crown Aura!
+            let (dhr, dhg, dhb) = if is_th { (1.0f32, 0.88f32, 0.34f32) } else { (1.0f32, 0.22f32, 0.20f32) }
+            let d_ring_sc = if is_p2_boss { 4.2f32 } else { 3.1f32 }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(e.x - std.f32.sin(e.yaw) * 1.4f32, head_y + 0.6f32, e.z - std.f32.cos(e.yaw) * 1.4f32), e.yaw, HALF_PI, w.time * (if is_th { 3.2f32 } else { -2.2f32 }), d_ring_sc, d_ring_sc, d_ring_sc),
+                MESH_RUNE_RING, dhr, dhg, dhb, 0.78, 1.05, 1.0, FLAG_ADDITIVE,
+            )
+            if is_p2_boss || is_th {
+                for oi in 0..4u64 {
+                    let oa = w.time * 2.4f32 + (oi.to_f32() / 4.0f32) * TAU
+                    let ox = e.x + std.f32.cos(oa) * 3.4f32
+                    let oz = e.z + std.f32.sin(oa) * 3.4f32
+                    push_inst(
+                        mut inst_count, mut instances, max_inst,
+                        mat4_trs(vec3(ox, head_y + 0.4f32 + std.f32.sin(oa * 2.0f32) * 0.5f32, oz), oa, 0.0, 0.0, 0.36, 0.36, 0.36),
+                        MESH_ORB, dhr, dhg, dhb, 0.90, 1.2, 1.0, FLAG_ADDITIVE,
+                    )
+                }
+            }
             // Boss dynamic molten crimson or golden-thunder light!
             push_light(
                 mut light_count, mut lights, max_l, e.x, head_y + 1.0f32, e.z, 24.0,
@@ -1744,7 +1861,39 @@ pub fn pack_render_frame(
                     mat4_trs(vec3(hx, e.y + 2.2f32, hz), e.yaw, HALF_PI, w.time * (if is_p2_boss { 2.8f32 } else { 1.4f32 }), if is_p2_boss { 2.35f32 } else { 1.85f32 }, if is_p2_boss { 2.35f32 } else { 1.85f32 }, if is_p2_boss { 2.35f32 } else { 1.85f32 }),
                     MESH_RUNE_RING, hr, hg, hb, 0.85, 0.98, 1.0, FLAG_ADDITIVE,
                 )
+                // AAA Bespoke Sovereign Regalia: 6-Crystal Qianlan Ice Halo (玄骨) or 8-Blade Spinning Blood-Flame Wheel (血焰魔君)!
+                let reg_n: u64 = if is_f { 6 } else { 8 }
+                let right_bx = std.f32.cos(e.yaw)
+                let right_bz = -std.f32.sin(e.yaw)
+                for ri in 0..reg_n {
+                    let ra = w.time * (if is_f { 1.35f32 } else { -2.25f32 }) + (ri.to_f32() / reg_n.to_f32()) * TAU
+                    let r_rad = if is_p2_boss { 2.25f32 } else { 1.82f32 }
+                    let rx = hx + right_bx * std.f32.cos(ra) * r_rad
+                    let ry = e.y + 2.35f32 + std.f32.sin(ra) * r_rad * 0.88f32
+                    let rz = hz + right_bz * std.f32.cos(ra) * r_rad
+                    if is_f {
+                        push_inst(
+                            mut inst_count, mut instances, max_inst,
+                            mat4_trs(vec3(rx, ry, rz), e.yaw + ra, 0.32, ra, 0.30, 0.78, 0.30),
+                            MESH_SPIRIT_PILLAR, 0.42, 0.95, 1.0, 0.88, 1.2, 1.0, FLAG_ADDITIVE,
+                        )
+                    } else {
+                        push_inst(
+                            mut inst_count, mut instances, max_inst,
+                            mat4_trs(vec3(rx, ry, rz), e.yaw, 0.0, ra + HALF_PI, 0.92, 0.92, 0.92),
+                            MESH_SWORD_ARC, 1.0, 0.24, 0.28, 0.86, 1.25, 1.0, FLAG_ADDITIVE,
+                        )
+                    }
+                }
                 push_light(mut light_count, mut lights, max_l, e.x, e.y + 2.2f32, e.z, if is_p2_boss { 28.0f32 } else { 22.0f32 }, hr, hg, hb, if is_p2_boss { 2.9f32 } else { 2.2f32 })
+            }
+            // Stagger / Posture-Broken Vulnerable Golden Halo around broken enemies!
+            if w.enemy_stagger[i] > 0.05f32 {
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(e.x, e.y + 0.22f32, e.z), w.time * 4.5f32, 0.0, 0.0, 2.2, 1.0, 2.2),
+                    MESH_RUNE_RING, 1.0, 0.82, 0.24, 0.92, 1.3, 1.0, FLAG_ADDITIVE,
+                )
             }
         }
     }
@@ -2015,7 +2164,7 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[5] = w.player.xp
     hud[6] = w.player.xp_need
     hud[7] = w.player.realm.to_f32()
-    hud[8] = realm_sword_count(w.player.realm).to_f32()
+    hud[8] = effective_sword_count(w).to_f32()
     hud[9] = w.player.spirit_stones.to_f32()
     hud[10] = w.player.bottle_charge
     hud[11] = w.player.flying.to_f32()
@@ -2229,13 +2378,59 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     hud[189] = w.weather_rain
     hud[190] = count_bits_8(w.chests_opened).to_f32()
     hud[191] = ((w.player.wings_active & 1u32) | ((w.player.wings_tier & 7u32) << 1)).to_f32()
+
+    // AAA Action Combat, Posture, Style Rank, Schools, Cinematics, Boss Rush & NG+ Telemetry (hud[192..223])
+    hud[192] = w.lock_target.to_f32()
+    hud[193] = w.player.combo_step.to_f32()
+    hud[194] = w.player.parry_window
+    hud[195] = w.player.parry_cd
+    hud[196] = w.player.parries_landed.to_f32()
+    hud[197] = w.style_score
+    hud[198] = w.style_rank.to_f32()
+    hud[199] = w.player.school.to_f32()
+    hud[200] = w.impact_flash
+    hud[201] = w.fov_kick
+    hud[202] = w.hitstop_timer
+    hud[203] = w.exec_timer
+    hud[204] = w.boss_intro_timer
+    hud[205] = w.boss_intro_kind.to_f32()
+    hud[206] = if boss_active { w.enemy_posture[15] } else { 0.0f32 }
+    hud[207] = if boss_active { w.enemy_max_posture[15] } else { 1.0f32 }
+    hud[208] = if boss_active { w.enemy_stagger[15] } else { 0.0f32 }
+    hud[209] = find_executable_target(w).to_f32()
+    hud[210] = w.boss_rush_active.to_f32()
+    hud[211] = w.boss_rush_stage.to_f32()
+    hud[212] = w.boss_rush_timer
+    hud[213] = w.boss_rush_best
+    hud[214] = w.ng_plus_cycle.to_f32()
+    hud[215] = w.player.executions_landed.to_f32()
+    hud[216] = w.title_blend
+    hud[217] = w.player.heavy_charge
+    hud[218] = w.sfx_mask2.to_f32()
+    hud[219] = w.combat_heat
+    // Extended 8-Artifact 煉器閣 & 器靈銘文 Telemetry (hud[220..235])
+    hud[220] = w.player.cauldron_tier.to_f32()
+    hud[221] = w.player.magnet_tier.to_f32()
+    hud[222] = w.player.beetle_tier.to_f32()
+    hud[223] = w.player.talisman_tier.to_f32()
+    hud[224] = w.player.cauldron_cd
+    hud[225] = w.player.magnet_cd
+    hud[226] = w.player.mat_iron.to_f32()
+    hud[227] = w.player.mat_jade.to_f32()
+    hud[228] = w.player.mat_core.to_f32()
+    hud[229] = w.player.forge_rune.to_f32()
+    hud[230] = w.player.runes_unlocked.to_f32()
+    hud[231] = w.player.forge_count.to_f32()
+    hud[232] = w.cauldron_fx_timer
+    hud[233] = w.magnet_fx_timer
     HUD_FLOATS.to_u32()
 }
 
-/// Packs active enemy 3D overhead anchor points, HP, and target/status flags into `out` (8 floats per enemy).
-/// Tuple: `[idx, kind, x, y_top, z, hp, max_hp, flags]` (flags: 1=aimed, 2=frosted, 4=phase2, 8=damaged).
+/// Packs active enemy 3D overhead anchor points, HP, posture, stagger, and telegraph flags into `out` (10 floats per enemy).
+/// Tuple: `[idx, kind, x, y_top, z, hp, max_hp, flags, posture_ratio, stagger_timer]`
+/// flags: 1=aimed, 2=frosted, 4=phase2, 8=damaged, 16=locked_on, 32=parryable_windup, 64=unblockable_windup, 128=staggered_exec.
 pub fn pack_enemies_hud(w: World, mut out: [f32]) -> u32 {
-    let max_n = out.len() / 8
+    let max_n = out.len() / 10
     let count: u64 = 0
     for i in 0..MAX_ENEMIES {
         if w.enemies[i].alive == 0 || count >= max_n { continue }
@@ -2250,11 +2445,20 @@ pub fn pack_enemies_hud(w: World, mut out: [f32]) -> u32 {
         } else {
             e.y + 2.65f32
         }
+        let is_windup = e.atk_state == ATK_WINDUP
+        let is_unblock = w.enemy_unblockable[i] != 0
+        let is_stag = w.enemy_stagger[i] > 0.05f32
         let flags: u32 = (if w.aim_target == i.to_i32() { 1u32 } else { 0u32 })
             | (if w.enemy_frost[i] > 0.05f32 { 2u32 } else { 0u32 })
             | (if is_boss_kind(ek) && w.boss_phase >= 2 { 4u32 } else { 0u32 })
             | (if e.hp < e.max_hp - 0.5f32 { 8u32 } else { 0u32 })
-        let o = count * 8
+            | (if w.lock_target == i.to_i32() { 16u32 } else { 0u32 })
+            | (if is_windup && !is_unblock { 32u32 } else { 0u32 })
+            | (if is_windup && is_unblock { 64u32 } else { 0u32 })
+            | (if is_stag { 128u32 } else { 0u32 })
+        let max_p = if w.enemy_max_posture[i] > 1.0f32 { w.enemy_max_posture[i] } else { 60.0f32 }
+        let pos_ratio = clampf(w.enemy_posture[i] / max_p, 0.0, 1.0)
+        let o = count * 10
         out[o] = i.to_f32()
         out[o + 1] = ek.to_f32()
         out[o + 2] = e.x
@@ -2263,6 +2467,8 @@ pub fn pack_enemies_hud(w: World, mut out: [f32]) -> u32 {
         out[o + 5] = e.hp
         out[o + 6] = e.max_hp
         out[o + 7] = flags.to_f32()
+        out[o + 8] = pos_ratio
+        out[o + 9] = w.enemy_stagger[i]
         count += 1
     }
     count.to_u32()

@@ -454,9 +454,12 @@ priv fn build_dragon_head_mesh(mut cur: MeshCursor, mut verts: [f32], mut indice
     add_tube(mut cur, mut verts, mut indices, [0.0, -0.22, -0.30, 0.0, -0.46, 0.30, 0.0, -0.62, 0.90, 0.0, -0.66, 1.42, 0.0, -0.56, 1.72], [0.50, 0.42, 0.32, 0.28, 0.0], 16, 4, 0.42, ink, scale)
     add_ball(mut cur, mut verts, mut indices, vec3(0.0, -0.22, 0.45), vec3(0.32, 0.18, 0.55), 10, paint(0.98, 0.28, 0.08, 0.96))
     add_ribbon(mut cur, mut verts, mut indices, [0.0, -0.40, 0.50, 0.0, -0.40, 1.10, 0.0, -0.34, 1.60, 0.0, -0.46, 2.00], [0.14, 0.15, 0.10, 0.0], vec3(1.0, 0.0, 0.0), 0.3, 4, paint(0.66, 0.10, 0.09, 0.45), paint(0.92, 0.24, 0.14, 0.65))
+    // Sculpted sovereign dragon brow-crown jewel, jagged cheek armor plates & sweeping dorsal fins!
+    add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.56, 0.42), vec3(0.14, 0.10, 0.18), 10, paint(1.0, 0.78, 0.24, 0.96))
     for i in 0..4u64 {
         let f = i.to_f32()
         add_ball(mut cur, mut verts, mut indices, vec3(0.0, 0.50f32 - f * 0.035f32, 0.62f32 + f * 0.27f32), vec3(0.20f32 - f * 0.02f32, 0.09, 0.17), 7, if i % 2 == 0 { scale } else { ink })
+        add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 0.56f32 - f * 0.02f32, 0.20f32 - f * 0.26f32), vec3(0.0, 0.78, -0.62), 0.08, 0.46f32 + f * 0.06f32, gold)
     }
 
     let v0 = cur.vcount
@@ -528,11 +531,13 @@ priv fn build_dragon_seg_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices
     stitch(mut cur, mut verts, mut indices, v0, cols, true)
     for i in 0..3u64 {
         let z = 0.55f32 - i.to_f32() * 0.55f32
-        add_ribbon(mut cur, mut verts, mut indices, [0.0, 0.62, z, 0.0, 1.02, z - 0.16f32, 0.0, 1.38, z - 0.58f32], [0.26, 0.20, 0.0], vec3(0.0, 0.0, 1.0), 0.0, 4, paint(0.42, 0.06, 0.06, 0.42), dragon_flame())
+        add_ribbon(mut cur, mut verts, mut indices, [0.0, 0.62, z, 0.0, 1.08, z - 0.18f32, 0.0, 1.54, z - 0.62f32], [0.28, 0.22, 0.0], vec3(0.0, 0.0, 1.0), 0.0, 4, paint(0.42, 0.06, 0.06, 0.42), dragon_flame())
+        add_crystal(mut cur, mut verts, mut indices, vec3(0.0, 0.68, z), vec3(0.0, 0.72, -0.68), 0.075, 0.56, dragon_gold())
     }
     let v1 = cur.vcount
     let i1 = cur.icount
-    add_crystal(mut cur, mut verts, mut indices, vec3(0.62, 0.30, 0.10), vec3(0.8, 0.35, -0.8), 0.06, 0.42, dragon_gold())
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.64, 0.32, 0.16), vec3(0.82, 0.38, -0.78), 0.07, 0.50, dragon_gold())
+    add_crystal(mut cur, mut verts, mut indices, vec3(0.66, -0.05, -0.22), vec3(0.88, -0.10, -0.62), 0.055, 0.38, dragon_scale())
     mirror_x(mut cur, mut verts, mut indices, v1, i1)
 }
 
