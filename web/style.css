@@ -5274,7 +5274,7 @@ body.story-dialogue-open .mobile-controls {
 .combat-tutorial {
   position: fixed;
   left: 18px;
-  top: 72px;
+  top: 86px;
   z-index: 16;
   pointer-events: auto;
   width: 222px;
@@ -5851,7 +5851,7 @@ body.modal-open .story-whisper {
   .pl-svg { width: 13px !important; height: 13px !important; }
   .story-whisper {
     bottom: auto !important;
-    top: calc(42px + env(safe-area-inset-top, 0px)) !important;
+    top: calc(68px + env(safe-area-inset-top, 0px)) !important;
     left: calc(10px + env(safe-area-inset-left, 0px)) !important;
     max-width: min(320px, 42vw) !important;
   }
@@ -5859,7 +5859,7 @@ body.modal-open .story-whisper {
 
 @media (orientation: portrait) and (max-width: 900px) {
   .rotate-landscape-overlay { display: flex !important; }
-  #hud, #title-overlay, #end-overlay, #combat-overlay, .mobile-controls {
+  #hud, #title-overlay, #end-overlay, #combat-overlay, .mobile-controls, #perf-metrics {
     display: none !important;
   }
 }
@@ -5868,6 +5868,279 @@ body.portrait-blocked #hud,
 body.portrait-blocked #title-overlay,
 body.portrait-blocked #end-overlay,
 body.portrait-blocked #combat-overlay,
-body.portrait-blocked .mobile-controls {
+body.portrait-blocked .mobile-controls,
+body.portrait-blocked #perf-metrics {
   display: none !important;
+}
+
+/* ============================================================================
+ *  Multi-Locale Switcher (Title Bar + System Drawer) & Non-CJK Typography
+ * ============================================================================ */
+.locale-bar {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  right: calc(20px + env(safe-area-inset-right, 0px));
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(10, 19, 27, 0.84), rgba(6, 12, 18, 0.90));
+  border: 1px solid rgba(232, 198, 120, 0.44);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 0 12px rgba(89, 212, 176, 0.08);
+  backdrop-filter: blur(8px);
+}
+.loc-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #c5dad4;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.loc-btn:hover {
+  color: #fff6dc;
+  background: rgba(232, 198, 120, 0.12);
+}
+.loc-btn.active {
+  color: #071318;
+  background: linear-gradient(135deg, #f3d27d, #59d4b0);
+  border-color: rgba(255, 244, 206, 0.72);
+  box-shadow: 0 0 12px rgba(89, 212, 176, 0.32);
+}
+
+.sys-locale-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 3px 3px 5px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid rgba(232, 198, 120, 0.22);
+}
+.sys-loc-chip {
+  border: 1px solid rgba(232, 198, 120, 0.22);
+  background: rgba(14, 25, 34, 0.65);
+  color: #cde0da;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 4px 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.sys-loc-chip:hover {
+  border-color: rgba(232, 198, 120, 0.54);
+  color: #fff6dc;
+}
+.sys-loc-chip.active {
+  background: linear-gradient(135deg, rgba(243, 210, 125, 0.92), rgba(89, 212, 176, 0.88));
+  color: #071318;
+  border-color: rgba(255, 244, 206, 0.85);
+}
+
+.sys-drawer { width: 184px; }
+
+/* Crisp non-CJK typography adjustments so English & Japanese never wrap/overflow compact seals */
+html[data-locale="en"] .title-seal-vertical {
+  writing-mode: horizontal-tb;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  padding: 6px 10px;
+}
+html[data-locale="en"] .title-hero-headings .main-title {
+  font-size: clamp(32px, 3.8vw, 48px);
+  line-height: 1.08;
+  letter-spacing: 0.03em;
+}
+html[data-locale="en"] .title-hero-headings .sub-title {
+  font-size: 13.5px;
+  letter-spacing: 0.14em;
+}
+html[data-locale="en"] .ink-action-row .sk-name,
+html[data-locale="en"] .sk-stance .sk-name {
+  font-size: 8.5px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+html[data-locale="en"] .ink-action-row .pl-name {
+  font-size: 8px;
+  letter-spacing: 0;
+}
+html[data-locale="en"] .tr-pill {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+html[data-locale="en"] .ink-realm-cluster .realm-seal,
+html[data-locale="en"] .school-mini-badge {
+  font-size: 9.5px;
+  letter-spacing: 0.02em;
+}
+html[data-locale="en"] .sr-kanji {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+html[data-locale="en"] .m-act-btn small {
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+html[data-locale="en"] .combat-tutorial { width: 258px; }
+html[data-locale="en"] .sys-drawer { width: 208px; }
+html[data-locale="ja"] .ink-action-row .sk-name,
+html[data-locale="ja"] .sk-stance .sk-name {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+html[data-locale="ja"] .combat-tutorial { width: 246px; }
+html[data-locale="ja"] .sys-drawer { width: 196px; }
+
+/* ============================================================================
+ *  Real-Time FPS & WebGL2 Performance Metrics Telemetry HUD ([F3] / Click)
+ * ============================================================================ */
+.perf-metrics {
+  position: fixed;
+  top: calc(46px + env(safe-area-inset-top, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  z-index: 15;
+  pointer-events: auto;
+  user-select: none;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+  color: #dff2ec;
+  background: linear-gradient(135deg, rgba(7, 14, 21, 0.78), rgba(6, 11, 17, 0.64));
+  border: 1px solid rgba(232, 198, 120, 0.30);
+  border-left: 2px solid rgba(92, 224, 184, 0.72);
+  border-radius: 8px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, top 0.25s ease;
+}
+body:not(.in-game) .perf-metrics {
+  top: calc(16px + env(safe-area-inset-top, 0px));
+  z-index: 42;
+}
+.perf-metrics:hover {
+  border-color: rgba(232, 198, 120, 0.56);
+  background: linear-gradient(135deg, rgba(9, 18, 26, 0.88), rgba(7, 13, 20, 0.78));
+}
+.perf-metrics.perf-hidden {
+  display: none !important;
+}
+.perf-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.perf-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ce0b8;
+  box-shadow: 0 0 8px rgba(92, 224, 184, 0.85);
+  flex-shrink: 0;
+}
+.perf-dot.warn {
+  background: #f3c45a;
+  box-shadow: 0 0 8px rgba(243, 196, 90, 0.85);
+}
+.perf-dot.crit {
+  background: #ff6464;
+  box-shadow: 0 0 8px rgba(255, 100, 100, 0.85);
+}
+.perf-fps-val {
+  font-weight: 800;
+  font-size: 12px;
+  color: #78f2cc;
+  min-width: 44px;
+}
+.perf-fps-val.warn { color: #f6d06f; }
+.perf-fps-val.crit { color: #ff7e7e; }
+.perf-sep {
+  color: rgba(232, 198, 120, 0.36);
+}
+.perf-mini-stat {
+  color: #bdd6cf;
+  font-size: 10.5px;
+}
+.perf-spark {
+  display: block;
+  width: 58px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(3, 8, 13, 0.55);
+  border: 1px solid rgba(92, 224, 184, 0.16);
+}
+.perf-detail {
+  display: none;
+  padding: 6px 10px 7px;
+  border-top: 1px solid rgba(232, 198, 120, 0.20);
+  min-width: 248px;
+  max-width: 292px;
+}
+.perf-metrics.expanded .perf-detail {
+  display: block;
+}
+.perf-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.perf-k {
+  color: #96b4ac;
+}
+.perf-v {
+  color: #eef7f4;
+  font-weight: 600;
+  text-align: right;
+}
+.perf-gpu-row {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(232, 198, 120, 0.18);
+  font-size: 9.5px;
+  color: #a8c4bc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.perf-foot-hint {
+  margin-top: 4px;
+  font-size: 9px;
+  color: rgba(232, 198, 120, 0.72);
+  text-align: right;
+  font-family: inherit;
+}
+
+@media (max-height: 500px), (max-width: 860px) {
+  .locale-bar {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    padding: 3px;
+  }
+  .loc-btn { font-size: 10px; padding: 3px 7px; }
+  .perf-metrics {
+    top: calc(38px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  .perf-compact { padding: 3px 7px; gap: 5px; font-size: 10px; }
+  .perf-fps-val { font-size: 10.5px; min-width: 38px; }
+  .perf-mini-extra { display: none; }
+  .perf-spark { width: 42px; height: 13px; }
+  .perf-detail { min-width: 214px; }
 }

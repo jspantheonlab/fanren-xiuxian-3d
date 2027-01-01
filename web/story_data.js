@@ -1,5 +1,6 @@
 // 《凡人修仙傳 · 黃楓血禁》 五卷原著主線劇本、水墨鎏金人物立繪、古修玉簡與三重飛升結局
 // 100% 離線內建，零外部 CDN 依賴
+import { t, registerStoryApplier } from "./i18n.js";
 
 export const STORY_STORAGE_KEY = "fanren_story_chronicle_v1";
 
@@ -653,22 +654,23 @@ export function resolveStoryObjective(hud, chronicle) {
   const slain = Math.round(hud[22] || 0);
   const canBreak = (hud[24] || 0) >= 0.5;
   const vol = Math.min(5, Math.max(1, chronicle.currentVolume || 1));
+  const badge = t(`story.volBadge.${vol}`);
 
   // Inside a dungeon: always guide toward wave clear -> exit portal
   if (zone >= 1 && zone <= 3) {
     if (wave >= 4) {
       return {
         vol,
-        badge: `第${["一", "二", "三", "四", "五"][vol - 1]}卷`,
-        zh: "秘境魔尊已伏誅！前往東南歸返陣返回黃楓谷推進劇情",
+        badge,
+        zh: t("obj.dungeonDone"),
         waypoint: { ...STORY_COORDS.exitPortal, zone },
       };
     }
-    const zBoss = zone === 1 ? "玄骨寒驪" : zone === 2 ? "血焰魔君" : "太古雷蛟";
+    const zBoss = zone === 1 ? CHARACTERS.xuangu.name : zone === 2 ? CHARACTERS.xueyan.name : CHARACTERS.leijiao.name;
     return {
       vol,
-      badge: `第${["一", "二", "三", "四", "五"][vol - 1]}卷`,
-      zh: wave >= 3 ? `直面秘境首領【${zBoss}】，奪取上古傳世法寶！` : `蕩平秘境第 ${Math.max(1, wave)}/3 波妖潮，直逼北方魔尊高台`,
+      badge,
+      zh: wave >= 3 ? t("obj.dungeonBoss", { boss: zBoss }) : t("obj.dungeonWave", { wave: Math.max(1, wave) }),
       waypoint: { x: 0.0, z: -44.0, label: zBoss, zone },
     };
   }
@@ -676,8 +678,8 @@ export function resolveStoryObjective(hud, chronicle) {
   if (realm >= 9) {
     return {
       vol: 5,
-      badge: "飛升圓滿",
-      zh: "化神飛升大圓滿！可自由御劍遨遊、開啟全數古修玉簡或重溫五卷劇情",
+      badge: t("story.volBadgeAscended"),
+      zh: t("obj.ascended"),
       waypoint: null,
     };
   }
@@ -686,31 +688,31 @@ export function resolveStoryObjective(hud, chronicle) {
     if (!chronicle.flags.talkedNangong && Math.round(hud[184] || 0) === 0 && slain < 2 && herbs < 2) {
       return {
         vol: 1,
-        badge: "第一卷",
-        zh: "赴靈台 [G] 訪南宮婉，採藥斬妖",
+        badge: t("story.volBadge.1"),
+        zh: t("obj.v1.nangong"),
         waypoint: { ...STORY_COORDS.nangong, zone: 0 },
       };
     }
     if (canBreak && realm < 3) {
       return {
         vol: 1,
-        badge: "第一卷",
-        zh: "修為圓滿！按 [B] 破境衝擊築基",
+        badge: t("story.volBadge.1"),
+        zh: t("obj.v1.break"),
         waypoint: { ...STORY_COORDS.altar, zone: 0 },
       };
     }
     if (bossesSlain === 0) {
       return {
         vol: 1,
-        badge: "第一卷",
-        zh: "赴西方血禁斬【墨蛟王】或破境築基",
+        badge: t("story.volBadge.1"),
+        zh: t("obj.v1.boss"),
         waypoint: { ...STORY_COORDS.bloodRidge, zone: 0 },
       };
     }
     return {
       vol: 1,
-      badge: "第一卷",
-      zh: "歸返靈台與南宮婉共議虛天殿",
+      badge: t("story.volBadge.1"),
+      zh: t("obj.v1.return"),
       waypoint: { ...STORY_COORDS.nangong, zone: 0 },
     };
   }
@@ -719,15 +721,15 @@ export function resolveStoryObjective(hud, chronicle) {
     if ((cleared & 1) === 0) {
       return {
         vol: 2,
-        badge: "第二卷",
-        zh: "入東北【虛天冰殿】奪乾藍冰焰",
+        badge: t("story.volBadge.2"),
+        zh: t("obj.v2.enter"),
         waypoint: { ...STORY_COORDS.portalFrost, zone: 0 },
       };
     }
     return {
       vol: 2,
-      badge: "第二卷",
-      zh: "銀月已蘇醒，啟程探訪墜魔古淵",
+      badge: t("story.volBadge.2"),
+      zh: t("obj.v2.next"),
       waypoint: { ...STORY_COORDS.portalAbyss, zone: 0 },
     };
   }
@@ -736,15 +738,15 @@ export function resolveStoryObjective(hud, chronicle) {
     if ((cleared & 2) === 0) {
       return {
         vol: 3,
-        badge: "第三卷",
-        zh: "入西南【墜魔古淵】奪虛天鼎",
+        badge: t("story.volBadge.3"),
+        zh: t("obj.v3.enter"),
         waypoint: { ...STORY_COORDS.portalAbyss, zone: 0 },
       };
     }
     return {
       vol: 3,
-      badge: "第三卷",
-      zh: "虛天鼎鎮魔，北赴古閣探劍塚",
+      badge: t("story.volBadge.3"),
+      zh: t("obj.v3.next"),
       waypoint: { ...STORY_COORDS.lihuayuan, zone: 0 },
     };
   }
@@ -753,15 +755,15 @@ export function resolveStoryObjective(hud, chronicle) {
     if ((cleared & 4) === 0) {
       return {
         vol: 4,
-        badge: "第四卷",
-        zh: "入西北【九霄劍塚】奪辟邪神雷珠",
+        badge: t("story.volBadge.4"),
+        zh: t("obj.v4.enter"),
         waypoint: { ...STORY_COORDS.portalTomb, zone: 0 },
       };
     }
     return {
       vol: 4,
-      badge: "第四卷",
-      zh: "三寶齊聚！返靈台立靈界之約",
+      badge: t("story.volBadge.4"),
+      zh: t("obj.v4.next"),
       waypoint: { ...STORY_COORDS.nangong, zone: 0 },
     };
   }
@@ -770,15 +772,15 @@ export function resolveStoryObjective(hud, chronicle) {
   if (canBreak) {
     return {
       vol: 5,
-      badge: "第五卷",
-      zh: "按 [B] 渡九霄天劫，化神飛升！",
+      badge: t("story.volBadge.5"),
+      zh: t("obj.v5.break"),
       waypoint: { ...STORY_COORDS.altar, zone: 0 },
     };
   }
   return {
     vol: 5,
-    badge: "第五卷",
-    zh: "太極靈台打坐 [C] 突破化神飛升",
+    badge: t("story.volBadge.5"),
+    zh: t("obj.v5.meditate"),
     waypoint: { ...STORY_COORDS.altar, zone: 0 },
   };
 }
@@ -796,20 +798,13 @@ export function buildNpcConversation(npcId, hud, chronicle) {
   const cleared = Math.round(hud[153] || 0);
 
   if (npcId === "lihuayuan") {
-    const volLines = {
-      1: "韓立，血色禁地兇險異常。採得的千年靈草切莫浪費，來我丹器閣煉成【回春丹】與【築基丹】，再鍛造你的青竹蜂雲劍，方有把握硬撼墨蛟王！",
-      2: "東北方的虛天古陣已現寒光！聽聞玄骨老魔殘魂盤踞殿內，此獠擅使乾藍冰焰，切記備足丹藥與金光護體，不可掉以輕心。",
-      3: "連玄骨都被你斬於劍下，還喚醒了上古器靈銀月！西南「墜魔古淵」魔氣沖天，若能取回虛天鼎，你的煉丹之術便能成倍暴漲！",
-      4: "虛天鼎鎮魔、風雷雙翼大成，連為師都要刮目相看！西北「九霄劍塚」的辟邪神雷珠可抵消半數飛升天劫，務必收入囊中！",
-      5: "三寶齊聚、青竹大成！為師一生修仙，最得意之事便是收了你這個謹慎又狠辣的弟子。放手衝擊化神飛升吧，黃楓谷永遠是你的根！",
-    };
     return {
       speaker: "lihuayuan",
-      title: `李化元師尊 · 第${["一", "二", "三", "四", "五"][vol - 1]}卷指點`,
-      text: volLines[vol] || volLines[1],
+      title: t("npc.elder.title", { vol: t(`story.volBadge.${vol}`) }),
+      text: t(`npc.elder.v${vol}`),
       actions: [
-        { id: "open_pavilion", style: "gold", tag: "坊", label: "進入丹器坊市", sub: "煉丹・鍛寶・切換劍意與天象" },
-        { id: "close", style: "ghost", tag: "辭", label: "謹記師尊教誨", sub: "退出對話返回黃楓谷" },
+        { id: "open_pavilion", style: "gold", tag: t("npc.elder.actPavTag"), label: t("npc.elder.actPavLbl"), sub: t("npc.elder.actPavSub") },
+        { id: "close", style: "ghost", tag: t("npc.elder.actCloseTag"), label: t("npc.elder.actCloseLbl"), sub: t("npc.elder.actCloseSub") },
       ],
     };
   }
@@ -819,55 +814,26 @@ export function buildNpcConversation(npcId, hud, chronicle) {
     ngStage === 0 ||
     (ngStage === 1 && (slain >= 2 || herbs >= 2 || realm >= 1)) ||
     (ngStage === 2 && (realm >= 3 || bosses >= 1 || cleared > 0));
-  const stageMeta = [
-    {
-      quote: "韓師弟，血色禁地煞氣愈發濃烈。我於太極靈台候你多時，這份掩月宗靈石、藥材與回春丹你且收下，切莫獨自涉險。",
-      tag: "緣",
-      btn: "接受掩月宗仙緣贈禮",
-      sub: "靈石 +25 · 藥材 +2 · 回春丹 ×1",
-      req: "隨時可領取",
-    },
-    {
-      quote: "你的青竹劍意愈發凝練，神識亦遠勝同階。待你斬妖或採藥略有小成，我便以掩月秘法助你喚醒古寶中的天狼器靈「銀月」！",
-      tag: "月",
-      btn: "喚醒靈獸【銀月】",
-      sub: "靈石 +35 · 築基丹 ×1 · 銀月隨行",
-      req: "需斬妖 ≥ 2 或採藥 ≥ 2 或達煉氣五層",
-    },
-    {
-      quote: "不愧是從血禁與古秘境殺出的奇才！既已築基破境或力斬魔尊，這份掩月秘藏便贈予韓道友，助你早日踏破九霄、飛升靈界！",
-      tag: "約",
-      btn: "領取靈界之約厚禮",
-      sub: "靈石 +80 · 狂暴丹 ×2 · 築基丹 ×1",
-      req: "需達築基期 或 斬殺魔尊 或 破境任一秘境",
-    },
-    {
-      quote: vol >= 5
-        ? "天劫將至，願你的青竹蜂雲劍與風雷翅照徹九霄。無論人界還是靈界，我都在大道盡頭等你重逢。"
-        : "大道漫漫，太極靈台永遠為你敞開。累了便歸來打坐吐納，莫忘了你我血禁之約。",
-      tag: null,
-      btn: null,
-      sub: null,
-      req: "掩月宗全數仙緣已圓滿",
-    },
-  ];
-  const st = stageMeta[ngStage] || stageMeta[3];
   const actions = [];
-  if (st.btn) {
+  let quote = "";
+  if (ngStage <= 2) {
+    quote = t(`npc.nangong.s${ngStage}.q`);
     actions.push({
       id: "claim_nangong",
       style: canClaim ? "gold" : "disabled",
-      tag: st.tag || "緣",
+      tag: t(`npc.nangong.s${ngStage}.tag`),
       disabled: !canClaim,
-      label: st.btn,
-      sub: canClaim ? st.sub : `未達成：${st.req}`,
+      label: t(`npc.nangong.s${ngStage}.btn`),
+      sub: canClaim ? t(`npc.nangong.s${ngStage}.sub`) : t("npc.nangong.unmet", { req: t(`npc.nangong.s${ngStage}.req`) }),
     });
+  } else {
+    quote = vol >= 5 ? t("npc.nangong.s3.q5") : t("npc.nangong.s3.q");
   }
-  actions.push({ id: "close", style: "ghost", tag: "辭", label: "告辭道友", sub: "返回太極靈台繼續修行" });
+  actions.push({ id: "close", style: "ghost", tag: t("npc.nangong.closeTag"), label: t("npc.nangong.closeLbl"), sub: t("npc.nangong.closeSub") });
   return {
     speaker: "nangong",
-    title: `南宮婉 · 掩月仙緣 (${Math.min(3, ngStage)}/3)`,
-    text: st.quote,
+    title: t("npc.nangong.title", { stage: Math.min(3, ngStage) }),
+    text: quote,
     actions,
   };
 }
@@ -888,3 +854,111 @@ export function resolveAscensionEnding(hud, chronicle) {
   }
   return ASCENSION_ENDINGS.sword_sovereign;
 }
+
+// Snapshot canonical zh-TW baseline and register in-place multi-locale overlay applier
+const BASE_STORY_SNAPSHOT = JSON.parse(JSON.stringify({
+  coords: STORY_COORDS,
+  characters: CHARACTERS,
+  volumes: STORY_VOLUMES,
+  scenes: STORY_SCENES,
+  slips: JADE_SLIPS,
+  whispers: STORY_WHISPERS,
+  endings: ASCENSION_ENDINGS,
+}));
+
+function applyStoryLocale(patch) {
+  // 1. Restore canonical zh-TW baseline first
+  for (const [k, v] of Object.entries(BASE_STORY_SNAPSHOT.coords)) {
+    if (STORY_COORDS[k]) STORY_COORDS[k].label = v.label;
+  }
+  for (const [k, v] of Object.entries(BASE_STORY_SNAPSHOT.characters)) {
+    if (CHARACTERS[k]) Object.assign(CHARACTERS[k], v);
+  }
+  for (let i = 0; i < BASE_STORY_SNAPSHOT.volumes.length; i++) {
+    if (STORY_VOLUMES[i]) Object.assign(STORY_VOLUMES[i], JSON.parse(JSON.stringify(BASE_STORY_SNAPSHOT.volumes[i])));
+  }
+  for (const [sid, sc] of Object.entries(BASE_STORY_SNAPSHOT.scenes)) {
+    if (!STORY_SCENES[sid]) continue;
+    STORY_SCENES[sid].title = sc.title;
+    sc.lines.forEach((ln, idx) => {
+      if (STORY_SCENES[sid].lines[idx]) STORY_SCENES[sid].lines[idx].text = ln.text;
+    });
+    if (Array.isArray(sc.choices) && Array.isArray(STORY_SCENES[sid].choices)) {
+      sc.choices.forEach((ch, idx) => {
+        const dst = STORY_SCENES[sid].choices[idx];
+        if (!dst) return;
+        dst.tag = ch.tag;
+        dst.label = ch.label;
+        dst.effectText = ch.effectText;
+        if (ch.reply && dst.reply) dst.reply.text = ch.reply.text;
+      });
+    }
+  }
+  for (let i = 0; i < BASE_STORY_SNAPSHOT.slips.length; i++) {
+    if (JADE_SLIPS[i]) Object.assign(JADE_SLIPS[i], BASE_STORY_SNAPSHOT.slips[i]);
+  }
+  for (const [k, v] of Object.entries(BASE_STORY_SNAPSHOT.whispers)) {
+    if (STORY_WHISPERS[k]) STORY_WHISPERS[k].text = v.text;
+  }
+  for (const [k, v] of Object.entries(BASE_STORY_SNAPSHOT.endings)) {
+    if (ASCENSION_ENDINGS[k]) Object.assign(ASCENSION_ENDINGS[k], v);
+  }
+
+  if (!patch) return;
+
+  // 2. Apply locale overlay
+  if (patch.coords) {
+    for (const [k, label] of Object.entries(patch.coords)) {
+      if (STORY_COORDS[k]) STORY_COORDS[k].label = label;
+    }
+  }
+  if (patch.characters) {
+    for (const [k, ch] of Object.entries(patch.characters)) {
+      if (CHARACTERS[k]) Object.assign(CHARACTERS[k], ch);
+    }
+  }
+  if (Array.isArray(patch.volumes)) {
+    patch.volumes.forEach((v, i) => {
+      if (STORY_VOLUMES[i]) Object.assign(STORY_VOLUMES[i], v);
+    });
+  }
+  if (patch.scenes) {
+    for (const [sid, sc] of Object.entries(patch.scenes)) {
+      const dst = STORY_SCENES[sid];
+      if (!dst) continue;
+      if (sc.title) dst.title = sc.title;
+      if (Array.isArray(sc.lines)) {
+        sc.lines.forEach((txt, idx) => {
+          if (dst.lines[idx]) dst.lines[idx].text = txt;
+        });
+      }
+      if (Array.isArray(sc.choices) && Array.isArray(dst.choices)) {
+        sc.choices.forEach((ch, idx) => {
+          const dc = dst.choices[idx];
+          if (!dc) return;
+          if (ch.tag) dc.tag = ch.tag;
+          if (ch.label) dc.label = ch.label;
+          if (ch.effectText) dc.effectText = ch.effectText;
+          if (ch.reply && dc.reply) dc.reply.text = ch.reply;
+        });
+      }
+    }
+  }
+  if (Array.isArray(patch.slips)) {
+    patch.slips.forEach((sl, i) => {
+      if (JADE_SLIPS[i]) Object.assign(JADE_SLIPS[i], sl);
+    });
+  }
+  if (patch.whispers) {
+    for (const [k, text] of Object.entries(patch.whispers)) {
+      if (STORY_WHISPERS[k]) STORY_WHISPERS[k].text = text;
+    }
+  }
+  if (patch.endings) {
+    for (const [k, ed] of Object.entries(patch.endings)) {
+      if (ASCENSION_ENDINGS[k]) Object.assign(ASCENSION_ENDINGS[k], ed);
+    }
+  }
+}
+
+registerStoryApplier(applyStoryLocale);

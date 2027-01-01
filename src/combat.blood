@@ -2597,6 +2597,12 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
             spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_GOLD, w.player.x, w.player.y + 1.25f32, w.player.z, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 0.9, 3.4, 0.45)
             spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 1.25f32, w.player.z, 8.2, 1.0, 0.84, 0.30, 0.28, 0.50)
             spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 1.35f32, w.player.z, 6.8, 0.28, 0.94, 1.0, 0.24, 0.46)
+            // Unfolding 風雷翅 mid-air catches a thunder-wind updraft straight into 風雷翼飛 flight!
+            if w.player.grounded == 0 && w.player.flying == 0 && w.player.qi > 8.0f32 {
+                w.player.flying = 1
+                w.player.meditating = 0
+                w.player.vy = 10.5f32
+            }
         }
     }
 
@@ -2607,12 +2613,12 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         } else if w.player.qi > 8.0f32 {
             w.player.flying = 1
             w.player.meditating = 0
-            w.player.vy = if w.player.wings_active != 0 { 6.8f32 } else { 5.5f32 }
-            w.sfx_mask |= SFX_FLIGHT
+            w.player.vy = if w.player.wings_active != 0 { 13.8f32 } else { 10.2f32 }
+            w.sfx_mask |= if w.player.wings_active != 0 { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
             if w.player.wings_active != 0 {
-                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.4, 0.44)
-                spawn_burst(mut w, 16, 1, w.player.x, w.player.y + 0.8f32, w.player.z, 7.6, 1.0, 0.84, 0.30, 0.28, 0.50)
-                spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 6.8, 0.28, 0.96, 1.0, 0.24, 0.46)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.8, 0.46)
+                spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 0.8f32, w.player.z, 8.4, 1.0, 0.84, 0.30, 0.28, 0.52)
+                spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 7.2, 0.28, 0.96, 1.0, 0.24, 0.48)
             } else {
                 spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.4f32, w.player.z, 6.5, 0.25, 0.98, 0.78, 0.26, 0.45)
             }
@@ -2817,6 +2823,14 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
         let target_vy = 0.0f32
         if (buttons & IN_JUMP) != 0 { target_vy += climb_spd }
         if (buttons & IN_DESCEND) != 0 { target_vy -= climb_spd }
+        // Gentle aerial hover cushion so takeoff with 風雷翅 immediately soars cleanly ~2.4m above ground!
+        if (buttons & IN_DESCEND) == 0 && (buttons & IN_JUMP) == 0 {
+            let cur_floor = zone_ground_height(w.zone, w.player.x, w.player.y, w.player.z)
+            let hover_y = cur_floor + (if has_wings { 2.45f32 } else { 1.75f32 })
+            if w.player.y < hover_y {
+                target_vy += clampf((hover_y - w.player.y) * 4.5f32, 0.0, 9.0)
+            }
+        }
         w.player.vy = lerpf(w.player.vy, target_vy, clampf(dt * 6.5f32, 0.0, 1.0))
         let qi_drain = if has_wings { clampf(1.10f32 - wt * 0.09f32, 0.55, 1.10) } else { 2.2f32 }
         w.player.qi = clampf(w.player.qi - dt * qi_drain, 0.0, w.player.max_qi)
@@ -2848,13 +2862,27 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
             if w.player.grounded != 0 {
                 w.player.vy = 11.2f32
                 w.player.grounded = 0
-            } else if w.player.qi > 10.0f32 {
-                // Double-jump in midair seamlessly activates 御劍飛行 (Sword Flight)!
+            } else if w.player.qi > 8.0f32 {
+                // Double-jump in midair seamlessly activates 風雷翼飛 / 御劍飛行!
                 w.player.flying = 1
-                w.player.vy = 4.5f32
-                w.sfx_mask |= SFX_FLIGHT
-                spawn_burst(mut w, 12, 1, w.player.x, w.player.y, w.player.z, 6.0, 0.25, 0.98, 0.78, 0.25, 0.42)
+                w.player.meditating = 0
+                w.player.vy = if w.player.wings_active != 0 { 11.5f32 } else { 7.2f32 }
+                w.sfx_mask |= if w.player.wings_active != 0 { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
+                if w.player.wings_active != 0 {
+                    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 4.2, 0.42)
+                    spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.6f32, w.player.z, 7.6, 1.0, 0.84, 0.30, 0.26, 0.46)
+                    spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 0.9f32, w.player.z, 6.8, 0.28, 0.96, 1.0, 0.24, 0.44)
+                } else {
+                    spawn_burst(mut w, 12, 1, w.player.x, w.player.y, w.player.z, 6.0, 0.25, 0.98, 0.78, 0.25, 0.42)
+                }
             }
+        } else if w.player.wings_active != 0 && w.player.grounded == 0 && w.player.vy < 1.2f32 && (buttons & IN_JUMP) != 0 && w.player.qi > 8.0f32 {
+            // Holding Jump past apex with 風雷翅 unfolded catches a thunder-wind updraft straight into flight (effortless on mobile & desktop!)
+            w.player.flying = 1
+            w.player.meditating = 0
+            w.player.vy = 9.5f32
+            w.sfx_mask |= SFX_FLIGHT | SFX_THUNDER
+            spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.8f32, w.player.z, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 0.7, 3.2, 0.40)
         }
         w.player.vy -= 26.0f32 * dt
     }

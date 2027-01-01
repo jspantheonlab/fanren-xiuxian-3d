@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 // Zero-Dependency WebRTC P2P Multiplayer Battle Engine for 《凡人修仙傳 · 黃楓血禁》
 // Supports:
 //   1. Instant 6-Char Room Code (?duel=XXXXXX / ?coop=XXXXXX) via CORS ntfy.sh + BroadcastChannel fast-path
@@ -169,12 +171,12 @@ async function encodeCompactToken(prefix, obj) {
 async function decodeCompactToken(token) {
   const trimmed = String(token || "").trim();
   const colon = trimmed.indexOf(":");
-  if (colon < 2) throw new Error("密鑰格式無效");
+  if (colon < 2) throw new Error(t("p2p.badToken"));
   const hdr = trimmed.slice(0, colon);
   const payload = trimmed.slice(colon + 1);
   const bytes = fromBase64Url(payload);
   if (hdr.endsWith("Z")) {
-    if (typeof DecompressionStream !== "function") throw new Error("此瀏覽器不支援壓縮密鑰解碼");
+    if (typeof DecompressionStream !== "function") throw new Error(t("p2p.noDecomp"));
     const ds = new DecompressionStream("deflate-raw");
     const w = ds.writable.getWriter();
     w.write(bytes);
@@ -248,10 +250,10 @@ export class P2PBattleNet {
     this.roomNonce = "";
     this.role = "none"; // "host" | "guest" | "none"
     this.mode = "pvp"; // "pvp" | "coop"
-    this.localName = "韓立";
-    this.peerName = "天南道友";
+    this.localName = t("p2p.defaultMe");
+    this.peerName = t("p2p.defaultPeer");
     this.status = "idle"; // "idle" | "hosting" | "joining" | "connecting" | "connected" | "error"
-    this.statusText = "尚未連線";
+    this.statusText = t("p2p.idle");
     this.rttMs = 0;
 
     this.pc = null;
@@ -350,7 +352,7 @@ export class P2PBattleNet {
     this.rttMs = 0;
     this.remote = createEmptyRemote();
     if (!silent) {
-      this._setStatus("idle", "已中斷連線");
+      this._setStatus("idle", t("p2p.disconnected"));
       if (this.cb.onDisconnect) this.cb.onDisconnect();
     }
   }
@@ -455,7 +457,7 @@ export class P2PBattleNet {
       this.remote.connected = 1;
       this.remote.pvpMode = this.mode === "pvp" ? 1 : 0;
       this.remote.alive = 1;
-      this._setStatus("connected", this.mode === "pvp" ? `已連線 · 論劍對決 (${this.peerName})` : `已連線 · 協力共修 (${this.peerName})`);
+      this._setStatus("connected", this.mode === "pvp" ? t("p2p.connectedPvp", { peer: this.peerName }) : t("p2p.connectedCoop", { peer: this.peerName }));
       this._sendJson({ t: "hello", name: this.localName, mode: this.mode });
       this._startPingLoop();
       if (this.cb.onConnect) {
@@ -476,7 +478,7 @@ export class P2PBattleNet {
     };
     dc.onerror = () => {
       if (this.status !== "connected") {
-        this._setStatus("error", "P2P 資料通道異常，請重試或使用離線直連密鑰");
+        this._setStatus("error", t("p2p.dcError"));
       }
     };
     dc.onmessage = (ev) => this._handleDataMessage(ev.data);
@@ -503,15 +505,16 @@ export class P2PBattleNet {
   }
 
   // ---- Mode 1: Instant 6-Char Room Code (Dual MQTT-over-WSS Relays + Same-Browser BroadcastChannel) ----
-  async hostRoom(mode = "pvp", localName = "韓立", customCode = "") {
+  async hostRoom(mode = "pvp", localName = t("p2p.defaultMe"), customCode = "") {
     this.disconnect(true);
     this.role = "host";
     this.mode = mode === "coop" ? "coop" : "pvp";
-    this.localName = (localName || "韓立").trim().slice(0, 14) || "韓立";
+    const defMe = t("p2p.defaultMe");
+    this.localName = (localName || defMe).trim().slice(0, 14) || defMe;
     this.roomCode = normalizeRoomCode(customCode) || generateRoomCode(6);
     this.roomNonce = randomId();
     this._answerApplied = false;
-    this._setStatus("preparing", `正在建立房間 ${this.roomCode}（收集 NAT 穿透路徑）...`);
+    this._setStatus("preparing", t("p2p.hostingPrep", { code: this.roomCode }));
 
     const pc = this._createPeer();
     const dc = pc.createDataChannel("fanren-p2p", { ordered: true });
@@ -527,13 +530,13 @@ export class P2PBattleNet {
       }
       if (msg.type === "answer" && !this._answerApplied && msg.roomNonce === this.roomNonce) {
         this._answerApplied = true;
-        this.peerName = msg.name || "天南道友";
-        this._setStatus("connecting", `道友【${this.peerName}】已回應，建立直連中...`);
+        this.peerName = msg.name || t("p2p.defaultPeer");
+        this._setStatus("connecting", t("p2p.peerAnswered", { peer: this.peerName }));
         try {
           await this.pc.setRemoteDescription({ type: "answer", sdp: msg.sdp });
         } catch (err) {
           this._answerApplied = false;
-          this._setStatus("error", `連線失敗：${err.message || err}`);
+          this._setStatus("error", t("p2p.connFail", { err: err.message || err }));
         }
       }
     });
@@ -553,27 +556,28 @@ export class P2PBattleNet {
     };
     this._offerMsg = offerMsg;
     this._publishSignal(this.roomCode, "offer", offerMsg, true);
-    this._setStatus("hosting", `房間 ${this.roomCode} 已開啟，等待道友加入...`);
+    this._setStatus("hosting", t("p2p.hostingWait", { code: this.roomCode }));
     return this.roomCode;
   }
 
-  async joinRoom(code, localName = "南宮道友") {
+  async joinRoom(code, localName = t("p2p.defaultJoiner")) {
     const clean = normalizeRoomCode(code);
-    if (clean.length < 4) throw new Error("請輸入有效的 6 碼房號");
+    if (clean.length < 4) throw new Error(t("p2p.invalidCode"));
     this.disconnect(true);
     this.role = "guest";
     this.roomCode = clean;
-    this.localName = (localName || "南宮道友").trim().slice(0, 14) || "南宮道友";
+    const defJoin = t("p2p.defaultJoiner");
+    this.localName = (localName || defJoin).trim().slice(0, 14) || defJoin;
     this._answerApplied = false;
-    this._setStatus("joining", `正在搜尋房間 ${clean}...`);
+    this._setStatus("joining", t("p2p.searching", { code: clean }));
 
     const acceptOffer = async (offerMsg) => {
       if (this._answerApplied || this.isConnected) return;
       this._answerApplied = true;
       this.mode = offerMsg.mode === "coop" ? "coop" : "pvp";
-      this.peerName = offerMsg.name || "房主道友";
+      this.peerName = offerMsg.name || t("p2p.defaultHost");
       this.roomNonce = offerMsg.roomNonce || "";
-      this._setStatus("connecting", `已找到【${this.peerName}】，正在穿越 NAT 建立直連...`);
+      this._setStatus("connecting", t("p2p.foundPeer", { peer: this.peerName }));
 
       const pc = this._createPeer();
       pc.ondatachannel = (ev) => this._attachDataChannel(ev.channel);
@@ -592,10 +596,10 @@ export class P2PBattleNet {
           sdp: pc.localDescription.sdp,
           ts: Date.now(),
         }, false);
-        this._setStatus("connecting", `已回傳連線憑證，等待 P2P 通道開啟...`);
+        this._setStatus("connecting", t("p2p.sentCreds"));
       } catch (err) {
         this._answerApplied = false;
-        this._setStatus("error", `加入失敗：${err.message || err}`);
+        this._setStatus("error", t("p2p.joinFail", { err: err.message || err }));
       }
     };
 
@@ -618,13 +622,14 @@ export class P2PBattleNet {
   }
 
   // ---- Mode 2: 100% Offline / Zero-Server Manual Compressed SDP Invite Codes ----
-  async createOfflineOffer(mode = "pvp", localName = "韓立") {
+  async createOfflineOffer(mode = "pvp", localName = t("p2p.defaultMe")) {
     this.disconnect(true);
     this.role = "host";
     this.mode = mode === "coop" ? "coop" : "pvp";
-    this.localName = (localName || "韓立").trim().slice(0, 14) || "韓立";
+    const defMe = t("p2p.defaultMe");
+    this.localName = (localName || defMe).trim().slice(0, 14) || defMe;
     this.roomCode = "DIRECT";
-    this._setStatus("hosting", "正在生成離線直連邀戰密鑰...");
+    this._setStatus("hosting", t("p2p.offGenOffer"));
 
     const pc = this._createPeer();
     const dc = pc.createDataChannel("fanren-p2p", { ordered: true });
@@ -639,20 +644,21 @@ export class P2PBattleNet {
       n: this.localName,
       s: pc.localDescription.sdp,
     });
-    this._setStatus("hosting", "請將邀戰密鑰傳給對手，並貼回對手的回應密鑰");
+    this._setStatus("hosting", t("p2p.offShareOffer"));
     return token;
   }
 
-  async acceptOfflineOffer(offerToken, localName = "南宮道友") {
+  async acceptOfflineOffer(offerToken, localName = t("p2p.defaultJoiner")) {
     const parsed = await decodeCompactToken(offerToken);
-    if (!parsed || !parsed.s) throw new Error("無效的邀戰密鑰");
+    if (!parsed || !parsed.s) throw new Error(t("p2p.offBadOffer"));
     this.disconnect(true);
     this.role = "guest";
     this.mode = parsed.m === "coop" ? "coop" : "pvp";
-    this.localName = (localName || "南宮道友").trim().slice(0, 14) || "南宮道友";
-    this.peerName = parsed.n || "房主道友";
+    const defJoin = t("p2p.defaultJoiner");
+    this.localName = (localName || defJoin).trim().slice(0, 14) || defJoin;
+    this.peerName = parsed.n || t("p2p.defaultHost");
     this.roomCode = "DIRECT";
-    this._setStatus("connecting", "正在生成離線回應密鑰...");
+    this._setStatus("connecting", t("p2p.offGenAns"));
 
     const pc = this._createPeer();
     pc.ondatachannel = (ev) => this._attachDataChannel(ev.channel);
@@ -666,16 +672,16 @@ export class P2PBattleNet {
       n: this.localName,
       s: pc.localDescription.sdp,
     });
-    this._setStatus("connecting", "請將回應密鑰傳回給房主，等待直連開啟...");
+    this._setStatus("connecting", t("p2p.offShareAns"));
     return answerToken;
   }
 
   async applyOfflineAnswer(answerToken) {
-    if (!this.pc || this.role !== "host") throw new Error("請先生成離線邀戰密鑰");
+    if (!this.pc || this.role !== "host") throw new Error(t("p2p.offNeedOffer"));
     const parsed = await decodeCompactToken(answerToken);
-    if (!parsed || !parsed.s) throw new Error("無效的回應密鑰");
-    this.peerName = parsed.n || "天南道友";
-    this._setStatus("connecting", `正在與【${this.peerName}】建立直連...`);
+    if (!parsed || !parsed.s) throw new Error(t("p2p.offBadAns"));
+    this.peerName = parsed.n || t("p2p.defaultPeer");
+    this._setStatus("connecting", t("p2p.offConnecting", { peer: this.peerName }));
     await this.pc.setRemoteDescription({ type: "answer", sdp: parsed.s });
   }
 
@@ -806,7 +812,7 @@ export class P2PBattleNet {
       case "hello":
         if (msg.name) this.peerName = String(msg.name).slice(0, 14);
         if (msg.mode) this.mode = msg.mode === "coop" ? "coop" : "pvp";
-        this._setStatus("connected", this.mode === "pvp" ? `已連線 · 論劍對決 (${this.peerName})` : `已連線 · 協力共修 (${this.peerName})`);
+        this._setStatus("connected", this.mode === "pvp" ? t("p2p.connectedPvp", { peer: this.peerName }) : t("p2p.connectedCoop", { peer: this.peerName }));
         if (this.isHost && this._roundId > 0) {
           this._sendJson({ t: "round", mode: this.mode, rid: this._roundId });
         }

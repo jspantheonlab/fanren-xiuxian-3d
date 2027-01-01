@@ -1,4 +1,5 @@
 // 《凡人修仙傳 · 黃楓血禁》 五卷劇情引擎：破框半身立繪劇院、側翼竹簡抉擇、水墨神識傳音與雙欄仙途卷宗 [N]
+import { t, onLocaleChange } from "./i18n.js";
 import {
   STORY_STORAGE_KEY,
   CHARACTERS,
@@ -13,8 +14,8 @@ import {
 } from "./story_data.js";
 
 const CAST_ORDER = ["hanli", "nangong", "lihuayuan", "yinyue", "mojiaowang", "xuangu", "xueyan", "leijiao"];
-const VOL_KANJI = ["壹", "貳", "參", "肆", "伍"];
-const SLIP_KANJI = ["簡壹", "簡貳", "簡參", "簡肆", "簡伍", "簡陸", "簡柒", "簡捌"];
+const getVolKanji = (i) => t(`story.volKanji.${i}`);
+const getSlipKanji = (i) => t(`story.slipKanji.${i}`);
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -151,6 +152,41 @@ export class StoryController {
 
     this._bindEvents();
     this._preloadPortraits();
+    onLocaleChange(() => this.refreshLocale());
+  }
+
+  refreshLocale() {
+    if (this.dom.chronicleModal && !this.dom.chronicleModal.classList.contains("hidden")) {
+      this.renderChronicle();
+      if (this.showcaseCharId) this.openShowcase(this.showcaseCharId);
+    }
+    if (this.activeScene && this.dom.dlgWrap && !this.dom.dlgWrap.classList.contains("hidden")) {
+      if (this.activeScene.npcMode && this.activeScene.npcId && this.lastHud) {
+        const convo = buildNpcConversation(this.activeScene.npcId, this.lastHud, this.chronicle);
+        this.activeScene.title = convo.title;
+        this.activeScene.lines = [{ speaker: convo.speaker, text: convo.text }];
+        this.activeScene.npcActions = convo.actions;
+        this._renderCurrentLine();
+      } else if (STORY_SCENES[this.activeScene.id]) {
+        const sc = STORY_SCENES[this.activeScene.id];
+        this.activeScene.title = sc.title;
+        if (this.activeScene.idx < sc.lines.length) {
+          this.activeScene.lines = sc.lines.map((l) => ({ ...l }));
+        }
+        if (Array.isArray(sc.choices)) this.activeScene.choices = sc.choices;
+        this._renderCurrentLine();
+      }
+    }
+    if (this.activeChapterVol && this.dom.chapterCard && !this.dom.chapterCard.classList.contains("hidden")) {
+      const vObj = STORY_VOLUMES[Math.min(4, Math.max(0, this.activeChapterVol - 1))];
+      if (vObj) {
+        if (this.dom.chapterNum) this.dom.chapterNum.textContent = vObj.numeral;
+        if (this.dom.chapterTitle) this.dom.chapterTitle.textContent = vObj.title;
+        if (this.dom.chapterCouplet1) this.dom.chapterCouplet1.textContent = vObj.couplet[0] || "";
+        if (this.dom.chapterCouplet2) this.dom.chapterCouplet2.textContent = vObj.couplet[1] || "";
+        if (this.dom.chapterEn) this.dom.chapterEn.textContent = vObj.en || "";
+      }
+    }
   }
 
   _preloadPortraits() {
@@ -332,6 +368,7 @@ export class StoryController {
     this.closeChronicle();
     this.hooks.closeOtherModals?.();
     this.hooks.exitPointerLock?.();
+    this.activeChapterVol = volNum;
     this.chapterCardCallback = onDone || null;
     if (this.dom.chapterNum) this.dom.chapterNum.textContent = v.numeral;
     if (this.dom.chapterTitle) this.dom.chapterTitle.textContent = v.title;
@@ -414,6 +451,7 @@ export class StoryController {
     document.body.classList.add("story-dialogue-open");
     this.activeScene = {
       id: `npc_${npcId}`,
+      npcId,
       vol: this.chronicle.currentVolume,
       title: conv.title,
       lines: [{ speaker: conv.speaker, text: conv.text }],
@@ -456,7 +494,7 @@ export class StoryController {
       const volObj = STORY_VOLUMES[Math.max(0, (this.activeScene.vol || 1) - 1)];
       this.dom.dlgTag.textContent = this.activeScene.npcMode
         ? this.activeScene.title
-        : `${volObj ? volObj.numeral : "仙途"} · ${this.activeScene.title}`;
+        : `${volObj ? volObj.numeral : t("story.tagFallback")} · ${this.activeScene.title}`;
     }
 
     // Reset choices & start crisp typewriter reveal
@@ -486,8 +524,8 @@ export class StoryController {
       this.dom.dlgNext.classList.toggle("hidden", Boolean(this.activeScene.npcMode));
       this.dom.dlgNext.classList.remove("ready");
       this.dom.dlgNext.textContent = isLastBeforeChoice
-        ? "道心抉擇 ▾"
-        : (this.activeScene.idx < this.activeScene.lines.length - 1 ? "繼續 [Space] ▸" : "收卷 [Space] ✦");
+        ? t("story.btnChoose")
+        : (this.activeScene.idx < this.activeScene.lines.length - 1 ? t("story.btnNext") : t("story.btnEnd"));
     }
 
     this.typingTimer = setInterval(() => {
@@ -517,14 +555,14 @@ export class StoryController {
 
   _renderNpcActionButtons(actions) {
     if (!this.dom.dlgChoices) return;
-    this.dom.dlgChoices.innerHTML = `<div class="sc-rack-head"><span>仙緣應對</span></div>`;
+    this.dom.dlgChoices.innerHTML = `<div class="sc-rack-head"><span>${escapeHtml(t("story.rackNpc"))}</span></div>`;
     for (const act of actions) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `story-choice-btn npc-act-${act.style || "ghost"}`;
       btn.disabled = Boolean(act.disabled);
       btn.innerHTML = `
-        <span class="sc-seal">${escapeHtml(act.tag || "緣")}</span>
+        <span class="sc-seal">${escapeHtml(act.tag || t("npc.nangong.s0.tag"))}</span>
         <span class="sc-body">
           <span class="sc-label">${escapeHtml(act.label)}</span>
           ${act.sub ? `<span class="sc-effect">${escapeHtml(act.sub)}</span>` : ""}
@@ -541,7 +579,7 @@ export class StoryController {
             this._playTone("choice");
             this.hooks.saveNow?.(true);
             this.closeDialogue();
-            this.showWhisper("nangong", "仙緣已入囊中，願此禮助韓道友早破瓶頸！");
+            this.showWhisper("nangong", t("story.nangongGiftWhisper"));
           }
         } else {
           this.closeDialogue();
@@ -556,7 +594,7 @@ export class StoryController {
 
   _renderChoiceButtons(choices) {
     if (!this.dom.dlgChoices) return;
-    this.dom.dlgChoices.innerHTML = `<div class="sc-rack-head"><span>道心抉擇 · 擇一而行</span></div>`;
+    this.dom.dlgChoices.innerHTML = `<div class="sc-rack-head"><span>${escapeHtml(t("story.rackChoice"))}</span></div>`;
     for (const ch of choices) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -565,8 +603,8 @@ export class StoryController {
       btn.innerHTML = `
         <span class="sc-seal">${escapeHtml(ch.tag)}</span>
         <span class="sc-body">
-          <span class="sc-label">${escapeHtml(ch.label)}${prevPicked ? " <em>（前次抉擇）</em>" : ""}</span>
-          <span class="sc-effect">${this.activeScene.replay ? "重溫模式（不重複領獎）" : escapeHtml(ch.effectText)}</span>
+          <span class="sc-label">${escapeHtml(ch.label)}${prevPicked ? ` <em>${escapeHtml(t("story.prevChoice"))}</em>` : ""}</span>
+          <span class="sc-effect">${this.activeScene.replay ? escapeHtml(t("story.replayNoReward")) : escapeHtml(ch.effectText)}</span>
         </span>
       `;
       btn.addEventListener("click", (e) => {
@@ -708,7 +746,7 @@ export class StoryController {
     if (this.dom.whisperPortrait) {
       this.dom.whisperPortrait.innerHTML = renderPortraitImg(char, "story-whisper-img", true);
     }
-    if (this.dom.whisperSpeaker) this.dom.whisperSpeaker.textContent = `${char.name} · 神識傳音`;
+    if (this.dom.whisperSpeaker) this.dom.whisperSpeaker.textContent = t("story.whisperTitle", { name: char.name });
     if (this.dom.whisperText) this.dom.whisperText.textContent = text;
     this.dom.whisperWrap.classList.remove("hidden");
     this._playTone("whisper");
@@ -778,18 +816,18 @@ export class StoryController {
               <h3 class="chron-sc-name">${escapeHtml(ch.name)}</h3>
               <div class="chron-sc-role">${escapeHtml(ch.title)}</div>
             </div>
-            <button type="button" class="chron-sc-back" data-sc-close>返回畫軸 ✕</button>
+            <button type="button" class="chron-sc-back" data-sc-close>${escapeHtml(t("story.scBack"))}</button>
           </div>
           <div class="chron-sc-meta">
-            <div class="chron-sc-meta-item"><span>所屬勢力</span><b>${escapeHtml(ch.faction || "天南修仙界")}</b></div>
-            <div class="chron-sc-meta-item"><span>本命神通</span><b>${escapeHtml(ch.treasure || "上古秘法")}</b></div>
+            <div class="chron-sc-meta-item"><span>${escapeHtml(t("story.scFaction"))}</span><b>${escapeHtml(ch.faction || t("story.scFactionFallback"))}</b></div>
+            <div class="chron-sc-meta-item"><span>${escapeHtml(t("story.scTreasure"))}</span><b>${escapeHtml(ch.treasure || t("story.scTreasureFallback"))}</b></div>
           </div>
           <blockquote class="chron-sc-quote">${escapeHtml(ch.quote || "")}</blockquote>
           <p class="chron-sc-bio">${escapeHtml(ch.bio)}</p>
           <div class="chron-sc-nav">
-            <button type="button" class="chron-sc-nav-btn" data-sc-jump="${prevId}">‹ 上一位：${escapeHtml(CHARACTERS[prevId].name)}</button>
+            <button type="button" class="chron-sc-nav-btn" data-sc-jump="${prevId}">${escapeHtml(t("story.scPrev", { name: CHARACTERS[prevId].name }))}</button>
             <span class="chron-sc-idx">${idx + 1} / ${unlockedIds.length}</span>
-            <button type="button" class="chron-sc-nav-btn" data-sc-jump="${nextId}">下一位：${escapeHtml(CHARACTERS[nextId].name)} ›</button>
+            <button type="button" class="chron-sc-nav-btn" data-sc-jump="${nextId}">${escapeHtml(t("story.scNext", { name: CHARACTERS[nextId].name }))}</button>
           </div>
         </div>
       </div>
@@ -870,18 +908,18 @@ export class StoryController {
     const s = this.chronicle.dao.sword || 0;
     const total = c + s;
     const pct = total > 0 ? Math.min(94, Math.max(6, Math.round((s / total) * 100))) : 50;
-    if (this.dom.chronicleDaoCautious) this.dom.chronicleDaoCautious.textContent = `謹慎謀定 ${c}`;
-    if (this.dom.chronicleDaoSword) this.dom.chronicleDaoSword.textContent = `劍心通明 ${s}`;
+    if (this.dom.chronicleDaoCautious) this.dom.chronicleDaoCautious.textContent = t("story.daoCautious", { n: c });
+    if (this.dom.chronicleDaoSword) this.dom.chronicleDaoSword.textContent = t("story.daoSword", { n: s });
     if (this.dom.chronicleDaoMarker) this.dom.chronicleDaoMarker.style.left = `${pct}%`;
     if (this.dom.chronicleDaoVerdict) {
       const ending = resolveAscensionEnding(hud, this.chronicle);
       const verdictTxt = total === 0
-        ? "道心未定 · 仙途初啟"
+        ? t("story.daoUnset")
         : (c > s
-          ? `步步為營 · 趨近【${ending.daoTitle}】`
+          ? t("story.daoLeanCautious", { title: ending.daoTitle })
           : (s > c
-            ? `劍意凌霄 · 趨近【${ending.daoTitle}】`
-            : `陰陽調和 · 趨近【${ending.daoTitle}】`));
+            ? t("story.daoLeanSword", { title: ending.daoTitle })
+            : t("story.daoLeanBalanced", { title: ending.daoTitle })));
       this.dom.chronicleDaoVerdict.textContent = verdictTxt;
     }
 
@@ -907,15 +945,15 @@ export class StoryController {
         const vCur = v.vol === vol && !(v.vol === 5 && realm >= 9);
         const vLocked = v.vol > vol;
         const stCls = vDone ? "done" : (vCur ? "current" : "locked");
-        const stSeal = vDone ? "已歷" : (vCur ? "今卷" : "未啟");
+        const stSeal = vDone ? t("story.volStateDone") : (vCur ? t("story.volStateCur") : t("story.volStateLock"));
         return `
           <button type="button" class="chron-bm-item ${stCls} ${v.vol === selVolNum ? "selected" : ""}" data-select-vol="${v.vol}" style="--vol-accent:${v.accent}">
-            <span class="chron-bm-kanji">${VOL_KANJI[v.vol - 1]}</span>
+            <span class="chron-bm-kanji">${escapeHtml(getVolKanji(v.vol - 1))}</span>
             <span class="chron-bm-meta">
-              <em>${v.numeral}</em>
-              <strong>${v.title}</strong>
+              <em>${escapeHtml(v.numeral)}</em>
+              <strong>${escapeHtml(v.title)}</strong>
             </span>
-            <span class="chron-bm-seal ${stCls}">${stSeal}</span>
+            <span class="chron-bm-seal ${stCls}">${escapeHtml(stSeal)}</span>
           </button>
         `;
       }).join("");
@@ -930,12 +968,12 @@ export class StoryController {
               </div>
             </div>
           `).join("")
-        : `<div class="chron-ledger-empty">${isLocked ? "本卷尚未解封，待歷練至此方顯因果。" : (selVol.vol === 5 ? `依當前道心傾向，渡劫飛升將成【${resolveAscensionEnding(hud, this.chronicle).daoTitle}】道果。` : "本卷尚未立下道心抉擇，推進劇情以刻寫命途。")}</div>`;
+        : `<div class="chron-ledger-empty">${escapeHtml(isLocked ? t("story.ledgerLocked") : (selVol.vol === 5 ? t("story.ledgerVol5", { title: resolveAscensionEnding(hud, this.chronicle).daoTitle }) : t("story.ledgerEmpty")))}</div>`;
 
       const liveObjBanner = isCur
         ? `
           <div class="chron-folio-objective">
-            <span class="chron-folio-obj-tag">今卷指引</span>
+            <span class="chron-folio-obj-tag">${escapeHtml(t("story.folioObjTag"))}</span>
             <span class="chron-folio-obj-txt">${escapeHtml(obj.zh)}</span>
             ${obj.waypoint ? `<span class="chron-folio-obj-wp">◈ ${escapeHtml(obj.waypoint.label)}</span>` : ""}
           </div>
@@ -944,32 +982,32 @@ export class StoryController {
 
       const folioHtml = `
         <div class="chron-folio ${isLocked ? "locked" : ""}" style="--vol-accent:${selVol.accent}">
-          <div class="chron-folio-wm" aria-hidden="true">${VOL_KANJI[selVol.vol - 1]}</div>
+          <div class="chron-folio-wm" aria-hidden="true">${escapeHtml(getVolKanji(selVol.vol - 1))}</div>
           ${liveObjBanner}
           <div class="chron-folio-head">
             <div>
-              <div class="chron-folio-num">${selVol.numeral} · ${selVol.en}</div>
-              <h3 class="chron-folio-title">${selVol.title}</h3>
+              <div class="chron-folio-num">${escapeHtml(selVol.numeral)} · ${escapeHtml(selVol.en)}</div>
+              <h3 class="chron-folio-title">${escapeHtml(selVol.title)}</h3>
             </div>
             <span class="chron-status ${isDone ? "done" : (isCur ? "current" : "locked")}">
-              ${isDone ? "✓ 已歷練" : (isCur ? "✦ 進行中" : "未啟封")}
+              ${escapeHtml(isDone ? t("story.volStatusDone") : (isCur ? t("story.volStatusCur") : t("story.volStatusLock")))}
             </span>
           </div>
           <div class="chron-folio-couplet">
-            <span>「${selVol.couplet[0]}」</span>
+            <span>「${escapeHtml(selVol.couplet[0])}」</span>
             <i>·</i>
-            <span>「${selVol.couplet[1]}」</span>
+            <span>「${escapeHtml(selVol.couplet[1])}」</span>
           </div>
-          <p class="chron-folio-desc">${isLocked ? "推進前卷主線或踏入對應古秘境後解封此卷真容。" : selVol.summary}</p>
+          <p class="chron-folio-desc">${escapeHtml(isLocked ? t("story.folioLockedDesc") : selVol.summary)}</p>
           <div class="chron-folio-block">
-            <div class="chron-folio-label">本卷因果抉擇</div>
+            <div class="chron-folio-label">${escapeHtml(t("story.folioChoicesLbl"))}</div>
             <div class="chron-ledger-list">${choiceLedger}</div>
           </div>
           <div class="chron-folio-foot">
-            <div class="chron-folio-awake"><span>✦ 卷末覺醒</span><b>${selVol.awakening}</b></div>
+            <div class="chron-folio-awake"><span>${escapeHtml(t("story.folioAwakeLbl"))}</span><b>${escapeHtml(selVol.awakening)}</b></div>
             <div class="chron-vol-btns">
-              ${canReplayOpen ? `<button type="button" class="chron-replay-btn" data-replay-scene="${selVol.openingSceneId}">重溫卷首劇院</button>` : ""}
-              ${canReplayClimax ? `<button type="button" class="chron-replay-btn" data-replay-scene="${selVol.climaxSceneId}">重溫終章劇院</button>` : ""}
+              ${canReplayOpen ? `<button type="button" class="chron-replay-btn" data-replay-scene="${selVol.openingSceneId}">${escapeHtml(t("story.replayOpen"))}</button>` : ""}
+              ${canReplayClimax ? `<button type="button" class="chron-replay-btn" data-replay-scene="${selVol.climaxSceneId}">${escapeHtml(t("story.replayClimax"))}</button>` : ""}
             </div>
           </div>
         </div>
@@ -977,7 +1015,7 @@ export class StoryController {
 
       this.dom.chronicleBody.innerHTML = `
         <div class="chron-codex-split">
-          <div class="chron-bm-rail" role="listbox" aria-label="五卷書籤">${bookmarks}</div>
+          <div class="chron-bm-rail" role="listbox" aria-label="${escapeHtml(t("story.bmAria"))}">${bookmarks}</div>
           <div class="chron-folio-pane">${folioHtml}</div>
         </div>
       `;
@@ -1002,13 +1040,13 @@ export class StoryController {
         const owned = (chestsMask & (1 << sl.id)) !== 0;
         return `
           <div class="chron-slip-card ${owned ? "owned" : "sealed"}">
-            <div class="chron-slip-rail" aria-hidden="true">${SLIP_KANJI[sl.id] || `簡${sl.id + 1}`}</div>
+            <div class="chron-slip-rail" aria-hidden="true">${escapeHtml(getSlipKanji(sl.id))}</div>
             <div class="chron-slip-inner">
               <div class="chron-slip-head">
-                <strong>${owned ? sl.title : `封存竹簡 · #${sl.id + 1}`}</strong>
-                <span>${sl.location}</span>
+                <strong>${escapeHtml(owned ? sl.title : t("story.slipLockedTitle", { n: sl.id + 1 }))}</strong>
+                <span>${escapeHtml(sl.location)}</span>
               </div>
-              <p>${owned ? sl.body : `於黃楓谷或懸空仙山開啟【${sl.location}】古修洞府寶箱後解封此篇拓文。`}</p>
+              <p>${escapeHtml(owned ? sl.body : t("story.slipLockedBody", { loc: sl.location }))}</p>
             </div>
           </div>
         `;
@@ -1027,10 +1065,10 @@ export class StoryController {
           <div class="chron-scroll-art">
             ${renderPortraitImg(ch, "chron-scroll-img", false)}
             <div class="chron-scroll-veil" aria-hidden="true"></div>
-            ${unlocked ? `<span class="chron-scroll-seal">${escapeHtml(ch.seal)}</span>` : `<span class="chron-scroll-lock">未曾謀面</span>`}
+            ${unlocked ? `<span class="chron-scroll-seal">${escapeHtml(ch.seal)}</span>` : `<span class="chron-scroll-lock">${escapeHtml(t("story.castUnmet"))}</span>`}
             <div class="chron-scroll-cap">
               <strong>${unlocked ? escapeHtml(ch.name) : "？？？"}</strong>
-              <span>${unlocked ? escapeHtml(ch.title) : "推進仙途後解封"}</span>
+              <span>${unlocked ? escapeHtml(ch.title) : escapeHtml(t("story.castLockedRole"))}</span>
             </div>
           </div>
           <span class="chron-scroll-rod bot" aria-hidden="true"></span>
@@ -1038,7 +1076,7 @@ export class StoryController {
       `;
     }).join("");
     this.dom.chronicleBody.innerHTML = `
-      <div class="chron-cast-hint">點擊已結緣人物畫軸，可展開高精立繪大圖賞析與原著判詞</div>
+      <div class="chron-cast-hint">${escapeHtml(t("story.castHint"))}</div>
       <div class="chron-scroll-grid">${castHtml}</div>
     `;
     this.dom.chronicleBody.querySelectorAll("[data-inspect-char]").forEach((btn) => {
@@ -1139,7 +1177,7 @@ export class StoryController {
           if ((diff & (1 << i)) !== 0) {
             const slip = JADE_SLIPS[i];
             if (slip) {
-              this.showWhisper("hanli", `拾得古修玉簡${slip.title}！已收錄至【仙途卷宗 [N]】。`, 5600);
+              this.showWhisper("hanli", t("story.slipFoundWhisper", { title: slip.title }), 5600);
             }
             break;
           }

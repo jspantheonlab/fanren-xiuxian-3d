@@ -1,6 +1,15 @@
 import { XianxiaRenderer } from "./renderer.js";
 import { P2PBattleNet, normalizeRoomCode } from "./p2p_net.js";
 import { StoryController } from "./story_ui.js";
+import {
+  t,
+  initLocale,
+  setLocale,
+  getLocale,
+  onLocaleChange,
+  bindLocaleButtons,
+  SUPPORTED_LOCALES,
+} from "./i18n.js";
 
 // Input bitflags matching src/world.blood
 const IN_FORWARD = 1;
@@ -160,107 +169,118 @@ const BOSS_INFO = {
   4: { zh: "九霄劍龍 · 太古雷蛟", en: "Primordial Thunder Dragon" },
 };
 
+function refreshLocaleTables() {
+  for (let i = 0; i < 3; i++) {
+    SCHOOL_NAMES[i] = t(`school.${i}`);
+    SCHOOL_SHORT[i] = t(`school.short.${i}`);
+    QUALITY_NAMES[i] = t(`quality.${i}`);
+    PILL_NAMES[i] = t(`pill.${i}`);
+    MAT_NAMES[i] = t(`mat.${i}`);
+  }
+  for (let i = 0; i < 5; i++) {
+    STYLE_RANKS[i].kanji = t(`styleRank.${i}.kanji`);
+    STYLE_RANKS[i].title = t(`styleRank.${i}.title`);
+    STYLE_RANKS[i].bonus = t(`styleRank.${i}.bonus`);
+    QUESTS[i].zh = t(`quest.${i}`);
+    QUESTS[i].en = t(`quest.${i}`);
+    ZONES[i].zh = t(`zone.${i}`);
+    ZONES[i].en = t(`zone.en.${i}`);
+  }
+  for (let i = 1; i <= 4; i++) {
+    BOSS_INTRO_META[i].seal = t(`boss.${i}.seal`);
+    BOSS_INTRO_META[i].sub = t(`boss.${i}.sub`);
+    BOSS_INTRO_META[i].zh = t(`boss.${i}.name`);
+    BOSS_INTRO_META[i].en = t(`boss.${i}.en`);
+    BOSS_INFO[i].zh = t(`boss.${i}.name`);
+    BOSS_INFO[i].en = t(`boss.${i}.en`);
+  }
+  for (let i = 0; i < 8; i++) FORGE_NAMES[i] = t(`forge.${i}`);
+  for (let i = 0; i < 6; i++) FORGE_GRADES[i] = t(`forge.grade.${i}`);
+  for (let i = 0; i < 5; i++) RUNE_NAMES[i] = t(`rune.${i}`);
+  for (let i = 1; i <= 3; i++) RELIC_NAMES[i] = t(`relic.${i}`);
+  for (let i = 0; i < 4; i++) {
+    AURA_NAMES[i] = t(`aura.${i}`);
+    NANGONG_STAGES[i].quote = t(`nangong.${i}.quote`);
+    NANGONG_STAGES[i].req = t(`nangong.${i}.req`);
+    NANGONG_STAGES[i].reward = t(`nangong.${i}.reward`);
+    NANGONG_STAGES[i].btn = t(`nangong.${i}.btn`);
+  }
+  for (let i = 1; i <= 7; i++) ENEMY_SHORT_NAMES[i] = t(`enemy.${i}`);
+  for (let i = 0; i < 10; i++) {
+    REALMS[i].seal = t(`realm.${i}.seal`);
+    REALMS[i].zh = t(`realm.${i}.name`);
+    REALMS[i].en = t(`realm.${i}.en`);
+  }
+  for (let i = 0; i < 6; i++) BGM_TRACKS[i] = t(`bgm.${i}`);
+}
+
 function formatNotice(code, val) {
   switch (code) {
     case 1: {
       const r = REALMS[Math.min(val, REALMS.length - 1)];
-      return `✦ 破境成功！踏入【${r.zh}】· ${r.en} ✦`;
+      return t("notice.1", { realm: r.zh });
     }
-    case 2:
-      return "⚡ 天威降世！閃避紫色雷環或開啟金光護體 [4] ⚡";
-    case 3:
-      return `🌿 採得千年靈草！修為 +${val}`;
-    case 4:
-      return `🏺 掌天瓶靈液催熟 ${val} 株千年靈草（雙倍修為）！`;
-    case 5:
-      return "🐉 血色禁地劇震！「墨蛟王」蘇醒！";
-    case 6:
-      return "⚔ 斬殺秘境魔尊！獲得太古妖丹！";
-    case 7:
-      return "✨ 九霄天光降臨！化神大圓滿 · 飛升靈界！ ✨";
-    case 8:
-      return "靈力或掌天瓶靈液不足 — 按 [C] 打坐吐納恢復";
-    case 10:
-      return "❂ 大庚劍陣 · 展開！";
-    case 11:
-      return "⚡ 辟邪神雷 · 誅邪！";
+    case 2: return t("notice.2");
+    case 3: return t("notice.3", { val });
+    case 4: return t("notice.4", { val });
+    case 5: return t("notice.5");
+    case 6: return t("notice.6");
+    case 7: return t("notice.7");
+    case 8: return t("notice.8");
+    case 10: return t("notice.9");
+    case 11: return t("notice.10");
     case 12: {
       const zn = ZONES[Math.min(val, ZONES.length - 1)];
-      return `⛩ 踏入秘境【${zn.zh}】· ${zn.en}！斬盡三波妖魔！`;
+      return t("notice.11", { zone: zn.zh });
     }
     case 13:
-      return val >= 3 ? "✦ 境界晉升！秘境最終首領降臨，迎戰太古魔尊！" : `✦ 境界晉升！秘境試煉 · 第 ${val} / 3 波妖潮現身！`;
+      return val >= 3 ? t("notice.12.boss") : t("notice.12.wave", { val });
     case 14: {
       const zn = ZONES[Math.min(val, ZONES.length - 1)];
-      return `✨ 【${zn.zh}】破境成功・境界晉升！天靈果現世！ ✨`;
+      return t("notice.13", { zone: zn.zh });
     }
-    case 15:
-      return "✦ 空間傳送完成 · 歸返黃楓谷 ✦";
-    case 16:
-      return "⚔ 天南論劍 · 開戰！青竹蜂雲劍一決勝負！";
-    case 17:
-      return `🏆 論劍獲勝！道友承讓了！（總勝場 ${val}）`;
-    case 18:
-      return "⚔ 惜敗一招！調息靈力再戰一局！";
-    case 19:
-      return `✦ 神行反擊！精準閃避觸發三劍反擊・回靈（第 ${val} 次）✦`;
+    case 15: return t("notice.14");
+    case 16: return t("notice.15");
+    case 17: return t("notice.16", { val });
+    case 18: return t("notice.17");
+    case 19: return t("notice.18", { val });
     case 20: {
       const b = BOSS_INFO[val] || BOSS_INFO[1];
-      return `🔥 【${b.zh}】踏入二階狂暴！閃避地面紅藍雷警示陣！ 🔥`;
+      return t("notice.19", { boss: b.zh });
     }
-    case 21:
-      return `✨ 秘境破境！獲得永久傳世法寶【${RELIC_NAMES[val] || "上古法寶"}】！ ✨`;
+    case 21: return t("notice.20", { relic: RELIC_NAMES[val] || t("relic.fallback") });
     case 22: {
       const pid = Math.floor(val / 10);
       const qty = Math.max(1, val % 10);
-      return `🔥 煉丹成丹！【${PILL_NAMES[pid] || "靈丹"}】×${qty}`;
+      return t("notice.21", { pill: PILL_NAMES[pid] || t("pill.fallback"), qty });
     }
     case 23: {
       const slot = Math.floor(val / 10);
       const lv = val % 10;
       const grade = FORGE_GRADES[Math.min(5, Math.max(0, lv))];
-      return `⚒ 煉器祭煉成功！【${FORGE_NAMES[slot] || "法寶"}】進階 ${grade} Lv ${lv}！`;
+      return t("notice.22", { forge: FORGE_NAMES[slot] || t("forge.fallback"), grade, lv });
     }
-    case 24:
-      return `✦ 服用【${PILL_NAMES[val] || "靈丹"}】，靈力澎湃！ ✦`;
-    case 25:
-      return `🗝 開啟古修洞府寶箱！獲得靈石 +${val}、藥材與靈丹！`;
-    case 26:
-      return "🌙 靈獸【銀月】蘇醒隨行！自動施放月華靈彈助戰！";
-    case 27:
-      return val >= 3 ? "✨ 接受【南宮婉】靈界之約厚禮！修仙之路再添助力！" : "🌸 接受【南宮婉】掩月宗贈禮！靈石、藥材與靈丹入袋！";
-    case 28:
-      return `⚔ 解鎖新飛劍劍意【${AURA_NAMES[val] || "劍意"}】！可於洞府坊市 [P] 幻化！`;
-    case 29:
-      return "🏮 黃楓坊市執事：道友請入洞府坊市煉丹鍛寶！";
-    case 30:
-      return val > 0 ? "⚡ 風雷翅展開！雷鵬骨翼引辟邪金雷，神行化為【雷遁瞬閃】！" : "風雷翅已收入丹田靈竅";
-    case 31:
-      return `⚔ 禦劍化勁！完美彈反震碎敵勢・三劍反擊（第 ${val} 次）`;
-    case 32:
-      return "✦ 架勢崩碎！立即按 [E] 發動【七十二劍誅魔處決】！";
-    case 33:
-      return `🔥 七十二劍誅魔處決！斬斷魔尊真元！（累計 ${val} 次）`;
-    case 34:
-      return `☯ 已轉修功法流派：【${SCHOOL_NAMES[val] || SCHOOL_NAMES[0]}】！`;
-    case 35:
-      return val > 1
-        ? `✦ 境界晉升！萬妖極境第 ${val} / 4 尊魔尊降臨！`
-        : `🔥 萬妖極境 · Boss Rush 第 ${val} / 4 尊魔尊降臨！`;
+    case 24: return t("notice.23", { pill: PILL_NAMES[val] || t("pill.fallback") });
+    case 25: return t("notice.24", { val });
+    case 26: return t("notice.25");
+    case 27: return val >= 3 ? t("notice.26.high") : t("notice.26.low");
+    case 28: return t("notice.27", { aura: AURA_NAMES[val] || t("aura.fallback") });
+    case 29: return t("notice.28");
+    case 30: return val > 0 ? t("notice.29.on") : t("notice.29.off");
+    case 31: return t("notice.30", { val });
+    case 32: return t("notice.31");
+    case 33: return t("notice.32", { val });
+    case 34: return t("notice.33", { school: SCHOOL_NAMES[val] || SCHOOL_NAMES[0] });
+    case 35: return val > 1 ? t("notice.34.up", { val }) : t("notice.34.start", { val });
     case 36: {
       const rank = val <= 95 ? "S+" : val <= 145 ? "S" : val <= 210 ? "A" : "B";
-      return `🏆 萬妖極境制霸！耗時 ${val}s · 評級【${rank}】· 賞賜 260+ 靈石！`;
+      return t("notice.35", { val, rank });
     }
-    case 37:
-      return `⚡ 踏入第 ${val + 1} 周目「九霄化神劫」NG+！萬妖皆強，靈石修為大增！`;
-    case 38:
-      return `✦ 器靈淬火成功！已銘刻【${RUNE_NAMES[val] || "器靈銘文"}】於諸天法寶！`;
-    case 39:
-      return `🔥 熔爐靈材提煉成功！獲得【${MAT_NAMES[val] || "靈材"}】！`;
-    case 40:
-      return `【虛天鼎】巨鼎鎮壓！範圍破勢 65%（Lv ${val}）！`;
-    case 41:
-      return `【元磁神光】展開！反制飛彈並壓制群魔（Lv ${val}）！`;
+    case 37: return t("notice.36", { cycle: val + 1 });
+    case 38: return t("notice.37", { rune: RUNE_NAMES[val] || t("rune.fallback") });
+    case 39: return t("notice.38", { mat: MAT_NAMES[val] || t("mat.fallback") });
+    case 40: return t("notice.39", { val });
+    case 41: return t("notice.40", { val });
     default:
       return "";
   }
@@ -634,6 +654,11 @@ class BloodAudioEngine {
 }
 
 async function boot() {
+  // Initialize multi-locale i18n pack before building dynamic HUD / Title labels
+  await initLocale();
+  refreshLocaleTables();
+  bindLocaleButtons();
+
   const canvas = document.getElementById("gl-canvas");
   const renderer = new XianxiaRenderer(canvas);
   // Kick off async loading of built-in CC0 VRoid anime models right away (zero blocking!)
@@ -686,7 +711,7 @@ async function boot() {
   // Kick off async loading of bloodshot-baked hero artifact GLBs, seamless PBR maps & physical skies!
   const studioBoot = renderer.initStudioAssets("./assets");
   const FILM_STOCK_KEY = "fanren_film_stock_v1";
-  const FILM_STOCK_NAMES = ["AgX 國漫電影", "水墨丹青", "經典 ACES"];
+  const getFilmStockName = (idx) => t(`film.${Math.max(0, Math.min(2, idx | 0))}`);
   const applyFilmStock = (stockIdx, persist = true) => {
     const s = Math.max(0, Math.min(2, Math.round(stockIdx || 0)));
     renderer.setFilmStock(s);
@@ -712,7 +737,7 @@ async function boot() {
       b.classList.toggle("active", Number(b.dataset.qualityPick) === q);
     });
     const qLbl = document.getElementById("btn-quality-lbl");
-    if (qLbl) qLbl.textContent = `畫質：${QUALITY_NAMES[q] || QUALITY_NAMES[2]}`;
+    if (qLbl) qLbl.textContent = t("quality.btn", { name: QUALITY_NAMES[q] || QUALITY_NAMES[2] });
     if (persist) {
       try { localStorage.setItem(QUALITY_KEY, String(q)); } catch {}
     }
@@ -804,13 +829,13 @@ async function boot() {
       const stones = Math.round(pendingSaveData[5] || 0);
       const clr = Math.round(pendingSaveData[12] || 0);
       const clrCnt = ((clr & 1) ? 1 : 0) + ((clr & 2) ? 1 : 0) + ((clr & 4) ? 1 : 0);
-      pill.textContent = `✦ 洞府存檔：${REALMS[rIdx].zh} · 靈石 ${stones} · 秘境 ${clrCnt}/3`;
+      pill.textContent = t("title.savePill", { realm: REALMS[rIdx].zh, stones, cleared: clrCnt });
       pill.classList.remove("hidden");
-      btnStart.textContent = "續修仙途 · Continue Cultivation";
+      btnStart.textContent = t("title.continue");
       btnNew.classList.remove("hidden");
     } else {
       pill.classList.add("hidden");
-      btnStart.textContent = "踏入仙途 · Enter Cultivation";
+      btnStart.textContent = t("title.start");
       btnNew.classList.add("hidden");
     }
   };
@@ -993,7 +1018,7 @@ async function boot() {
   const syncFullscreenUi = () => {
     const fs = isFullscreen();
     if (fullscreenBtn) fullscreenBtn.classList.toggle("active", fs);
-    if (fullscreenLbl) fullscreenLbl.textContent = fs ? "退出全螢幕" : "全螢幕";
+    if (fullscreenLbl) fullscreenLbl.textContent = fs ? t("sys.fsExit") : t("sys.fsEnter");
   };
   const requestDesktopFullscreen = (andLockPointer = false) => {
     if (!isDesktopMode()) return;
@@ -1198,6 +1223,11 @@ async function boot() {
     }
     if (e.code === "KeyN" && !document.getElementById("title-overlay").classList.contains("visible") && story) {
       story.toggleChronicle();
+      return;
+    }
+    if (e.code === "F3") {
+      e.preventDefault();
+      cyclePerfMode();
       return;
     }
     if (e.code === "KeyH" || e.code === "Slash") {
@@ -1566,7 +1596,7 @@ async function boot() {
       if (!pavilionModal) return;
       closeAllModals();
       pavilionModal.classList.remove("hidden");
-      if (pavStatusEl) pavStatusEl.textContent = "🏮 李化元師尊：韓立，丹爐與鍛器台皆已備妥，儘管煉製！";
+      if (pavStatusEl) pavStatusEl.textContent = t("pav.elderGreet");
       exitFpsPointerLock();
       syncFpsUi();
     },
@@ -1607,14 +1637,12 @@ async function boot() {
     const btnNorth = document.getElementById("btn-map-north");
     const btnFullLock = document.getElementById("btn-fullmap-lock");
     if (btnNorth) {
-      btnNorth.textContent = minimapNorthLock ? "北" : "旋";
+      btnNorth.textContent = minimapNorthLock ? t("map.northShort") : t("map.rotShort");
       btnNorth.classList.toggle("locked", minimapNorthLock);
-      btnNorth.title = minimapNorthLock
-        ? "目前：固定上北下南（點擊切換隨視角旋轉）"
-        : "目前：隨視角旋轉（點擊鎖定上北下南）";
+      btnNorth.title = minimapNorthLock ? t("map.northTip") : t("map.rotTip");
     }
     if (btnFullLock) {
-      btnFullLock.textContent = minimapNorthLock ? "羅盤：固定北上" : "羅盤：隨視角旋轉";
+      btnFullLock.textContent = minimapNorthLock ? t("map.fullNorth") : t("map.fullRot");
     }
   };
   const toggleMapModal = () => {
@@ -1684,25 +1712,25 @@ async function boot() {
   const CINEMAS = {
     opening: {
       src: "./assets/cinema/title_opening.webm",
-      tag: "BLOODSHOT PATH-TRACED · 開篇仙景",
-      title: "黃楓血禁 · 仙途初啟",
-      sub: "虛天鼎鎮壇，掌天瓶凌空，青竹蜂雲劍陣護道",
+      get tag() { return t("cinema.opening.tag"); },
+      get title() { return t("cinema.opening.title"); },
+      get sub() { return t("cinema.opening.sub"); },
       muted: true,
       ink: [0.06, 0.32, 0.28],
     },
     breakthrough: {
       src: "./assets/cinema/breakthrough_ascension.webm",
-      tag: "BLOODSHOT PATH-TRACED · 破境渡劫",
-      title: "破境渡劫 · 飛升大道",
-      sub: "十二青竹劍陣沖霄，掌天瓶引九霄天光淬鍊元神",
+      get tag() { return t("cinema.breakthrough.tag"); },
+      get title() { return t("cinema.breakthrough.title"); },
+      get sub() { return t("cinema.breakthrough.sub"); },
       muted: false,
       ink: [0.46, 0.34, 0.08],
     },
     sovereign: {
       src: "./assets/cinema/sovereign_climax.webm",
-      tag: "BLOODSHOT PATH-TRACED · 秘境魔尊",
-      title: "秘境魔尊 · 劍斬蒼穹",
-      sub: "赤金劍影橫空破煞，古修洞府寶箱與虛天鼎共鳴",
+      get tag() { return t("cinema.sovereign.tag"); },
+      get title() { return t("cinema.sovereign.title"); },
+      get sub() { return t("cinema.sovereign.sub"); },
       muted: false,
       ink: [0.42, 0.06, 0.12],
     },
@@ -1908,7 +1936,7 @@ async function boot() {
       const s = Number(btn.dataset.schoolPick) >>> 0;
       if (wasm.fanren_set_school) wasm.fanren_set_school(worldPtr, s);
       saveProgressNow(true);
-      if (pavStatusEl) pavStatusEl.textContent = `☯ 已轉修【${SCHOOL_NAMES[s] || SCHOOL_NAMES[0]}】並自動存檔！`;
+      if (pavStatusEl) pavStatusEl.textContent = t("pav.schoolSwitched", { school: SCHOOL_NAMES[s] || SCHOOL_NAMES[0] });
     });
   });
   document.querySelectorAll("[data-quality-pick]").forEach((btn) => {
@@ -1916,7 +1944,7 @@ async function boot() {
       audio.init();
       const q = Number(btn.dataset.qualityPick);
       applyQualityTier(q, true);
-      if (pavStatusEl) pavStatusEl.textContent = `⚡ 已切換 3D 畫質：【${QUALITY_NAMES[q] || "極致 Ultra"}】`;
+      if (pavStatusEl) pavStatusEl.textContent = t("pav.qualitySwitched", { quality: QUALITY_NAMES[q] || QUALITY_NAMES[2] });
     });
   });
   const btnQualityCycle = document.getElementById("btn-quality-cycle");
@@ -1927,6 +1955,190 @@ async function boot() {
       applyQualityTier(nextQ, true);
     });
   }
+
+  // ---- Live FPS & WebGL2 Performance Metrics Telemetry Controller ([F3] / Click Pill) ----
+  const PERF_MODE_KEY = "fanren_perf_mode_v1";
+  let perfMode = "compact"; // "compact" | "expanded" | "hidden"
+  try {
+    const savedPm = localStorage.getItem(PERF_MODE_KEY);
+    if (savedPm === "compact" || savedPm === "expanded" || savedPm === "hidden") perfMode = savedPm;
+  } catch {}
+  const pmEl = {
+    root: document.getElementById("perf-metrics"),
+    dot: document.getElementById("pm-dot"),
+    fps: document.getElementById("pm-fps"),
+    ms: document.getElementById("pm-ms"),
+    miniTris: document.getElementById("pm-mini-tris"),
+    spark: document.getElementById("perf-spark"),
+    low1: document.getElementById("pm-low1"),
+    frame: document.getElementById("pm-frame"),
+    sim: document.getElementById("pm-sim"),
+    render: document.getElementById("pm-render"),
+    draws: document.getElementById("pm-draws"),
+    tris: document.getElementById("pm-tris"),
+    inst: document.getElementById("pm-inst"),
+    parts: document.getElementById("pm-parts"),
+    res: document.getElementById("pm-res"),
+    preset: document.getElementById("pm-preset"),
+    heapK: document.getElementById("pm-heap-k"),
+    heap: document.getElementById("pm-heap"),
+    gpu: document.getElementById("pm-gpu"),
+    sysBtn: document.getElementById("btn-perf-toggle"),
+    sysLbl: document.getElementById("btn-perf-lbl"),
+  };
+  const pmSparkCtx = pmEl.spark ? pmEl.spark.getContext("2d") : null;
+  const perfFrameBuf = new Float32Array(60);
+  let perfBufIdx = 0;
+  let perfBufCount = 0;
+  let perfLastPaint = 0;
+  let perfSmoothFps = 60;
+  let perfSmoothMs = 16.7;
+  let perfSmoothSim = 0;
+  let perfSmoothRender = 0;
+  let perfLow1Fps = 60;
+
+  const formatCompactCount = (n) => (n >= 1000000 ? `${(n / 1000000).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+
+  const syncPerfModeUi = (persist = false) => {
+    if (pmEl.root) {
+      pmEl.root.classList.toggle("perf-hidden", perfMode === "hidden");
+      pmEl.root.classList.toggle("expanded", perfMode === "expanded");
+    }
+    if (pmEl.sysBtn) pmEl.sysBtn.classList.toggle("active", perfMode !== "hidden");
+    if (pmEl.sysLbl) {
+      pmEl.sysLbl.textContent = perfMode === "expanded"
+        ? t("perf.sysFull")
+        : perfMode === "hidden"
+        ? t("perf.sysOff")
+        : t("perf.sysOn");
+    }
+    if (persist) {
+      try { localStorage.setItem(PERF_MODE_KEY, perfMode); } catch {}
+    }
+  };
+  const setPerfMode = (mode, persist = true) => {
+    if (mode !== "compact" && mode !== "expanded" && mode !== "hidden") return;
+    perfMode = mode;
+    syncPerfModeUi(persist);
+  };
+  const cyclePerfMode = () => {
+    const next = perfMode === "compact" ? "expanded" : perfMode === "expanded" ? "hidden" : "compact";
+    setPerfMode(next, true);
+  };
+  if (pmEl.root) {
+    let lastPerfTouchTs = 0;
+    pmEl.root.addEventListener("touchstart", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      lastPerfTouchTs = performance.now();
+      cyclePerfMode();
+    }, { passive: false });
+    pmEl.root.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (performance.now() - lastPerfTouchTs < 400) return;
+      cyclePerfMode();
+    });
+    pmEl.root.addEventListener("keydown", (e) => {
+      if (e.code === "Enter" || e.code === "Space") { e.preventDefault(); cyclePerfMode(); }
+    });
+  }
+  if (pmEl.sysBtn) {
+    pmEl.sysBtn.addEventListener("click", () => {
+      cyclePerfMode();
+    });
+  }
+  syncPerfModeUi(false);
+
+  const drawPerfSparkline = () => {
+    if (!pmSparkCtx || !pmEl.spark || perfBufCount < 2) return;
+    const w = pmEl.spark.width;
+    const h = pmEl.spark.height;
+    pmSparkCtx.clearRect(0, 0, w, h);
+    // 60 FPS & 30 FPS subtle guide lines
+    pmSparkCtx.strokeStyle = "rgba(232, 198, 120, 0.16)";
+    pmSparkCtx.lineWidth = 1;
+    pmSparkCtx.beginPath();
+    pmSparkCtx.moveTo(0, h * 0.25); pmSparkCtx.lineTo(w, h * 0.25);
+    pmSparkCtx.moveTo(0, h * 0.625); pmSparkCtx.lineTo(w, h * 0.625);
+    pmSparkCtx.stroke();
+
+    const n = perfBufCount;
+    const start = (perfBufIdx - n + 60) % 60;
+    pmSparkCtx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const fms = perfFrameBuf[(start + i) % 60];
+      const fpsVal = Math.min(80, 1000 / Math.max(4, fms));
+      const x = (i / 59) * w;
+      const y = h - 2 - (fpsVal / 80) * (h - 4);
+      if (i === 0) pmSparkCtx.moveTo(x, y);
+      else pmSparkCtx.lineTo(x, y);
+    }
+    pmSparkCtx.strokeStyle = perfSmoothFps >= 52 ? "#64f0c4" : perfSmoothFps >= 32 ? "#f4cc66" : "#ff6c6c";
+    pmSparkCtx.lineWidth = 1.8;
+    pmSparkCtx.stroke();
+  };
+
+  const recordPerfFrame = (now, rawDtMs, simMs, renderMs) => {
+    const clampedMs = Math.max(1, Math.min(250, rawDtMs));
+    perfFrameBuf[perfBufIdx] = clampedMs;
+    perfBufIdx = (perfBufIdx + 1) % 60;
+    if (perfBufCount < 60) perfBufCount++;
+
+    const alpha = 0.12;
+    perfSmoothMs += (clampedMs - perfSmoothMs) * alpha;
+    perfSmoothFps = 1000 / Math.max(1, perfSmoothMs);
+    perfSmoothSim += (simMs - perfSmoothSim) * alpha;
+    perfSmoothRender += (renderMs - perfSmoothRender) * alpha;
+
+    if (perfMode === "hidden" || now - perfLastPaint < 180) return;
+    perfLastPaint = now;
+
+    // 1% low (99th percentile worst frame time across sliding 60-frame window)
+    if (perfBufCount >= 4) {
+      const sorted = Array.from(perfFrameBuf.subarray(0, perfBufCount)).sort((a, b) => b - a);
+      const worstMs = sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * 0.03)))];
+      perfLow1Fps = 1000 / Math.max(1, worstMs);
+    } else {
+      perfLow1Fps = perfSmoothFps;
+    }
+
+    const st = renderer.frameStats;
+    const fpsRound = Math.round(perfSmoothFps);
+    const tierCls = fpsRound >= 52 ? "" : fpsRound >= 32 ? "warn" : "crit";
+    if (pmEl.dot) pmEl.dot.className = `perf-dot ${tierCls}`.trim();
+    if (pmEl.fps) {
+      pmEl.fps.className = `perf-fps-val ${tierCls}`.trim();
+      pmEl.fps.textContent = `${fpsRound} FPS`;
+    }
+    if (pmEl.ms) pmEl.ms.textContent = `${perfSmoothMs.toFixed(1)}ms`;
+    if (pmEl.miniTris) pmEl.miniTris.textContent = `${formatCompactCount(st.triangles)} tris`;
+    drawPerfSparkline();
+
+    if (perfMode === "expanded") {
+      if (pmEl.low1) pmEl.low1.textContent = `${Math.round(perfLow1Fps)} FPS`;
+      if (pmEl.frame) pmEl.frame.textContent = `${perfSmoothMs.toFixed(2)} ms`;
+      if (pmEl.sim) pmEl.sim.textContent = `${perfSmoothSim.toFixed(2)} ms`;
+      if (pmEl.render) pmEl.render.textContent = `${perfSmoothRender.toFixed(2)} ms`;
+      if (pmEl.draws) pmEl.draws.textContent = String(st.drawCalls);
+      if (pmEl.tris) pmEl.tris.textContent = formatCompactCount(st.triangles);
+      if (pmEl.inst) pmEl.inst.textContent = `${st.instances} (${st.vrmModels} VRM)`;
+      if (pmEl.parts) pmEl.parts.textContent = `${st.particles} / ${st.lights}`;
+      if (pmEl.res) pmEl.res.textContent = `${st.width}×${st.height} @${Number(st.dpr).toFixed(1)}x`;
+      if (pmEl.preset) pmEl.preset.textContent = QUALITY_NAMES[renderer.qualityTier] || QUALITY_NAMES[2];
+      const memInfo = performance.memory;
+      if (pmEl.heap && pmEl.heapK) {
+        if (memInfo && memInfo.usedJSHeapSize) {
+          pmEl.heapK.style.display = "";
+          pmEl.heap.style.display = "";
+          pmEl.heap.textContent = `${(memInfo.usedJSHeapSize / 1048576).toFixed(1)} MB`;
+        } else {
+          pmEl.heapK.style.display = "none";
+          pmEl.heap.style.display = "none";
+        }
+      }
+      if (pmEl.gpu) pmEl.gpu.textContent = `${t("perf.gpu")}: ${st.gpu}`;
+    }
+  };
   const btnSkipBossIntro = document.getElementById("btn-skip-boss-intro");
   if (btnSkipBossIntro) {
     btnSkipBossIntro.addEventListener("click", () => {
@@ -1978,7 +2190,7 @@ async function boot() {
       audio.init();
       const s = Number(btn.dataset.filmStock);
       applyFilmStock(s, true);
-      if (pavStatusEl) pavStatusEl.textContent = `🎞 已切換膠片色調：【${FILM_STOCK_NAMES[s] || "AgX"}】`;
+      if (pavStatusEl) pavStatusEl.textContent = t("pav.filmSwitched", { film: getFilmStockName(s) });
     });
   });
   document.querySelectorAll("[data-cinema-play]").forEach((btn) => {
@@ -2002,9 +2214,9 @@ async function boot() {
       const ok = wasm.fanren_set_aura_style ? (wasm.fanren_set_aura_style(worldPtr, st) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `⚔ 已幻化飛劍劍意【${AURA_NAMES[st]}】！`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.auraEquipped", { aura: AURA_NAMES[st] });
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `【${AURA_NAMES[st]}】尚未解鎖 — 突破境界或破境秘境即可解鎖`;
+        pavStatusEl.textContent = t("pav.auraLocked", { aura: AURA_NAMES[st] });
       }
     });
   });
@@ -2015,9 +2227,9 @@ async function boot() {
       const ok = wasm.fanren_craft_pill ? (wasm.fanren_craft_pill(worldPtr, pid) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `✦ 煉丹成功！已煉得【${PILL_NAMES[pid]}】並自動存檔`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.pillCraftOk", { pill: PILL_NAMES[pid] });
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `靈石或藥材不足，無法煉製【${PILL_NAMES[pid]}】`;
+        pavStatusEl.textContent = t("pav.pillCraftFail", { pill: PILL_NAMES[pid] });
       }
     });
   });
@@ -2028,9 +2240,9 @@ async function boot() {
       const ok = wasm.fanren_use_pill ? (wasm.fanren_use_pill(worldPtr, pid) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `✦ 已服用【${PILL_NAMES[pid]}】！`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.pillUseOk", { pill: PILL_NAMES[pid] });
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `【${PILL_NAMES[pid]}】庫存不足或冷卻中`;
+        pavStatusEl.textContent = t("pav.pillUseFail", { pill: PILL_NAMES[pid] });
       }
     });
   });
@@ -2041,9 +2253,9 @@ async function boot() {
       const ok = wasm.fanren_upgrade_artifact ? (wasm.fanren_upgrade_artifact(worldPtr, slot) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `⚒ 祭煉成功！【${FORGE_NAMES[slot] || "法寶"}】品階進升並已自動存檔！`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.forgeOk", { forge: FORGE_NAMES[slot] || t("forge.fallback") });
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `靈石或煉器靈材不足（或【${FORGE_NAMES[slot] || "法寶"}】已臻玄天至寶 Lv 5）`;
+        pavStatusEl.textContent = t("pav.forgeFail", { forge: FORGE_NAMES[slot] || t("forge.fallback") });
       }
     });
   });
@@ -2054,9 +2266,9 @@ async function boot() {
       const ok = wasm.fanren_engrave_rune ? (wasm.fanren_engrave_rune(worldPtr, rid) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `✦ 器靈淬火完成！已銘刻【${RUNE_NAMES[rid] || "器靈銘文"}】！`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.runeOk", { rune: RUNE_NAMES[rid] || t("rune.fallback") });
       } else if (pavStatusEl) {
-        pavStatusEl.textContent = `解鎖【${RUNE_NAMES[rid] || "銘文"}】需 20 靈石 + 1 玄鐵精金 + 1 金雷竹心`;
+        pavStatusEl.textContent = t("pav.runeFail", { rune: RUNE_NAMES[rid] || t("rune.fallback") });
       }
     });
   });
@@ -2067,11 +2279,11 @@ async function boot() {
       const ok = wasm.fanren_refine_material ? (wasm.fanren_refine_material(worldPtr, rec) >>> 0) : 0;
       if (ok) {
         saveProgressNow(true);
-        if (pavStatusEl) pavStatusEl.textContent = `🔥 熔爐提煉完成！獲得【${MAT_NAMES[rec] || "靈材"}】！`;
+        if (pavStatusEl) pavStatusEl.textContent = t("pav.matOk", { mat: MAT_NAMES[rec] || t("mat.fallback") });
       } else if (pavStatusEl) {
         pavStatusEl.textContent = rec === 2
-          ? "凝煉太古妖丹需 28 靈石 + 1 玄鐵精金 + 1 金雷竹心"
-          : `提煉【${MAT_NAMES[rec]}】需 14 靈石 + 1 靈草`;
+          ? t("pav.matCoreFail")
+          : t("pav.matBasicFail", { mat: MAT_NAMES[rec] });
       }
     });
   });
@@ -2092,7 +2304,7 @@ async function boot() {
     btnSaveNow.addEventListener("click", () => {
       audio.init();
       const saved = saveProgressNow(true);
-      if (pavStatusEl) pavStatusEl.textContent = saved ? "💾 已將當前修為、靈石、丹藥與法寶存檔至本機！" : "存檔失敗（請檢查瀏覽器儲存權限）";
+      if (pavStatusEl) pavStatusEl.textContent = saved ? t("pav.saveOk") : t("pav.saveFail");
     });
   }
   const btnClearSave = document.getElementById("btn-clear-save");
@@ -2101,7 +2313,7 @@ async function boot() {
       audio.init();
       clearSavedProgress();
       wasm.fanren_init(worldPtr, (Date.now() & 0xffffffff) >>> 0, 1);
-      if (pavStatusEl) pavStatusEl.textContent = "↻ 已清除舊存檔並重開仙途！";
+      if (pavStatusEl) pavStatusEl.textContent = t("pav.clearOk");
     });
   }
   p2pBtn.addEventListener("click", () => {
@@ -2129,7 +2341,7 @@ async function boot() {
       p2pRoomCodeEl.textContent = code;
       p2pRoomBox.classList.remove("hidden");
     } catch (err) {
-      p2pStatusEl.textContent = `開房失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.hostFail", { err: err.message || err });
     }
   });
   const buildInviteUrl = () => {
@@ -2141,9 +2353,9 @@ async function boot() {
     const url = buildInviteUrl();
     try {
       await navigator.clipboard.writeText(url);
-      p2pStatusEl.textContent = `✦ 已複製邀戰連結！傳給好友點擊即直連房號 ${p2p.roomCode}`;
+      p2pStatusEl.textContent = t("p2p.copied", { code: p2p.roomCode });
     } catch {
-      p2pStatusEl.textContent = `請手動分享此連結：${url}`;
+      p2pStatusEl.textContent = t("p2p.shareManual", { url });
     }
   });
   document.getElementById("btn-p2p-dualtab").addEventListener("click", () => {
@@ -2157,7 +2369,7 @@ async function boot() {
     try {
       await p2p.joinRoom(code, p2pNameInput.value);
     } catch (err) {
-      p2pStatusEl.textContent = `加入失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.joinFail", { err: err.message || err });
     }
   });
   document.getElementById("btn-p2p-start-pvp").addEventListener("click", () => {
@@ -2191,7 +2403,7 @@ async function boot() {
       p2pSdpBox.select();
       try { await navigator.clipboard.writeText(token); } catch {}
     } catch (err) {
-      p2pStatusEl.textContent = `生成失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.genFail", { err: err.message || err });
     }
   });
   document.getElementById("btn-p2p-off-accept").addEventListener("click", async () => {
@@ -2202,7 +2414,7 @@ async function boot() {
       p2pSdpBox.select();
       try { await navigator.clipboard.writeText(ans); } catch {}
     } catch (err) {
-      p2pStatusEl.textContent = `解碼失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.decodeFail", { err: err.message || err });
     }
   });
   document.getElementById("btn-p2p-off-apply").addEventListener("click", async () => {
@@ -2210,7 +2422,7 @@ async function boot() {
     try {
       await p2p.applyOfflineAnswer(p2pSdpBox.value);
     } catch (err) {
-      p2pStatusEl.textContent = `套用失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.applyFail", { err: err.message || err });
     }
   });
 
@@ -2220,12 +2432,12 @@ async function boot() {
   if (inviteCode.length >= 4) {
     const isCoopLink = Boolean(urlParams.get("coop") && !urlParams.get("duel"));
     selectedP2pMode = isCoopLink ? "coop" : "pvp";
-    p2pNameInput.value = isCoopLink ? "玄骨道友" : "南宮道友";
+    p2pNameInput.value = isCoopLink ? t("p2p.defaultCoopJoiner") : t("p2p.defaultJoiner");
     p2pJoinInput.value = inviteCode;
     pulseMask |= IN_START_GAME;
     p2pModal.classList.remove("hidden");
     p2p.joinRoom(inviteCode, p2pNameInput.value).catch((err) => {
-      p2pStatusEl.textContent = `自動加入失敗：${err.message || err}`;
+      p2pStatusEl.textContent = t("p2p.autoJoinFail", { err: err.message || err });
     });
   }
   document.querySelectorAll("[data-enter-zone]").forEach((btn) => {
@@ -2251,9 +2463,9 @@ async function boot() {
   const vrmFileInput = document.getElementById("vrm-file-input");
   let vrmPickSlot = "han_li";
   const DEFAULT_VRM = {
-    han_li: ["./assets/models/han_li.vrm", "han_li", "CC0 VRoid 韓立"],
-    blood_cult: ["./assets/models/blood_cult.vrm", "blood_cult", "CC0 VRoid 妖修"],
-    wraith: ["./assets/models/wraith.vrm", "wraith", "CC0 VRoid 水魅"],
+    han_li: ["./assets/models/han_li.vrm", "han_li", "vrm.default.han_li"],
+    blood_cult: ["./assets/models/blood_cult.vrm", "blood_cult", "vrm.default.blood_cult"],
+    wraith: ["./assets/models/wraith.vrm", "wraith", "vrm.default.wraith"],
   };
   document.getElementById("btn-vrm").addEventListener("click", () => {
     const wasHidden = vrmModal.classList.contains("hidden");
@@ -2266,17 +2478,17 @@ async function boot() {
   });
   const loadCustomVrmFile = async (slot, file) => {
     if (!file) return;
-    vrmStatus.textContent = `載入中 ${file.name} ...`;
+    vrmStatus.textContent = t("vrm.loading", { name: file.name });
     try {
       const buf = await file.arrayBuffer();
       // Custom dropped VRM/GLB renders with its exact original textures untouched!
       const m = await renderer.vrm.loadSlotFromBuffer(slot, buf, null, file.name, true);
       const lbl = document.getElementById(`vrm-name-${slot}`);
       if (lbl) lbl.textContent = file.name;
-      vrmStatus.textContent = `✦ 已載入自訂動漫角色：${m.title || file.name}`;
+      vrmStatus.textContent = t("vrm.loaded", { name: m.title || file.name });
     } catch (err) {
       console.error(err);
-      vrmStatus.textContent = `載入失敗：${err.message}`;
+      vrmStatus.textContent = t("vrm.loadFail", { err: err.message });
     }
   };
   document.querySelectorAll("[data-vrm-pick]").forEach((btn) => {
@@ -2293,15 +2505,16 @@ async function boot() {
   document.querySelectorAll("[data-vrm-reset]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const slot = btn.dataset.vrmReset;
-      const [url, preset, name] = DEFAULT_VRM[slot];
-      vrmStatus.textContent = `還原中 ${name} ...`;
+      const [url, preset, nameKey] = DEFAULT_VRM[slot];
+      const name = t(nameKey);
+      vrmStatus.textContent = t("vrm.restoring", { name });
       try {
         await renderer.vrm.loadSlotFromUrl(slot, url, preset);
         const lbl = document.getElementById(`vrm-name-${slot}`);
         if (lbl) lbl.textContent = name;
-        vrmStatus.textContent = `✦ 已還原預設：${name}`;
+        vrmStatus.textContent = t("vrm.restored", { name });
       } catch (err) {
-        vrmStatus.textContent = `還原失敗：${err.message}`;
+        vrmStatus.textContent = t("vrm.restoreFail", { err: err.message });
       }
     });
   });
@@ -2334,11 +2547,30 @@ async function boot() {
   });
   const audioBtn = document.getElementById("btn-audio");
   const audioLbl = document.getElementById("btn-audio-lbl");
+  const syncAudioUi = () => {
+    if (audioLbl) audioLbl.textContent = audio.muted ? t("sys.audioMuted") : t("sys.audioOn");
+    if (audioBtn) audioBtn.classList.toggle("active", !audio.muted);
+  };
   audioBtn.addEventListener("click", () => {
     audio.init();
-    const muted = audio.toggleMute();
-    if (audioLbl) audioLbl.textContent = muted ? "仙音靜音" : "仙音開啟";
-    audioBtn.classList.toggle("active", !muted);
+    audio.toggleMute();
+    syncAudioUi();
+  });
+  syncAudioUi();
+
+  // Live refresh all dynamic labels & tables whenever user switches locale
+  onLocaleChange(() => {
+    refreshLocaleTables();
+    refreshTitleSaveBanner();
+    applyQualityTier(renderer.qualityTier, false);
+    syncFullscreenUi();
+    syncMapLockButtons();
+    syncAudioUi();
+    syncPerfModeUi(false);
+    if (p2pNameInput && (p2pNameInput.value === "韓立" || p2pNameInput.value === "韩立" || p2pNameInput.value === "Han Li")) {
+      p2pNameInput.value = t("p2p.defaultMe");
+    }
+    perfLastPaint = 0;
   });
 
   document.querySelectorAll(".skill-slot").forEach((btn) => {
@@ -2431,9 +2663,22 @@ async function boot() {
     },
     openChronicle: (tab = "volumes") => { if (story) story.openChronicle(tab); },
     playStoryScene: (id = "v1_intro", replay = true) => (story ? story.playScene(id, { replay }) : false),
-    showStoryWhisper: (speaker = "yinyue", text = "主人，前方似有上古靈力波動！") => {
+    showStoryWhisper: (speaker = "yinyue", text = t("vfx.demoWhisper")) => {
       if (story) story.showWhisper(speaker, text, 6500);
     },
+    setLocale: (code) => setLocale(code),
+    getLocale: () => getLocale(),
+    getSupportedLocales: () => SUPPORTED_LOCALES.map((l) => l.code),
+    setPerfMode: (mode) => setPerfMode(mode, true),
+    getPerfStats: () => ({
+      mode: perfMode,
+      fps: Math.round(perfSmoothFps),
+      low1Fps: Math.round(perfLow1Fps),
+      frameMs: Number(perfSmoothMs.toFixed(2)),
+      simMs: Number(perfSmoothSim.toFixed(2)),
+      renderMs: Number(perfSmoothRender.toFixed(2)),
+      ...renderer.frameStats,
+    }),
     openNpcStory: (npcId = "nangong") => { if (story) story.openNpcDialogue(npcId, latestHudBuf); },
     getStoryState: () => (story ? { chronicle: story.chronicle, objective: activeStoryObj, open: story.isBlockingOpen() } : null),
     story,
@@ -2703,7 +2948,7 @@ async function boot() {
     let rise = 1.45;
     let big = false;
     if (kind === 2) {
-      text = `暴擊 ${v}!`;
+      text = t("vfx.crit", { v });
       color = "#ffd954";
       stroke = "rgba(92, 24, 10, 0.96)";
       size = 23;
@@ -2711,7 +2956,7 @@ async function boot() {
       rise = 1.95;
       big = true;
     } else if (kind === 3) {
-      text = `❄ 碎冰 ${v}`;
+      text = t("vfx.frost", { v });
       color = "#6ef0ff";
       stroke = "rgba(8, 34, 52, 0.95)";
       size = 19;
@@ -2719,26 +2964,26 @@ async function boot() {
       rise = 1.7;
       big = true;
     } else if (kind === 4) {
-      text = `⚡ 連雷 ${v}`;
+      text = t("vfx.chain", { v });
       color = "#e8b4ff";
       stroke = "rgba(42, 14, 66, 0.95)";
       size = 18;
       life = 1.0;
       rise = 1.7;
     } else if (kind === 5) {
-      text = `+${v} 氣血`;
+      text = t("vfx.hp", { v });
       color = "#54f5a8";
       size = 17;
       life = 1.0;
       rise = 1.6;
     } else if (kind === 6) {
-      text = aux === 1 ? `+${v} 修為` : `+${v} 靈力`;
+      text = aux === 1 ? t("vfx.xp", { v }) : t("vfx.qi", { v });
       color = "#7de6ff";
       size = 17;
       life = 1.0;
       rise = 1.6;
     } else if (kind === 7) {
-      text = `✦ 神行反擊! +${v}靈`;
+      text = t("vfx.dodgeCounter", { v });
       color = "#ffe47a";
       stroke = "rgba(88, 32, 8, 0.96)";
       size = 24;
@@ -2746,7 +2991,7 @@ async function boot() {
       rise = 2.1;
       big = true;
     } else if (kind === 8) {
-      text = `+${v} 靈石`;
+      text = t("vfx.stones", { v });
       color = "#f6d274";
       size = 15;
       life = 1.1;
@@ -2759,7 +3004,7 @@ async function boot() {
       life = 0.95;
       rise = 1.55;
     } else if (kind === 10) {
-      text = "🔥 二階狂暴!";
+      text = t("vfx.phase2");
       color = "#ff8a4c";
       stroke = "rgba(74, 8, 14, 0.96)";
       size = 26;
@@ -2767,14 +3012,14 @@ async function boot() {
       rise = 2.2;
       big = true;
     } else if (kind === 11) {
-      text = `🌙 銀月 ${v}`;
+      text = t("vfx.silverMoon", { v });
       color = "#b8f0ff";
       stroke = "rgba(18, 34, 62, 0.96)";
       size = 18;
       life = 0.98;
       rise = 1.75;
     } else if (kind === 12) {
-      text = `⚔ 禦劍化勁! +${v}靈`;
+      text = t("vfx.parry", { v });
       color = "#ffe678";
       stroke = "rgba(68, 28, 6, 0.98)";
       size = 26;
@@ -2782,7 +3027,7 @@ async function boot() {
       rise = 2.15;
       big = true;
     } else if (kind === 13) {
-      text = "✦ 架勢崩碎! [E] 處決";
+      text = t("vfx.stagger");
       color = "#ffbe48";
       stroke = "rgba(86, 18, 8, 0.98)";
       size = 25;
@@ -2790,7 +3035,7 @@ async function boot() {
       rise = 2.0;
       big = true;
     } else if (kind === 14) {
-      text = `🔥 誅魔處決 ${v}!`;
+      text = t("vfx.execute", { v });
       color = "#ff684a";
       stroke = "rgba(62, 4, 8, 0.98)";
       size = 30;
@@ -2798,7 +3043,7 @@ async function boot() {
       rise = 2.35;
       big = true;
     } else if (kind === 15) {
-      text = `⚡ 重劍斬 ${v}!`;
+      text = t("vfx.heavy", { v });
       color = "#74ffda";
       stroke = "rgba(10, 38, 36, 0.98)";
       size = 24;
@@ -2807,7 +3052,7 @@ async function boot() {
       big = true;
     } else if (kind === 16) {
       const rInfo = REALMS[Math.min(REALMS.length - 1, Math.max(0, Math.round(val)))];
-      text = aux === 1 ? "✦ 化神圓滿 · 靈力暴漲! +45靈石" : `✦ 破境晉升 · ${rInfo.zh}!`;
+      text = aux === 1 ? t("vfx.realmMax") : t("vfx.realmUp", { realm: rInfo.zh });
       color = "#ffea78";
       stroke = "rgba(84, 24, 6, 0.98)";
       size = 28;
@@ -2815,14 +3060,14 @@ async function boot() {
       rise = 2.15;
       big = true;
     } else if (kind === 17) {
-      text = `✦ 噬金蟲 ${v}`;
+      text = t("vfx.beetle", { v });
       color = "#ffd95e";
       stroke = "rgba(68, 38, 4, 0.95)";
       size = 18;
       life = 0.95;
       rise = 1.65;
     } else if (kind === 18) {
-      text = `✦ 虛天鎮壓 ${v}!`;
+      text = t("vfx.cauldron", { v });
       color = "#ffe170";
       stroke = "rgba(74, 26, 6, 0.98)";
       size = 25;
@@ -2830,7 +3075,7 @@ async function boot() {
       rise = 2.05;
       big = true;
     } else if (kind === 19) {
-      text = aux > 0 ? `✦ 元磁反彈 ×${aux}!` : `✦ 元磁神光 ${v}!`;
+      text = aux > 0 ? t("vfx.magnetReflect", { n: aux }) : t("vfx.magnetPulse", { v });
       color = "#70e8ff";
       stroke = "rgba(8, 36, 56, 0.98)";
       size = 23;
@@ -2838,7 +3083,7 @@ async function boot() {
       rise = 1.95;
       big = true;
     } else if (kind === 20) {
-      const mName = MAT_NAMES[Math.min(2, Math.max(0, aux))] || "靈材";
+      const mName = MAT_NAMES[Math.min(2, Math.max(0, aux))] || t("mat.fallback");
       text = `⛏ +${v} ${mName}`;
       color = aux === 2 ? "#ff9ef2" : (aux === 1 ? "#78ffbe" : "#ffd278");
       stroke = "rgba(28, 18, 42, 0.95)";
@@ -2902,8 +3147,8 @@ async function boot() {
     const curZoneOv = Math.round(hud[150] || 0);
     if (curZoneOv === 0) {
       const npcs = [
-        { name: "🌸 南宮婉 · 掩月宗", x: 5.4, y: 4.35, z: -3.8, col: "#ffc8dc" },
-        { name: "🏮 黃楓坊市執事", x: -5.4, y: 7.05, z: -22.2, col: "#ffe494" },
+        { name: t("vfx.npcNangong"), x: 5.4, y: 4.35, z: -3.8, col: "#ffc8dc" },
+        { name: t("vfx.npcElder"), x: -5.4, y: 7.05, z: -22.2, col: "#ffe494" },
       ];
       ctx.font = "700 12px 'Noto Serif TC', 'PingFang TC', serif";
       ctx.textAlign = "center";
@@ -2942,7 +3187,7 @@ async function boot() {
         ctx.font = "800 12px 'Noto Serif TC', serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffe684";
-        ctx.fillText("放開施放 · 重劍斬", cx0, cy0 + r0 + 16);
+        ctx.fillText(t("vfx.chargeRelease"), cx0, cy0 + r0 + 16);
       }
       ctx.restore();
     }
@@ -3043,13 +3288,14 @@ async function boot() {
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = "#fff5d0";
-          ctx.fillText("誅", 0, -1);
+          ctx.fillText(t("vfx.execGlyph"), 0, -1);
           ctx.font = "800 11px ui-sans-serif, system-ui, sans-serif";
           ctx.fillStyle = "#ffd966";
           ctx.strokeStyle = "rgba(8, 12, 16, 0.94)";
           ctx.lineWidth = 3;
-          ctx.strokeText("[E] 處決", 0, 30);
-          ctx.fillText("[E] 處決", 0, 30);
+          const execPrompt = t("vfx.execPrompt");
+          ctx.strokeText(execPrompt, 0, 30);
+          ctx.fillText(execPrompt, 0, 30);
           ctx.restore();
         } else if (isUnblockable) {
           // 2c. Crimson Unblockable Danger Telegraph (危 · 閃避!)
@@ -3064,9 +3310,10 @@ async function boot() {
           ctx.strokeStyle = "rgba(42, 4, 8, 0.96)";
           ctx.shadowColor = "rgba(255, 42, 52, 0.95)";
           ctx.shadowBlur = 16;
-          ctx.strokeText("危", 0, 0);
+          const dGlyph = t("vfx.dangerGlyph");
+          ctx.strokeText(dGlyph, 0, 0);
           ctx.fillStyle = "#ff3c46";
-          ctx.fillText("危", 0, 0);
+          ctx.fillText(dGlyph, 0, 0);
           ctx.restore();
         } else if (isParryable && pc.depth < 34) {
           // 2d. Golden Parryable Attack Spark Flare (閃 · [Q] 化勁!)
@@ -3086,9 +3333,10 @@ async function boot() {
           ctx.textAlign = "center";
           ctx.lineWidth = 3;
           ctx.strokeStyle = "rgba(12, 16, 20, 0.94)";
-          ctx.strokeText("[Q] 彈反", 0, -18);
+          const parryPrompt = t("vfx.parryPrompt");
+          ctx.strokeText(parryPrompt, 0, -18);
           ctx.fillStyle = "#ffe98c";
-          ctx.fillText("[Q] 彈反", 0, -18);
+          ctx.fillText(parryPrompt, 0, -18);
           ctx.restore();
         }
       }
@@ -3103,7 +3351,7 @@ async function boot() {
           const by = pt.sy - bh;
           const ratio = Math.max(0, Math.min(1, hp / maxHp));
           if (isAimed || isLocked || isFrosted || isStaggered) {
-            const label = (isStaggered ? "✦ 破勢 " : isFrosted ? "❄ " : "") + (ENEMY_SHORT_NAMES[ek] || "妖魔");
+            const label = (isStaggered ? t("vfx.tagStaggered") : isFrosted ? "❄ " : "") + (ENEMY_SHORT_NAMES[ek] || t("enemy.fallback"));
             ctx.font = "600 11px 'Noto Serif TC', 'Songti TC', serif";
             ctx.textAlign = "center";
             ctx.lineWidth = 3;
@@ -3446,17 +3694,17 @@ async function boot() {
         ctx.fillText(txt, lx, ly);
       };
       if (zone === 0) {
-        drawLabel(0, -45, "黃楓寶塔", "#f7da88");
-        drawLabel(0, 12, "太極聚靈台", "#72f5cc");
-        drawLabel(24, 29, "翡翠靈池", "#7aeef5");
-        drawLabel(-34, 13, "血色禁嶺", "#ff9696");
+        drawLabel(0, -45, t("map.lm.pagoda"), "#f7da88");
+        drawLabel(0, 12, t("map.lm.altar"), "#72f5cc");
+        drawLabel(24, 29, t("map.lm.pond"), "#7aeef5");
+        drawLabel(-34, 13, t("map.lm.ridge"), "#ff9696");
       } else if (zone === 4) {
-        drawLabel(0, -39, "天南論劍台", "#f7da88");
+        drawLabel(0, -39, t("map.lm.arena"), "#f7da88");
       } else {
-        drawLabel(0, -54, "北峰魔尊台", "#ffa4aa");
-        drawLabel(-42, 14, "西靈脈殿", "#72f5cc");
-        drawLabel(42, 14, "東靈脈殿", "#72f5cc");
-        drawLabel(0, 50, "歸返傳送陣", "#90f5d4");
+        drawLabel(0, -54, t("map.lm.boss"), "#ffa4aa");
+        drawLabel(-42, 14, t("map.lm.westLey"), "#72f5cc");
+        drawLabel(42, 14, t("map.lm.eastLey"), "#72f5cc");
+        drawLabel(0, 50, t("map.lm.exit"), "#90f5d4");
       }
       ctx.restore();
     }
@@ -3533,12 +3781,12 @@ async function boot() {
     ctx.stroke();
     ctx.restore();
 
-    // ---- Rotating Cardinal Ink Marks (北 / 東 / 南 / 西) inside Compass Rim ----
+    // ---- Rotating Cardinal Ink Marks (北 / 東 / 南 / 西 or N / E / S / W) inside Compass Rim ----
     const cardinals = [
-      { ch: "北", ang: -Math.PI / 2, north: true },
-      { ch: "東", ang: 0, north: false },
-      { ch: "南", ang: Math.PI / 2, north: false },
-      { ch: "西", ang: Math.PI, north: false },
+      { ch: t("map.compass.n"), ang: -Math.PI / 2, north: true },
+      { ch: t("map.compass.e"), ang: 0, north: false },
+      { ch: t("map.compass.s"), ang: Math.PI / 2, north: false },
+      { ch: t("map.compass.w"), ang: Math.PI, north: false },
     ];
     const cardR = isFull ? size * 0.455 : size * 0.422;
     const rotOffset = rotateWorld ? camYaw : 0;
@@ -3563,9 +3811,8 @@ async function boot() {
     if (el.fullmap && mapModal && !mapModal.classList.contains("hidden")) {
       renderInkMap(el.fullmap, 640, hud, { full: true });
       const z = Math.round(hud[150] || 0);
-      const zNames = ["黃楓谷 · 血色禁地", "秘境 · 虛天冰殿", "秘境 · 墜魔古淵", "秘境 · 九霄劍塚", "天南論劍台"];
-      if (el.fullmapZoneTitle) el.fullmapZoneTitle.textContent = zNames[z] || zNames[0];
-      if (el.fullmapCoords) el.fullmapCoords.textContent = `座標 (${Math.round(hud[33] || 0)}, ${Math.round(hud[34] || 0)})`;
+      if (el.fullmapZoneTitle) el.fullmapZoneTitle.textContent = t(`zone.full.${Math.max(0, Math.min(4, z))}`);
+      if (el.fullmapCoords) el.fullmapCoords.textContent = t("map.coords", { x: Math.round(hud[33] || 0), z: Math.round(hud[34] || 0) });
     }
   }
 
@@ -3586,6 +3833,7 @@ async function boot() {
     }
 
     el.titleOverlay.classList.toggle("visible", isTitle);
+    document.body.classList.toggle("in-game", !isTitle);
     el.endOverlay.classList.toggle("visible", isVictory || isDefeated);
     el.hud.classList.toggle("hidden", isTitle);
 
@@ -3594,24 +3842,22 @@ async function boot() {
       if (story) story.closeAllStoryOverlays();
       const ending = isVictory && story ? story.getAscensionEnding(hud) : null;
       const chestsFound = Math.round(hud[190] || 0);
-      el.endSeal.textContent = ending ? ending.seal : (isVictory ? "飛升靈界 · IMMORTAL ASCENSION" : "道消身隕 · FALLEN");
-      el.endTitle.textContent = ending ? ending.headline : (isVictory ? "化神大圓滿" : "魂歸血色禁地");
+      el.endSeal.textContent = ending ? ending.seal : (isVictory ? t("hud.endSealWin") : t("hud.endSealLose"));
+      el.endTitle.textContent = ending ? ending.headline : (isVictory ? t("hud.endTitleWin") : t("hud.endTitleLose"));
       if (el.endCouplet) {
         el.endCouplet.textContent = ending ? ending.couplet : "";
         el.endCouplet.classList.toggle("hidden", !ending);
       }
       el.endDesc.textContent = ending
         ? ending.desc
-        : (isVictory
-          ? "你已踏碎虛空、渡過九霄化神天劫，成就《凡人修仙傳》不朽劍尊之位！"
-          : "血色禁地兇險萬分，韓立重傷撤離。調整法寶與金光護體，再踏仙途！");
+        : (isVictory ? t("hud.endDescWin") : t("hud.endDescLose"));
       el.btnContinue.classList.toggle("hidden", isDefeated);
       if (el.btnEndNgPlus) el.btnEndNgPlus.classList.toggle("hidden", isDefeated);
       el.endStats.innerHTML = `
-        ${ending ? `<div>飛升道號<b>${ending.daoTitle}</b></div>` : ""}
-        <div>道果積分<b>${Math.round(hud[20])}</b></div>
-        <div>斬妖除魔<b>${Math.round(hud[22])}</b></div>
-        <div>彈反 / 處決<b>${Math.round(hud[196] || 0)} / ${Math.round(hud[215] || 0)}</b></div>
+        ${ending ? `<div>${t("hud.endStatDao")}<b>${ending.daoTitle}</b></div>` : ""}
+        <div>${t("hud.endStatScore")}<b>${Math.round(hud[20])}</b></div>
+        <div>${t("hud.endStatSlain")}<b>${Math.round(hud[22])}</b></div>
+        <div>${t("hud.endStatParryExec")}<b>${Math.round(hud[196] || 0)} / ${Math.round(hud[215] || 0)}</b></div>
       `;
     }
 
@@ -3634,7 +3880,7 @@ async function boot() {
     if (el.hpBarWrap) el.hpBarWrap.classList.toggle("low-hp", hpPct < 28);
     el.qiText.textContent = `${Math.round(qi)} / ${Math.round(maxQi)}`;
     el.qiFill.style.width = `${(qi / maxQi) * 100}%`;
-    el.xpText.textContent = realmIdx >= 9 ? "大圓滿 MAX" : `${Math.round(xp)} / ${Math.round(xpNeed)}`;
+    el.xpText.textContent = realmIdx >= 9 ? t("hud.xpMax") : `${Math.round(xp)} / ${Math.round(xpNeed)}`;
     el.xpFill.style.width = realmIdx >= 9 ? "100%" : `${Math.min(100, (xp / xpNeed) * 100)}%`;
     if (el.xpBarWrap) el.xpBarWrap.classList.toggle("xp-ready", hud[24] >= 0.5);
     el.bottleText.textContent = `${Math.round(bottle)}%`;
@@ -3662,7 +3908,7 @@ async function boot() {
     if (el.buffSilver) el.buffSilver.classList.toggle("hidden", !silverOn);
     if (el.buffFury) {
       el.buffFury.classList.toggle("hidden", furySec <= 0.1);
-      if (furySec > 0.1) el.buffFury.textContent = `狂暴 ${Math.ceil(furySec)}s`;
+      if (furySec > 0.1) el.buffFury.textContent = t("hud.buffFury", { sec: Math.ceil(furySec) });
     }
     if (el.buffWard) el.buffWard.classList.toggle("hidden", (hud[169] || 0) < 0.5);
 
@@ -3674,10 +3920,10 @@ async function boot() {
       el.interactPrompt.classList.toggle("hidden", !showPrompt);
       if (showPrompt) {
         el.interactPrompt.textContent = interactKind === 1
-          ? "🌸 [G] 與【南宮婉】論道 · Talk"
+          ? t("hud.interactNangong")
           : interactKind === 2
-          ? "🏮 [G] 拜見【李化元師尊】· Master & Pavilion"
-          : "🗝 [G] 開啟【古修洞府寶箱】· Jade Slip";
+          ? t("hud.interactElder")
+          : t("hud.interactChest");
       }
     }
     const dayPhase = hud[187] || 0.56;
@@ -3686,15 +3932,15 @@ async function boot() {
     const chestsCount = Math.round(hud[190] || 0);
     if (el.skyMoodPill) {
       const moodTxt = rainVal > 0.3
-        ? "靈雨"
+        ? t("hud.skyRain")
         : dayPhase < 0.25
-        ? "晨曦"
+        ? t("hud.skyDawn")
         : dayPhase < 0.50
-        ? "晴空"
+        ? t("hud.skyNoon")
         : dayPhase < 0.75
-        ? "楓霞"
-        : "霜月";
-      el.skyMoodPill.textContent = `${moodTxt} · 寶箱 ${chestsCount}/8`;
+        ? t("hud.skyDusk")
+        : t("hud.skyNight");
+      el.skyMoodPill.textContent = t("hud.skyMood", { mood: moodTxt, chests: chestsCount });
     }
     const ngStage = Math.min(3, Math.max(0, Math.round(hud[184] || 0)));
     if (nangongModal && !nangongModal.classList.contains("hidden")) {
@@ -3725,9 +3971,9 @@ async function boot() {
       if (el.pavStones) el.pavStones.textContent = String(stonesNow);
       if (el.pavHerbs) el.pavHerbs.textContent = String(herbStock);
       if (el.pavCauldron) el.pavCauldron.classList.toggle("hidden", !hasCauldron);
-      if (el.pavPill0) el.pavPill0.textContent = `持有 ${p0}`;
-      if (el.pavPill1) el.pavPill1.textContent = `持有 ${p1}`;
-      if (el.pavPill2) el.pavPill2.textContent = `持有 ${p2}`;
+      if (el.pavPill0) el.pavPill0.textContent = t("pav.held", { n: p0 });
+      if (el.pavPill1) el.pavPill1.textContent = t("pav.held", { n: p1 });
+      if (el.pavPill2) el.pavPill2.textContent = t("pav.held", { n: p2 });
       const wingsRaw = Math.round(hud[191] || 0);
       const wingsTier = (wingsRaw >> 1) & 7;
       const tiers = [
@@ -3756,15 +4002,15 @@ async function boot() {
         }
         if (costEls[s]) {
           if (lv >= 5) {
-            costEls[s].textContent = "✦ 玄天至寶 MAX";
+            costEls[s].textContent = t("forge.max");
           } else {
             const stCost = 18 + lv * 22;
             const mCost = lv <= 1 ? 1 : (lv <= 3 ? 2 : 3);
             const cCost = lv <= 1 ? 0 : (lv <= 3 ? 1 : 2);
-            const mLbl = (s % 2 === 0) ? "玄鐵" : "竹心";
+            const mLbl = (s % 2 === 0) ? t("forge.matIronShort") : t("forge.matJadeShort");
             costEls[s].textContent = cCost > 0
-              ? `${stCost}石 · ${mCost}${mLbl} · ${cCost}妖丹`
-              : `${stCost}石 · ${mCost}${mLbl}`;
+              ? t("forge.costCore", { stones: stCost, matCount: mCost, matLabel: mLbl, cores: cCost })
+              : t("forge.costBasic", { stones: stCost, matCount: mCost, matLabel: mLbl });
           }
         }
       }
@@ -3781,7 +4027,7 @@ async function boot() {
         }
         if (rTag) {
           rTag.classList.toggle("cleared", equipped);
-          rTag.textContent = equipped ? "✦ 已銘刻" : (unlocked ? "免費切換" : "20石+1鐵1竹");
+          rTag.textContent = equipped ? t("rune.equipped") : (unlocked ? t("rune.free") : t("rune.cost"));
         }
       }
       const rUnlocked = [hasIce, hasCauldron, hasOrb];
@@ -3791,7 +4037,7 @@ async function boot() {
         if (rCards[r]) rCards[r].classList.toggle("unlocked", rUnlocked[r]);
         if (rTags[r]) {
           rTags[r].classList.toggle("cleared", rUnlocked[r]);
-          rTags[r].textContent = rUnlocked[r] ? "✓ 已解鎖" : "未解鎖";
+          rTags[r].textContent = rUnlocked[r] ? t("relic.unlocked") : t("relic.locked");
         }
       }
       if (el.pavStatCrits) el.pavStatCrits.textContent = String(Math.round(hud[179] || 0));
@@ -3806,7 +4052,7 @@ async function boot() {
         if (sCard) sCard.classList.toggle("active", sc === curSchool);
         if (sTag) {
           sTag.classList.toggle("cleared", sc === curSchool);
-          sTag.textContent = sc === curSchool ? "✦ 修煉中" : "點擊轉修";
+          sTag.textContent = sc === curSchool ? t("pav.schoolActive") : t("pav.schoolPick");
         }
       }
       // Sync 天象與劍意 (Style) tab
@@ -3815,7 +4061,6 @@ async function boot() {
       });
       const auraCur = Math.round(hud[185] || 0);
       const auraMask = Math.round(hud[186] || 1);
-      const auraHints = ["預設解鎖", "築基期解鎖", "虛天冰殿解鎖", "斬殺魔尊解鎖"];
       for (let a = 0; a < 4; a++) {
         const card = document.getElementById(`aura-card-${a}`);
         const tag = document.getElementById(`aura-tag-${a}`);
@@ -3825,12 +4070,12 @@ async function boot() {
           card.classList.toggle("active", unlocked && auraCur === a);
         }
         if (tag) {
-          tag.textContent = !unlocked ? auraHints[a] : (auraCur === a ? "✦ 已裝備" : "點擊幻化");
+          tag.textContent = !unlocked ? t(`aura.hint.${a}`) : (auraCur === a ? t("aura.equipped") : t("aura.clickEquip"));
         }
       }
       if (el.pavChests) el.pavChests.textContent = `${chestsCount} / 8`;
       if (el.pavSilverStatus) {
-        el.pavSilverStatus.textContent = silverOn ? "✦ 已覺醒 · 隨行施放月華靈彈" : "未覺醒（對話南宮婉或達煉氣大圓滿）";
+        el.pavSilverStatus.textContent = silverOn ? t("pav.silverOn") : t("pav.silverOff");
       }
     }
 
@@ -3840,8 +4085,8 @@ async function boot() {
     if (inWingOrAltar) {
       const zNow = Math.round(hud[150] || 0);
       el.altarPill.textContent = zNow >= 1 && zNow <= 3
-        ? "✦ 東西靈脈陣眼 · 氣血靈力恢復 2.2×"
-        : "太極聚靈陣 · 打坐修煉 2.5×";
+        ? t("hud.altarLey")
+        : t("hud.altarTaiji");
     }
 
     // Boss bar (supports Overworld Ink-Blood Dragon + all 3 Dungeon Sovereign Bosses + Phase 2 + Posture Bar!)
@@ -3864,7 +4109,7 @@ async function boot() {
       el.bossHpText.textContent = `${Math.round(bhp)} / ${Math.round(bmax)}`;
       const posPct = bossStagger > 0.05 ? 100 : Math.min(100, (bossPosture / bossMaxPosture) * 100);
       if (el.bossPostureFill) el.bossPostureFill.style.width = `${posPct.toFixed(1)}%`;
-      if (el.bossPostureLbl) el.bossPostureLbl.textContent = bossStagger > 0.05 ? "✦ 破勢 [E] 處決!" : `架勢 ${Math.round(posPct)}%`;
+      if (el.bossPostureLbl) el.bossPostureLbl.textContent = bossStagger > 0.05 ? t("hud.bossPostureExec") : t("hud.bossPosturePct", { pct: Math.round(posPct) });
     }
 
     // AAA Boss Reveal 2.15s Cinematic Letterbox Banner (hud[204..205]) — cleanly hides HUD chrome during letterbox!
@@ -3895,25 +4140,25 @@ async function boot() {
     if (el.bossRushPill) {
       el.bossRushPill.classList.toggle("hidden", !rushOn);
       if (rushOn) {
-        if (el.brStage) el.brStage.textContent = `第 ${rushStage} / 4 尊`;
+        if (el.brStage) el.brStage.textContent = t("hud.brStage", { stage: rushStage });
         if (el.brTimer) el.brTimer.textContent = formatTimerClock(rushTimer);
         if (el.brBest) {
           el.brBest.classList.toggle("hidden", rushBest <= 0.1);
-          if (rushBest > 0.1) el.brBest.textContent = `最佳 ${formatTimerClock(rushBest)}`;
+          if (rushBest > 0.1) el.brBest.textContent = t("hud.brBest", { time: formatTimerClock(rushBest) });
         }
       }
     }
     if (el.dTagRush) {
-      el.dTagRush.textContent = rushBest > 0.1 ? `最佳 ${formatTimerClock(rushBest)}` : "終局挑戰";
+      el.dTagRush.textContent = rushBest > 0.1 ? t("hud.brBest", { time: formatTimerClock(rushBest) }) : t("hud.brEndgame");
       el.dTagRush.classList.toggle("cleared", rushBest > 0.1);
     }
-    if (el.dTagNgPlus) el.dTagNgPlus.textContent = `第 ${ngCycle + 1} 周目`;
+    if (el.dTagNgPlus) el.dTagNgPlus.textContent = t("hud.ngCycle", { cycle: ngCycle + 1 });
     if (el.ngPlusBadge) {
       el.ngPlusBadge.classList.toggle("hidden", ngCycle <= 0);
       if (ngCycle > 0) el.ngPlusBadge.textContent = `NG+${ngCycle}`;
     }
     const curSchoolHud = Math.max(0, Math.min(2, Math.round(hud[199] || 0)));
-    if (el.schoolMiniBadge) el.schoolMiniBadge.textContent = SCHOOL_SHORT[curSchoolHud] || "劍修";
+    if (el.schoolMiniBadge) el.schoolMiniBadge.textContent = SCHOOL_SHORT[curSchoolHud] || SCHOOL_SHORT[0];
 
     // Action Style Rank Calligraphic Stamp (凡 -> 靈 -> 仙 -> 尊 -> 道) & 4-Hit Combo Step Dots
     const styleScore = hud[197] || 0;
@@ -3987,7 +4232,7 @@ async function boot() {
         const zInfo = ZONES[Math.min(curZone, ZONES.length - 1)];
         const tInfo = BGM_TRACKS[audio.activeTrack >= 0 ? audio.activeTrack : desiredTrack] || BGM_TRACKS[0];
         el.zoneName.textContent = zInfo.zh;
-        el.zoneWave.textContent = curWave >= 4 ? "✦ 秘境已破 · 南門歸返" : `第 ${curWave}/3 波 · 餘 ${remEnemies} 妖`;
+        el.zoneWave.textContent = curWave >= 4 ? t("hud.zoneWaveDone") : t("hud.zoneWaveActive", { wave: curWave, rem: remEnemies });
         el.zoneBgm.textContent = `♪ ${tInfo}`;
       }
     }
@@ -4005,10 +4250,10 @@ async function boot() {
         el.pvpPeerName.textContent = p2p.peerName;
         el.pvpScoreMe.textContent = String(Math.round(hud[142] || 0));
         el.pvpScorePeer.textContent = String(Math.round(hud[143] || 0));
-        el.pvpModeLbl.textContent = isPvpMode ? "VS" : "共修";
+        el.pvpModeLbl.textContent = isPvpMode ? "VS" : t("hud.pvpModeCoop");
         const rHp = Math.max(0, hud[144] || 0);
         const rMax = Math.max(1, hud[145] || 600);
-        el.pvpRivalStatus.textContent = isPvpMode ? `對手氣血 · 天南論劍台` : `道友氣血 · 協力共修`;
+        el.pvpRivalStatus.textContent = isPvpMode ? t("hud.pvpRivalPvp") : t("hud.pvpRivalCoop");
         el.pvpRivalShield.classList.toggle("hidden", (hud[148] || 0) <= 0.05);
         el.pvpRivalHpText.textContent = `${Math.round(rHp)} / ${Math.round(rMax)}`;
         el.pvpRivalFill.style.width = `${Math.min(100, (rHp / rMax) * 100)}%`;
@@ -4027,13 +4272,12 @@ async function boot() {
       if (showRes) {
         exitFpsPointerLock();
         const won = matchState === 3;
-        el.pvpResultTitle.textContent = won ? "🏆 論劍獲勝！" : "⚔ 惜敗一招！";
+        el.pvpResultTitle.textContent = won ? t("hud.pvpWin") : t("hud.pvpLose");
         el.pvpResultSub.textContent = won
-          ? `【${p2p.localName}】技冠天南，擊破【${p2p.peerName}】！`
-          : `【${p2p.peerName}】劍意凌厲，調息靈力再戰一局！`;
+          ? t("hud.pvpWinSub", { me: p2p.localName, peer: p2p.peerName })
+          : t("hud.pvpLoseSub", { peer: p2p.peerName });
       }
     }
-    const defaultTags = { 1: "煉氣後期", 2: "築基~結丹", 3: "結丹~元嬰" };
     for (let z = 0; z < 4; z++) {
       const row = document.querySelector(`[data-zone-card="${z}"]`);
       if (row) row.classList.toggle("active-zone", z === curZone);
@@ -4042,7 +4286,7 @@ async function boot() {
         const isClr = (clearedMask & (1 << (z - 1))) !== 0;
         if (tag) {
           tag.classList.toggle("cleared", isClr);
-          tag.textContent = isClr ? "✓ 已破境" : defaultTags[z];
+          tag.textContent = isClr ? t("zone.cleared") : t(`zone.tag.${z}`);
         }
       }
     }
@@ -4052,7 +4296,7 @@ async function boot() {
     el.tribPanel.classList.toggle("hidden", !tribOn);
     if (tribOn) {
       const left = Math.max(0, Math.round(hud[27] - hud[26]));
-      el.tribSub.textContent = `閃避紫色雷環或開啟金光護體 [4] · 剩餘天雷 ${left} 道`;
+      el.tribSub.textContent = t("hud.tribSub", { left });
     }
 
     // Calligraphic Notice Banner (suppressed while Victory/Defeat rematch card is shown to avoid duplicate text)
@@ -4069,7 +4313,7 @@ async function boot() {
     // Combo
     const combo = Math.round(hud[19]);
     if (combo >= 2) {
-      el.comboBadge.textContent = `${combo} 連劍訣 · COMBO`;
+      el.comboBadge.textContent = t("hud.combo", { combo });
       el.comboBadge.classList.remove("hidden");
     } else {
       el.comboBadge.classList.add("hidden");
@@ -4096,16 +4340,16 @@ async function boot() {
     if (el.btnWingsToggle) {
       el.btnWingsToggle.classList.toggle("active", wingsActive);
       el.btnWingsToggle.title = wingsActive
-        ? `風雷翅展開中${wingsLv > 0 ? ` (Lv${wingsLv})` : ""} [V] · 點擊收入靈竅`
-        : "風雷翅已收起 [V] · 點擊展開雷鵬骨翼";
+        ? t("hud.wingsTipOn", { lv: wingsLv > 0 ? ` (Lv${wingsLv})` : "" })
+        : t("hud.wingsTipOff");
     }
-    if (el.wingsSlotName) el.wingsSlotName.textContent = wingsActive ? "風雷翅" : "收翅";
+    if (el.wingsSlotName) el.wingsSlotName.textContent = wingsActive ? t("hud.wingsOn") : t("hud.wingsOff");
     if (el.wingsLvBadge) {
       el.wingsLvBadge.classList.toggle("hidden", wingsLv <= 0);
       if (wingsLv > 0) el.wingsLvBadge.textContent = `Lv${wingsLv}`;
     }
-    if (el.slotFlightName) el.slotFlightName.textContent = wingsActive ? "風雷翼飛" : "御劍飛行";
-    if (el.lblMDash) el.lblMDash.textContent = wingsActive ? "風雷閃" : "神行";
+    if (el.slotFlightName) el.slotFlightName.textContent = wingsActive ? t("hud.flightWings") : t("hud.flightSword");
+    if (el.lblMDash) el.lblMDash.textContent = wingsActive ? t("hud.mDashWings") : t("hud.mDash");
 
     setCd(el.cdShield, hud[17], Math.max(5.5, 10.0 - Math.round(hud[172] || 0) * 0.8));
     setCd(el.cdCauldron, hud[224] || 0, Math.max(5.0, 9.0 - Math.round(hud[220] || 0) * 0.7));
@@ -4114,7 +4358,7 @@ async function boot() {
     el.slotFlight.classList.toggle("active-toggle", isFlying);
     el.slotMeditate.classList.toggle("active-toggle", hud[12] > 0.5);
     if (el.btnMDescend) el.btnMDescend.classList.toggle("hidden", !isFlying);
-    if (el.lblMJump) el.lblMJump.textContent = isFlying ? "上升" : "跳躍";
+    if (el.lblMJump) el.lblMJump.textContent = isFlying ? t("hud.mJumpUp") : t("hud.mJump");
 
     if (fpsCrosshairEl) fpsCrosshairEl.classList.toggle("firing", (hud[40] || 0) > 0.05);
     syncFpsUi();
@@ -4128,7 +4372,8 @@ async function boot() {
   let smoothYawVel = 0;
 
   function frame(now) {
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    const rawDtMs = Math.max(0.5, now - lastTime);
+    const dt = Math.min(0.05, Math.max(0.001, rawDtMs / 1000));
     lastTime = now;
 
     // 1. Push 60 FPS interpolated WebRTC remote player state into Blood WASM!
@@ -4191,6 +4436,7 @@ async function boot() {
     }
 
     const aspect = renderer.resize();
+    const simT0 = performance.now();
     wasm.fanren_step(worldPtr, dt, buttons, camDyaw, camDpitch, camDzoom);
     camDyaw = 0;
     camDpitch = 0;
@@ -4220,6 +4466,7 @@ async function boot() {
     const combatEvCount = wasm.fanren_consume_events
       ? (wasm.fanren_consume_events(worldPtr, eventPtr, EVENT_FLOATS) >>> 0)
       : 0;
+    const simMs = performance.now() - simT0;
 
     const mem = wasm.memory.buffer;
     const header = new Float32Array(mem, headerPtr, HEADER_FLOATS);
@@ -4313,6 +4560,7 @@ async function boot() {
     smoothYawVel += ((dYawHero / dt) - smoothYawVel) * Math.min(1, dt * 10);
 
     const wingsStateRaw = Math.round(hud[191] || 0);
+    const renderT0 = performance.now();
     renderer.render(header, instances, particles, lights, {
       flying: hud[11] > 0.5,
       meditating: hud[12] > 0.5,
@@ -4340,7 +4588,9 @@ async function boot() {
       zone: curZone,
     }, p2p.isConnected ? p2p.getRemoteVrmState() : null);
     renderCombatOverlay(header, hud, enemiesHud, enemyHudCount, combatEvents, combatEvCount, dt);
+    const renderMs = performance.now() - renderT0;
     updateHud(hud);
+    recordPerfFrame(now, rawDtMs, simMs, renderMs);
 
     // Periodic localStorage auto-save during active single-player / co-op cultivation (never overwrite during PvP duel)
     const stNow = Math.round(hud[0]);

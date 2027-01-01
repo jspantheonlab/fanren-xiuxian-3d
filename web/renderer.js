@@ -1642,6 +1642,56 @@ export class XianxiaRenderer {
     canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); this.contextLost = true; });
     canvas.addEventListener("webglcontextrestored", () => { this.contextLost = false; });
 
+    // Hardware GPU renderer detection + zero-overhead WebGL2 draw-call / triangle telemetry
+    const dbgInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    const rawGpu = dbgInfo ? gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    this.gpuRenderer = String(rawGpu || "WebGL2 GPU").replace(/^ANGLE \((.*)\)$/, "$1");
+    this._frameDraws = 0;
+    this._frameTris = 0;
+    this.frameStats = {
+      drawCalls: 0,
+      triangles: 0,
+      instances: 0,
+      particles: 0,
+      lights: 0,
+      vrmModels: 0,
+      width: canvas.width || 0,
+      height: canvas.height || 0,
+      fboW: 0,
+      fboH: 0,
+      dpr: typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1,
+      gpu: this.gpuRenderer,
+    };
+    const origDrawElements = gl.drawElements.bind(gl);
+    const origDrawArrays = gl.drawArrays.bind(gl);
+    const origDrawArraysInst = gl.drawArraysInstanced.bind(gl);
+    const origDrawElementsInst = gl.drawElementsInstanced.bind(gl);
+    const triCount = (mode, count) => {
+      if (mode === gl.TRIANGLES) return (count / 3) | 0;
+      if (mode === gl.TRIANGLE_STRIP || mode === gl.TRIANGLE_FAN) return Math.max(0, count - 2);
+      return 0;
+    };
+    gl.drawElements = (mode, count, type, offset) => {
+      this._frameDraws++;
+      this._frameTris += triCount(mode, count);
+      return origDrawElements(mode, count, type, offset);
+    };
+    gl.drawArrays = (mode, first, count) => {
+      this._frameDraws++;
+      this._frameTris += triCount(mode, count);
+      return origDrawArrays(mode, first, count);
+    };
+    gl.drawArraysInstanced = (mode, first, count, inst) => {
+      this._frameDraws++;
+      this._frameTris += triCount(mode, count) * (inst || 0);
+      return origDrawArraysInst(mode, first, count, inst);
+    };
+    gl.drawElementsInstanced = (mode, count, type, offset, inst) => {
+      this._frameDraws++;
+      this._frameTris += triCount(mode, count) * (inst || 0);
+      return origDrawElementsInst(mode, count, type, offset, inst);
+    };
+
     this.skyProg = createProgram(gl, FULLSCREEN_VS, SKY_FS);
     this.shadowProg = createProgram(gl, SHADOW_VS, SHADOW_FS);
     this.outlineProg = createProgram(gl, OUTLINE_VS, OUTLINE_FS);
@@ -2198,6 +2248,8 @@ export class XianxiaRenderer {
 
   render(header, instances, particles, lights, charState = null, remoteState = null) {
     if (this.contextLost) return;
+    this._frameDraws = 0;
+    this._frameTris = 0;
     const gl = this.gl;
     const vp = header.subarray(0, 16);
     const view = header.subarray(16, 32);
@@ -2764,5 +2816,17 @@ export class XianxiaRenderer {
 
     gl.depthMask(true);
     gl.bindVertexArray(null);
+
+    this.frameStats.drawCalls = this._frameDraws;
+    this.frameStats.triangles = this._frameTris;
+    this.frameStats.instances = instCount;
+    this.frameStats.particles = partCount;
+    this.frameStats.lights = lightCount;
+    this.frameStats.vrmModels = vrmItems.length;
+    this.frameStats.width = this.canvas.width;
+    this.frameStats.height = this.canvas.height;
+    this.frameStats.fboW = this.fboW;
+    this.frameStats.fboH = this.fboH;
+    this.frameStats.dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
   }
 }
