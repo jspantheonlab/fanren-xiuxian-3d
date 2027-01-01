@@ -1237,8 +1237,11 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                     queue_pvp_hit(mut w, 24.0f32, 1, w.remote.x, w.remote.z)
                 }
             }
-            let sx_p = w.array.x + rng_range(mut w.rng, -5.2, 5.2)
-            let sz_p = w.array.z + rng_range(mut w.rng, -5.2, 5.2)
+            // Polar circular pillar spawn inside the circular Great Geng Sword Array!
+            let p_ang = rng_range(mut w.rng, 0.0, TAU)
+            let p_rad = w.array.radius * rng_range(mut w.rng, 0.25, 0.88)
+            let sx_p = w.array.x + std.f32.cos(p_ang) * p_rad
+            let sz_p = w.array.z + std.f32.sin(p_ang) * p_rad
             spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, sx_p, w.array.y, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.85, 11.2, 0.44)
             spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CYAN, sx_p, w.array.y + 0.14f32, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.45, 3.2, 0.38)
             spawn_burst(mut w, 10, 1, sx_p, w.array.y + 2.0f32, sz_p, 7.0, 0.30, 1.0, 0.72, 0.28, 0.48)
@@ -1279,32 +1282,40 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
 
         let st = w.swords[i].state
         if st == SWORD_ORBIT {
-            // Iconic Xianxia lotus-wheel sword halo floating gracefully behind the hero's shoulders!
-            let ang = w.time * (if w.player.meditating != 0 { 2.4f32 } else { 1.35f32 }) + (i.to_f32() / active_count.to_f32()) * TAU
-            let rad = if w.player.meditating != 0 { 2.6f32 } else { 1.55f32 + (i % 2).to_f32() * 0.24f32 }
+            // Iconic perfectly circular Xianxia sword-wheel halo floating behind Han Li (1:1 circle, zero oval squash!)
+            let orbit_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
+            let orbit_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let ang = w.time * (if w.player.meditating != 0 { 2.2f32 } else { 1.25f32 }) + (orbit_idx.to_f32() / orbit_n.to_f32()) * TAU
+            let rad = if w.player.meditating != 0 { 2.65f32 } else { 1.46f32 }
             let tx = if w.player.meditating != 0 {
                 px + std.f32.cos(ang) * rad
             } else {
-                px + back_x * 1.48f32 + right_x * std.f32.cos(ang) * rad
+                px + back_x * 1.18f32 + right_x * std.f32.cos(ang) * rad
             }
             let ty = if w.player.meditating != 0 {
-                py + 1.5f32 + std.f32.sin(ang * 2.0f32) * 0.45f32
+                py + 1.55f32 + std.f32.sin(w.time * 2.2f32 + orbit_idx.to_f32() * 0.5f32) * 0.14f32
             } else {
-                py + 2.05f32 + std.f32.sin(ang) * rad * 0.55f32
+                py + 2.38f32 + std.f32.sin(ang) * rad
             }
             let tz = if w.player.meditating != 0 {
                 pz + std.f32.sin(ang) * rad
             } else {
-                pz + back_z * 1.48f32 + right_z * std.f32.cos(ang) * rad
+                pz + back_z * 1.18f32 + right_z * std.f32.cos(ang) * rad
             }
-            let follow = clampf(dt * 11.0f32, 0.0, 1.0)
+            let follow = clampf(dt * 12.0f32, 0.0, 1.0)
             w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
             w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
             w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
-            // Point forward along the hero's facing (or upward in halo)
-            w.swords[i].vx = std.f32.sin(w.player.yaw) * 0.6f32
-            w.swords[i].vy = 0.85f32
-            w.swords[i].vz = std.f32.cos(w.player.yaw) * 0.6f32
+            // Fan blades radially outward around the circular sword halo!
+            if w.player.meditating != 0 {
+                w.swords[i].vx = -std.f32.sin(ang) * 0.35f32
+                w.swords[i].vy = 0.94f32
+                w.swords[i].vz = std.f32.cos(ang) * 0.35f32
+            } else {
+                w.swords[i].vx = right_x * std.f32.cos(ang) * 0.85f32 + std.f32.sin(w.player.yaw) * 0.25f32
+                w.swords[i].vy = std.f32.sin(ang) * 0.85f32
+                w.swords[i].vz = right_z * std.f32.cos(ang) * 0.85f32 + std.f32.cos(w.player.yaw) * 0.25f32
+            }
         } else if st == SWORD_STRIKE {
             w.swords[i].timer += dt
             let ti = w.swords[i].target_idx
@@ -1404,17 +1415,20 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
                 w.swords[i].z += w.swords[i].vz * dt
             }
         } else if st == SWORD_ARRAY {
-            // 《誅仙》萬劍歸宗: swords hover high beneath the Sky Seal then SLAM downward in crisp staggered waves!
-            let ang = w.time * 3.4f32 + (i.to_f32() / active_count.to_f32()) * TAU
-            let cycle = (w.time * 2.1f32 + i.to_f32() * 0.37f32) % 1.0f32
-            let rad = w.array.radius * (0.28f32 + 0.68f32 * ((i * 7 % 11).to_f32() / 10.0f32))
+            // Circular Great Geng Sword Formation (圓形大庚劍陣): evenly spaced swords on a crisp rotating ring plunging in a smooth circular wave!
+            let arr_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
+            let arr_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let frac = arr_idx.to_f32() / arr_n.to_f32()
+            let ang = w.time * 2.15f32 + frac * TAU
+            let rad = w.array.radius * 0.86f32
+            let cycle = (w.time * 1.65f32 + frac) % 1.0f32
             let plunge = if cycle < 0.45f32 {
-                lerpf(8.8f32, 9.6f32, cycle / 0.45f32)
+                lerpf(8.6f32, 9.4f32, cycle / 0.45f32)
             } else if cycle < 0.72f32 {
                 let u = (cycle - 0.45f32) / 0.27f32
-                lerpf(9.6f32, 0.85f32, u * u)
+                lerpf(9.4f32, 1.15f32, u * u)
             } else {
-                lerpf(0.85f32, 8.8f32, (cycle - 0.72f32) / 0.28f32)
+                lerpf(1.15f32, 8.6f32, (cycle - 0.72f32) / 0.28f32)
             }
             let tx = w.array.x + std.f32.cos(ang) * rad
             let ty = w.array.y + plunge
@@ -1423,7 +1437,7 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
             w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
             w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
             w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
-            // Point straight downward like raining golden spirit swords!
+            // Point straight downward around the circular formation perimeter!
             w.swords[i].vx = 0.0
             w.swords[i].vy = -1.0
             w.swords[i].vz = 0.01
