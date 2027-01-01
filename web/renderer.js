@@ -316,6 +316,24 @@ vec3 animateLocalPos(vec3 pos, float mat, vec3 worldOrigin, float flags, float t
     p.x += gust * bend * 0.68;
     p.z += gust * bend * 0.36;
   }
+  // 風雷翅 (Wind-Thunder Wings): travelling root-to-tip feather wave, aerodynamic billow & trailing plume wind ripple (flag bit 8192)
+  if (mod(floor(flags / 8192.0), 2.0) > 0.5) {
+    float span = clamp(abs(p.x) / 1.55, 0.0, 1.0);
+    float flex = span * span;
+    float amp = max(0.32, atkProg);
+    // Outward-propagating S-curve wave from shoulder root (span=0) to primary feather tips (span=1)
+    float wPh = walkPh - span * 3.15;
+    float billowZ = sin(wPh) * 0.26 * amp * flex;
+    float archY = cos(wPh - 0.52) * 0.18 * amp * flex;
+    // Delicate trailing-edge feather tip ripple in the mountain & flight breeze
+    float trail = smoothstep(0.58, -0.08, p.y) * smoothstep(0.18, 0.92, span);
+    float flutter = sin(t * 7.6 - span * 6.4 + p.y * 4.5) * 0.050 * trail * (0.75 + amp * 0.55);
+    float flutterY = cos(t * 6.4 - span * 5.2 + p.x * 2.4) * 0.030 * trail * (0.75 + amp * 0.45);
+    p.z += billowZ + flutter;
+    p.y += archY + flutterY;
+    // Subtle wingspan elastic stretch on energetic downstrokes
+    p.x += sign(p.x) * sin(wPh + 0.4) * 0.036 * amp * flex;
+  }
   return p;
 }
 `;
@@ -1924,23 +1942,48 @@ export class XianxiaRenderer {
         if (mWaist) out.push({ meshId: 39, mat: new Float32Array(mWaist), flags: 0 });
       }
       // 風雷翅 (Canonical 《凡人修仙傳》 Asymmetric Wind-Thunder Wings — 左雷翼 mesh 53 + 右風翼 mesh 54)!
+      // Phase-continuous figure-8 shoulder wingbeats + GPU travelling root-to-tip feather-wave undulation (flag bit 8192)!
       if (state && state.wingsActive && this.meshes[53]) {
         const t = state.time || 0;
         const flying = Boolean(state.flying);
         const dashing = Boolean(state.dashing);
+        const castingNow = (state.castSkill || 0) > 0;
         const spd = state.moveSpeed || 0;
         const tier = state.wingsTier || 0;
-        const beatFreq = dashing ? 14.5 : (flying ? 5.2 : (spd > 1.5 ? 3.5 : 1.9));
-        const beatAmp = dashing ? 0.50 : (flying ? 0.40 : (meditating ? 0.05 : 0.11));
-        const wave = Math.sin(t * beatFreq + (isRival ? 1.7 : 0));
-        const baseBack = meditating ? 0.44 : (dashing ? -0.14 : (flying ? 0.12 : 0.24));
+        const targetFreq = dashing ? 13.5 : (flying ? 5.6 : (castingNow ? 6.8 : (spd > 0.12 ? 4.4 : (meditating ? 1.65 : 2.6))));
+        const targetAmp = dashing ? 0.56 : (flying ? 0.46 : (castingNow ? 0.34 : (spd > 0.12 ? 0.28 : (meditating ? 0.11 : 0.22))));
+        const targetGpuAmp = dashing ? 1.38 : (flying ? 1.15 : (castingNow ? 0.98 : (spd > 0.12 ? 0.86 : (meditating ? 0.46 : 0.74))));
+        if (!this._wingKin) this._wingKin = {};
+        let wk = this._wingKin[slot];
+        if (!wk) {
+          wk = { lastT: t, phase: isRival ? 1.7 : 0.0, amp: targetAmp, gpuAmp: targetGpuAmp, freq: targetFreq };
+          this._wingKin[slot] = wk;
+        } else {
+          const dtW = t - wk.lastT;
+          if (dtW > 0.0005 && dtW < 0.25) {
+            const sm = 1.0 - Math.exp(-8.5 * dtW);
+            wk.freq += (targetFreq - wk.freq) * sm;
+            wk.amp += (targetAmp - wk.amp) * sm;
+            wk.gpuAmp += (targetGpuAmp - wk.gpuAmp) * sm;
+            wk.phase += dtW * wk.freq;
+            wk.lastT = t;
+          } else if (dtW >= 0.25 || dtW < -0.05) {
+            wk.lastT = t;
+          }
+        }
+        const phase = wk.phase;
+        const beatAmp = wk.amp;
+        const gpuWaveAmp = wk.gpuAmp;
+        const wave = Math.sin(phase);
+        const waveLag = Math.cos(phase - 0.35);
+        const baseBack = meditating ? 0.42 : (dashing ? -0.14 : (flying ? 0.10 : 0.22));
         const sweepYaw = baseBack + wave * beatAmp;
-        const liftRoll = (flying ? 0.08 : (meditating ? -0.12 : 0.02)) + Math.cos(t * beatFreq) * (beatAmp * 0.34);
-        const pitchTilt = dashing ? 0.28 : (flying ? 0.18 : (meditating ? -0.05 : 0.05));
-        const sc = (meditating ? 0.80 : (dashing ? 1.24 : (flying ? 1.12 : 0.98))) * (1.0 + tier * 0.035);
-        // Keep base emissive at 0 in idle so mineral-pigment Peacock-Teal, Burnt-Copper, Obsidian & Celadon-Sage
+        const liftRoll = (flying ? 0.09 : (meditating ? -0.10 : 0.04)) + waveLag * (beatAmp * 0.52);
+        const pitchTilt = (dashing ? 0.28 : (flying ? 0.18 : (meditating ? -0.04 : 0.05))) + waveLag * (beatAmp * 0.24);
+        const sc = (meditating ? 0.84 : (dashing ? 1.24 : (flying ? 1.14 : 1.00))) * (1.0 + tier * 0.035);
+        // Keep base emissive low in idle so mineral-pigment Peacock-Teal, Burnt-Copper, Obsidian & Celadon-Sage
         // plumage retain crisp PBR depth while baked Golden 辟邪神雷 & Ice-Blue lightning arcs blaze into HDR bloom!
-        const wingEmissive = dashing ? 0.44 : (flying ? 0.05 : 0.0) + tier * 0.02;
+        const wingEmissive = dashing ? 0.44 : (flying ? 0.06 : 0.0) + tier * 0.02;
         const wingTint = isRival
           ? [1.14, 0.84, 0.88, 1.0]
           : (dashing ? [1.18, 1.14, 1.04, 1.0] : [1.0, 1.0, 1.0, 1.0]);
@@ -1952,7 +1995,13 @@ export class XianxiaRenderer {
           [pitchTilt, Math.PI - sweepYaw, -liftRoll],
           [sc, sc, sc],
         );
-        if (mWingL) out.push({ meshId: 53, mat: new Float32Array(mWingL), flags: 0, emissive: wingEmissive, tint: wingTint });
+        if (mWingL) {
+          out.push({
+            meshId: 53, mat: new Float32Array(mWingL), flags: 8192,
+            emissive: wingEmissive, tint: wingTint,
+            wavePhase: phase, waveAmp: gpuWaveAmp,
+          });
+        }
 
         // Right Wind Wing (右風翼 — mesh 54: extends +X = viewer's RIGHT from behind, Celadon-Sage Crest / Forest-Jade)
         const rightId = this.meshes[54] ? 54 : 53;
@@ -1963,7 +2012,13 @@ export class XianxiaRenderer {
           [pitchTilt, Math.PI + sweepYaw, liftRoll],
           [rightScX, sc, sc],
         );
-        if (mWingR) out.push({ meshId: rightId, mat: new Float32Array(mWingR), flags: 0, emissive: wingEmissive, tint: wingTint });
+        if (mWingR) {
+          out.push({
+            meshId: rightId, mat: new Float32Array(mWingR), flags: 8192,
+            emissive: wingEmissive, tint: wingTint,
+            wavePhase: phase + 0.16, waveAmp: gpuWaveAmp,
+          });
+        }
       }
     } else if (slot === "blood_cult") {
       const mBanner = this.vrm.getBoneWorldMat(model, instanceMat, "rightHand", [0.05, 0.01, -0.01], [0.22, 0, -1.25], [0.96, 0.96, 0.96]);
@@ -2279,17 +2334,17 @@ export class XianxiaRenderer {
     for (const item of vrmItems) {
       this.vrm.poseModel(item.model, item.state);
       this.vrm.drawShadow(item.model, item.mat, this.tmpLightVp);
-      const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating);
+      const accs = this._vrmAccessories(item.slot, item.model, item.mat, item.meditating, item.state);
       if (accs.length) {
         gl.useProgram(this.shadowProg);
         gl.uniform1f(this.shadowU.moveSpeed, item.state.moveSpeed || 0.0);
-        gl.uniform1f(this.shadowU.walkPhase, item.state.walkPhase || 0.0);
-        gl.uniform1f(this.shadowU.atkProg, 0.0);
         for (const acc of accs) {
           const am = this.meshes[acc.meshId];
           if (!am) continue;
           gl.uniformMatrix4fv(this.shadowU.model, false, acc.mat);
           gl.uniform1f(this.shadowU.flags, acc.flags);
+          gl.uniform1f(this.shadowU.walkPhase, acc.wavePhase ?? (item.state.walkPhase || 0.0));
+          gl.uniform1f(this.shadowU.atkProg, acc.waveAmp ?? 0.0);
           gl.bindVertexArray(am.vao);
           gl.drawElements(gl.TRIANGLES, am.count, gl.UNSIGNED_INT, 0);
         }
@@ -2507,9 +2562,13 @@ export class XianxiaRenderer {
         gl.uniform1f(this.sceneU.emissive, acc.emissive ?? (acc.meshId === 42 ? 0.35 : 0.0));
         gl.uniform1f(this.sceneU.rimPower, 0.52);
         gl.uniform1f(this.sceneU.flags, acc.flags);
+        gl.uniform1f(this.sceneU.walkPhase, acc.wavePhase ?? walkPhase);
+        gl.uniform1f(this.sceneU.atkProg, acc.waveAmp ?? 0.0);
         gl.bindVertexArray(am.vao);
         gl.drawElements(gl.TRIANGLES, am.count, gl.UNSIGNED_INT, 0);
       }
+      gl.uniform1f(this.sceneU.walkPhase, walkPhase);
+      gl.uniform1f(this.sceneU.atkProg, 0.0);
     }
 
     // ---- Pass 2b: Crisp Thin Inverted-Hull Ink Contour on Fallback Procedural Donghua Characters ----

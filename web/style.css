@@ -1387,15 +1387,52 @@ body.touch-mode .mobile-controls {
   pointer-events: none;
 }
 
+.touch-joy.active-float {
+  border-color: rgba(114, 244, 206, 0.82);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45), inset 0 0 22px rgba(89, 212, 176, 0.28);
+}
+
 .mobile-act-pad {
   position: fixed;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
+  right: calc(14px + env(safe-area-inset-right, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 132px;
+  height: 158px;
   pointer-events: none;
 }
+.mobile-act-pad .m-act-btn {
+  position: absolute;
+}
+/* Hero Primary Normal Attack Button (Right Thumb Anchor!) */
+.m-act-attack {
+  right: 0;
+  bottom: 0;
+  width: 66px;
+  height: 66px;
+  border: 2px solid rgba(250, 216, 122, 0.92) !important;
+  background: radial-gradient(circle at 35% 28%, rgba(36, 118, 98, 0.95), rgba(14, 34, 42, 0.96)) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56), 0 0 18px rgba(89, 212, 176, 0.44), inset 0 0 14px rgba(246, 214, 122, 0.24) !important;
+}
+.m-act-attack .m-atk-svg {
+  width: 28px;
+  height: 28px;
+}
+.m-act-attack small {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff2c2;
+  letter-spacing: 0.08em;
+}
+.m-act-attack:active, .m-act-attack.pressed {
+  transform: scale(0.90);
+  box-shadow: 0 0 26px rgba(250, 216, 122, 0.85), 0 0 22px rgba(98, 242, 200, 0.72) !important;
+}
+.m-act-jump  { right: 5px;  bottom: 74px; }
+.m-act-dash  { right: 74px; bottom: 5px;  }
+.m-act-parry { right: 68px; bottom: 60px; }
+.m-act-lock  { right: 60px; bottom: 114px; }
+#btn-m-descend { right: 8px; bottom: 126px; }
+.m-act-exec  { right: 118px; bottom: 54px; }
 .m-act-btn {
   pointer-events: auto;
   touch-action: none;
@@ -5770,29 +5807,39 @@ body.modal-open .story-whisper {
   flex-shrink: 0;
 }
 
-/* Final Mobile Landscape Polish (beats all earlier selectors cleanly — ZERO overlap!) */
+/* Final Mobile Landscape Polish (Left Side = Movement, Right Side = Big Normal Attack Arc — ZERO overlap!) */
 @media (orientation: landscape) and (max-height: 560px) {
   .combat-tutorial { display: none !important; }
   .mobile-act-pad {
-    display: grid !important;
-    grid-template-columns: repeat(2, auto);
-    align-items: center;
-    justify-items: center;
-    right: calc(8px + env(safe-area-inset-right, 0px)) !important;
+    display: block !important;
+    right: calc(10px + env(safe-area-inset-right, 0px)) !important;
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
-    gap: 5px !important;
+    width: 114px !important;
+    height: 146px !important;
   }
-  .m-act-lg { width: 46px !important; height: 46px !important; }
-  .m-act-sm { width: 42px !important; height: 42px !important; }
+  .m-act-attack {
+    width: 58px !important;
+    height: 58px !important;
+  }
+  .m-act-attack .m-atk-svg { width: 24px !important; height: 24px !important; }
+  .m-act-attack small { font-size: 9.5px !important; }
+  .m-act-sm { width: 40px !important; height: 40px !important; }
+  .m-act-lock, #btn-m-descend { width: 35px !important; height: 35px !important; }
+  .m-act-jump  { right: 4px !important;  bottom: 65px !important; }
+  .m-act-dash  { right: 65px !important; bottom: 4px !important;  }
+  .m-act-parry { right: 60px !important; bottom: 52px !important; }
+  .m-act-lock  { right: 54px !important; bottom: 100px !important; }
+  #btn-m-descend { right: 6px !important; bottom: 110px !important; }
+  .m-act-exec  { right: 104px !important; bottom: 50px !important; width: 46px !important; height: 46px !important; }
   .touch-joy {
-    left: calc(8px + env(safe-area-inset-left, 0px)) !important;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important;
-    width: 88px !important;
-    height: 88px !important;
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    width: 90px !important;
+    height: 90px !important;
   }
-  .touch-joy-knob { width: 34px !important; height: 34px !important; }
+  .touch-joy-knob { width: 36px !important; height: 36px !important; }
   .bottom-command-bar.ink-console {
-    width: min(544px, calc(100vw - 232px)) !important;
+    width: min(544px, calc(100vw - 246px)) !important;
     gap: 3px !important;
   }
   .ink-action-row { gap: 3px !important; }

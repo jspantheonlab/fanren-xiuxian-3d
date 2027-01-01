@@ -1301,8 +1301,12 @@ async function boot() {
   let joyX = 0;
   let joyY = 0;
   let joyTouchId = null;
+  let joyOriginX = 0;
+  let joyOriginY = 0;
+  let joyFloating = false;
   let touchJumpHeld = false;
   let touchDescendHeld = false;
+  let touchAttackHeld = false;
 
   // Unlock WebAudio cleanly on first touch on iOS / Android
   window.addEventListener("touchstart", () => {
@@ -1312,16 +1316,38 @@ async function boot() {
     audio.init();
   }, { passive: true, once: true });
 
-  // Virtual Analog Joystick (left thumb — simultaneous with right-side camera & skills!)
+  // Virtual Analog Joystick: Left Side of Screen = Dynamic Movement!
+  // Works both on #touch-joy AND anywhere on the left half of the canvas so the left thumb never misses!
   const joyEl = document.getElementById("touch-joy");
   const joyKnob = document.getElementById("touch-joy-knob");
+  const beginJoyAt = (touch, floating) => {
+    if (!joyEl) return;
+    joyTouchId = touch.identifier;
+    joyFloating = floating;
+    if (floating) {
+      const w = joyEl.offsetWidth || 88;
+      const h = joyEl.offsetHeight || 88;
+      const cx = Math.max(w * 0.55, Math.min(window.innerWidth * 0.44, touch.clientX));
+      const cy = Math.max(h * 0.55 + 48, Math.min(window.innerHeight - h * 0.55 - 8, touch.clientY));
+      joyOriginX = cx;
+      joyOriginY = cy;
+      joyEl.style.left = `${(cx - w * 0.5).toFixed(1)}px`;
+      joyEl.style.top = `${(cy - h * 0.5).toFixed(1)}px`;
+      joyEl.style.bottom = "auto";
+      joyEl.classList.add("active-float");
+    } else {
+      const rect = joyEl.getBoundingClientRect();
+      joyOriginX = rect.left + rect.width * 0.5;
+      joyOriginY = rect.top + rect.height * 0.5;
+      joyEl.classList.add("active-float");
+    }
+    updateJoyFromPoint(touch.clientX, touch.clientY);
+  };
   const updateJoyFromPoint = (clientX, clientY) => {
-    const rect = joyEl.getBoundingClientRect();
-    const cx = rect.left + rect.width * 0.5;
-    const cy = rect.top + rect.height * 0.5;
-    const maxR = rect.width * 0.36;
-    let dx = clientX - cx;
-    let dy = clientY - cy;
+    if (!joyEl || !joyKnob) return;
+    const maxR = (joyEl.offsetWidth || 96) * 0.38;
+    let dx = clientX - joyOriginX;
+    let dy = clientY - joyOriginY;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -1335,16 +1361,23 @@ async function boot() {
     joyTouchId = null;
     joyX = 0;
     joyY = 0;
-    joyKnob.style.transform = "translate3d(0, 0, 0)";
+    if (joyKnob) joyKnob.style.transform = "translate3d(0, 0, 0)";
+    if (joyEl) {
+      joyEl.classList.remove("active-float");
+      if (joyFloating) {
+        joyEl.style.left = "";
+        joyEl.style.top = "";
+        joyEl.style.bottom = "";
+      }
+    }
+    joyFloating = false;
   };
   if (joyEl) {
     joyEl.addEventListener("touchstart", (e) => {
       e.preventDefault();
       audio.init();
       if (joyTouchId !== null) return;
-      const t = e.changedTouches[0];
-      joyTouchId = t.identifier;
-      updateJoyFromPoint(t.clientX, t.clientY);
+      beginJoyAt(e.changedTouches[0], false);
     }, { passive: false });
     joyEl.addEventListener("touchmove", (e) => {
       e.preventDefault();
@@ -1361,7 +1394,9 @@ async function boot() {
     joyEl.addEventListener("touchcancel", onJoyEnd, { passive: true });
   }
 
-  // Canvas Multi-Touch Camera Orbit (1 finger), Tap-to-Attack, and Pinch-to-Zoom (2 fingers)!
+  // Split-Screen Mobile Touch Controls on Canvas:
+  //   - LEFT HALF (< 48% width): Dynamic floating movement joystick (never fires accidental attacks!)
+  //   - RIGHT HALF (>= 48% width): Tap for Normal Attack (4-hit combo), hold for Charged Heavy Cleave, drag to orbit camera, 2-finger pinch to zoom!
   const camTouches = new Map();
   let camTapMoved = 0;
   let camTapTime = 0;
@@ -1369,25 +1404,34 @@ async function boot() {
   canvas.addEventListener("touchstart", (e) => {
     e.preventDefault();
     audio.init();
+    const splitX = window.innerWidth * 0.48;
     for (const t of e.changedTouches) {
-      camTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-    }
-    if (camTouches.size === 1) {
-      camTapMoved = 0;
-      camTapTime = performance.now();
-      lastPinchDist = 0;
-    } else if (camTouches.size >= 2) {
-      const pts = Array.from(camTouches.values());
-      lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-      camTapMoved = 999; // never fire tap attack during pinch
+      if (t.clientX < splitX && joyTouchId === null) {
+        beginJoyAt(t, true);
+      } else {
+        camTouches.set(t.identifier, { x: t.clientX, y: t.clientY, startX: t.clientX });
+        if (camTouches.size === 1) {
+          camTapMoved = 0;
+          camTapTime = performance.now();
+          lastPinchDist = 0;
+        } else if (camTouches.size >= 2) {
+          const pts = Array.from(camTouches.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          camTapMoved = 999; // never fire attack during 2-finger pinch
+        }
+      }
     }
   }, { passive: false });
   canvas.addEventListener("touchmove", (e) => {
     e.preventDefault();
-    if (camTouches.size === 1) {
-      for (const t of e.changedTouches) {
-        const prev = camTouches.get(t.identifier);
-        if (!prev) continue;
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        updateJoyFromPoint(t.clientX, t.clientY);
+        continue;
+      }
+      const prev = camTouches.get(t.identifier);
+      if (!prev) continue;
+      if (camTouches.size === 1) {
         const dx = t.clientX - prev.x;
         const dy = t.clientY - prev.y;
         prev.x = t.clientX;
@@ -1395,12 +1439,12 @@ async function boot() {
         camTapMoved += Math.abs(dx) + Math.abs(dy);
         camDyaw -= dx * 0.0072;
         camDpitch += dy * 0.0056;
+      } else {
+        prev.x = t.clientX;
+        prev.y = t.clientY;
       }
-    } else if (camTouches.size >= 2) {
-      for (const t of e.changedTouches) {
-        const prev = camTouches.get(t.identifier);
-        if (prev) { prev.x = t.clientX; prev.y = t.clientY; }
-      }
+    }
+    if (camTouches.size >= 2) {
       const pts = Array.from(camTouches.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       if (lastPinchDist > 1) {
@@ -1410,17 +1454,29 @@ async function boot() {
     }
   }, { passive: false });
   const onCamTouchEnd = (e) => {
-    const wasSingle = camTouches.size === 1;
-    for (const t of e.changedTouches) camTouches.delete(t.identifier);
-    if (wasSingle && camTouches.size === 0 && camTapMoved < 10 && performance.now() - camTapTime < 260) {
-      pulseMask |= IN_ATTACK;
+    for (const t of e.changedTouches) {
+      if (t.identifier === joyTouchId) {
+        resetJoy();
+        continue;
+      }
+      const wasSingle = camTouches.size === 1 && camTouches.has(t.identifier);
+      const info = camTouches.get(t.identifier);
+      camTouches.delete(t.identifier);
+      if (wasSingle && camTouches.size === 0 && info && info.startX >= window.innerWidth * 0.48 && camTapMoved < 14) {
+        const heldMs = performance.now() - camTapTime;
+        if (heldMs >= 420) {
+          pulseMask |= IN_HEAVY_ATTACK;
+        } else {
+          pulseMask |= IN_ATTACK;
+        }
+      }
     }
     if (camTouches.size < 2) lastPinchDist = 0;
   };
   canvas.addEventListener("touchend", onCamTouchEnd, { passive: true });
   canvas.addEventListener("touchcancel", onCamTouchEnd, { passive: true });
 
-  // Mobile Action Pad: Jump/Ascend (holdable), Wind-Shadow Dash, Flight Descend (holdable)
+  // Mobile Right-Side Action Pad: Big Primary Normal Attack (tap/hold combo), Jump/Ascend, Wind-Thunder Dash, Parry, Lock-On & Execute!
   const bindHoldBtn = (id, onChange, onPulse = null) => {
     const btn = document.getElementById(id);
     if (!btn) return;
@@ -1442,6 +1498,7 @@ async function boot() {
     btn.addEventListener("mousedown", down);
     window.addEventListener("mouseup", () => { btn.classList.remove("pressed"); if (onChange) onChange(false); });
   };
+  bindHoldBtn("btn-m-attack", (v) => { touchAttackHeld = v; }, () => { pulseMask |= IN_ATTACK; });
   bindHoldBtn("btn-m-jump", (v) => { touchJumpHeld = v; }, () => { pulseMask |= IN_JUMP; });
   bindHoldBtn("btn-m-descend", (v) => { touchDescendHeld = v; });
   bindHoldBtn("btn-m-dash", null, () => { pulseMask |= IN_DASH; });
@@ -4103,7 +4160,7 @@ async function boot() {
       if (keys.has("Space") || touchJumpHeld) buttons |= IN_JUMP;
       if (keys.has("KeyX") || keys.has("ControlLeft") || keys.has("ControlRight") || touchDescendHeld) buttons |= IN_DESCEND;
       if (keys.has("ShiftLeft") || keys.has("ShiftRight")) buttons |= IN_DASH;
-      if (keys.has("KeyJ")) buttons |= IN_ATTACK;
+      if (keys.has("KeyJ") || touchAttackHeld) buttons |= IN_ATTACK;
       if (keys.has("Digit1") || keys.has("KeyK")) buttons |= IN_SKILL_ARRAY;
       if (keys.has("Digit2") || keys.has("KeyL")) buttons |= IN_SKILL_THUNDER;
       if (keys.has("Digit3") || keys.has("KeyU")) buttons |= IN_SKILL_BOTTLE;
