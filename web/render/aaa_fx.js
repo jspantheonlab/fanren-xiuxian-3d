@@ -588,11 +588,11 @@ export class GrassFieldRenderer {
 
   drawGrass(gl, vp, lightVp, header, shadowTex, qualityTier = 2) {
     const drawCount = qualityTier >= 2
-      ? this.maxClumps
-      : qualityTier === 1
       ? Math.min(this.maxClumps, 8500)
-      : Math.min(this.maxClumps, 3600);
-    const maxDist = qualityTier >= 2 ? 72.0 : qualityTier === 1 ? 58.0 : 44.0;
+      : qualityTier === 1
+      ? Math.min(this.maxClumps, 5000)
+      : Math.min(this.maxClumps, 2400);
+    const maxDist = qualityTier >= 2 ? 64.0 : qualityTier === 1 ? 52.0 : 40.0;
     if (drawCount <= 0) return;
 
     gl.useProgram(this.prog);

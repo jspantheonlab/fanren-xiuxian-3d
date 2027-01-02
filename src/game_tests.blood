@@ -75,6 +75,9 @@ priv fn make_test_world() -> World {
         cauldron_fx_z: 0.0,
         magnet_fx_timer: 0.0,
         beetle_tick: 0.4,
+        steles_read: 0, sky_rings_mask: 0, story_perks: 0, dungeon_seals: 0,
+        shrine_buff_timer: 0.0, shrine_cd_timer: 0.0, quhun_ward_cd: 0.0,
+        visited_realms: 1, interact_extra: 0,
     }
     world_init(mut w, 424242, true)
     w
@@ -736,7 +739,7 @@ test "NPCs, Silver Moon companion wisps, 8 Spirit Chests, Dynamic Weather, and S
     assert w.enemies[0].hp < 200.0f32
 
     // 3. Approach Spirit Treasure Chest 0 (Bridge shore) and open it via interact_world
-    let (cx0, cy0, cz0) = chest_pos(0)
+    let (_, cx0, cy0, cz0) = chest_zone_and_pos(0)
     w.player.x = cx0
     w.player.y = cy0
     w.player.z = cz0 + 1.2f32
@@ -1112,4 +1115,127 @@ test "active [8] 虛天鼎 slam, [9] 元磁神光 projectile conversion, and aut
     let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
     assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
     assert hud[224] > 0.5f32 && hud[225] > 0.5f32
+}
+
+test "modular ABI v2 version handshake and Sovereign boss encounter telegraph director" {
+    assert fanren_abi_version() == ABI_VERSION
+    assert fanren_hud_floats() == HUD_FLOATS.to_u32()
+    assert fanren_inst_floats() == INST_FLOATS.to_u32()
+    assert fanren_save_floats() == SAVE_FLOATS.to_u32()
+
+    let w = make_test_world()
+    enter_zone(mut w, ZONE_FROST_PALACE)
+    spawn_dungeon_wave(mut w, ZONE_FROST_PALACE, 3)
+    w.boss_intro_timer = 0.0f32
+    assert w.enemies[15].alive == 1
+    assert w.enemies[15].kind.to_u32() == ENEMY_BOSS_FROST
+    assert w.boss_phase == 1
+
+    // Drop Sovereign Boss below 55% HP threshold -> Phase 2 Awakening, then 0.9s later Glacial Prison danger zones!
+    w.enemies[15].hp = w.enemies[15].max_hp * 0.52f32
+    w.boss_special_cd = 0.01f32
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_FROST, 0.02f32)
+    assert w.boss_phase == 2
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_FROST, 0.90f32)
+
+    // Verify HUD packs ABI v2 version, boss 3D coordinates, and AoE/windup telegraph state!
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[HUD_ABI_VERSION] == ABI_VERSION.to_f32()
+    assert hud[HUD_BOSS_TELEGRAPH_KIND] == TELEGRAPH_AOE.to_f32() || hud[HUD_BOSS_TELEGRAPH_KIND] == TELEGRAPH_PARRYABLE.to_f32() || hud[HUD_BOSS_TELEGRAPH_KIND] == TELEGRAPH_UNBLOCKABLE.to_f32()
+    assert hud[HUD_DANGER_COUNT] >= 1.0f32
+    assert hud[HUD_BOSS_PATTERN] == BOSS_PAT_FROST_PRISON.to_f32()
+
+    // Force unblockable windup and verify telegraph kind switches cleanly to TELEGRAPH_UNBLOCKABLE!
+    w.enemies[15].atk_state = ATK_WINDUP
+    w.enemies[15].atk_cd = 0.22f32
+    w.enemy_unblockable[15] = 1
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[HUD_BOSS_TELEGRAPH_KIND] == TELEGRAPH_UNBLOCKABLE.to_f32()
+    assert hud[HUD_BOSS_TELEGRAPH_PROG] > 0.1f32
+}
+
+test "6 realms, Starry Sea archipelago, bespoke dungeons, and region classifier" {
+    assert ABI_VERSION == 3u32
+    assert MESH_COUNT == 61u32
+
+    // Overworld expanded biomes & Starry Sea 5 archipelago islands are above water
+    assert starry_sea_height(STAR_SPIRE_X, STAR_SPIRE_Z) > 3.5f32
+    assert starry_sea_height(STAR_GHOST_X, STAR_GHOST_Z) > 2.5f32
+    assert starry_sea_height(STAR_REEF_X, STAR_REEF_Z) > 2.5f32
+    assert starry_sea_height(STAR_GATE_X, STAR_GATE_Z) > 3.5f32
+    assert starry_sea_height(STAR_HARBOR_X, STAR_HARBOR_Z) > 2.0f32
+
+    // Bespoke multi-stage dungeon heightmaps are distinct from one another
+    let h_frost_moat = dungeon_frost_height(18.0, 26.0)
+    let h_frost_bridge = dungeon_frost_height(0.0, 26.0)
+    assert h_frost_bridge > h_frost_moat + 1.2f32
+    assert dungeon_tomb_height(0.0, -44.0) > dungeon_abyss_height(0.0, -44.0) + 0.8f32
+
+    // Enter Starry Sea, verify NPC proximity (Zi Ling) & Region Discovery IDs
+    let w = make_test_world()
+    enter_zone(mut w, ZONE_STARRY_SEA)
+    assert w.zone == ZONE_STARRY_SEA
+    assert (w.visited_realms & (1u32 << ZONE_STARRY_SEA)) != 0u32
+    assert current_region_id(ZONE_STARRY_SEA, 0.0, 5.0, 0.0) == 7u32
+    assert current_region_id(ZONE_STARRY_SEA, STAR_GHOST_X, 4.0, STAR_GHOST_Z) == 8u32
+    assert current_region_id(ZONE_OVERWORLD, ANCIENT_RUINS_X, 7.5, ANCIENT_RUINS_Z) == 5u32
+    assert current_region_id(ZONE_OVERWORLD, 0.0, 18.0, 0.0) == 6u32
+
+    // Fast-travel to East Ghost-Spirit Isle (Yuan Yao) & verify proximity
+    assert fast_travel_to(mut w, ZONE_STARRY_SEA, NPC_YUANYAO_X, NPC_YUANYAO_Z) == 1u32
+    world_step(mut w, 0.016, 0, 0.0, 0.0, 0.0)
+    assert w.interact_kind == INTERACT_YUANYAO
+}
+
+test "breakable dungeon spirit locks, sky rings, ancient steles, shrines, and rival bosses" {
+    let w = make_test_world()
+    // Jiyin Truce perk pre-unlocks Seal 0 when entering Xu Tian Frost Palace!
+    assert set_story_perks(mut w, PERK_JIYIN_TRUCE | PERK_ZILING_MARKET | PERK_YUANYAO_FLAME) == 1u32
+    enter_zone(mut w, ZONE_FROST_PALACE)
+    assert (w.dungeon_seals & 1u32) != 0u32
+
+    // Break remaining 2 seals & verify boss ward clears
+    assert break_dungeon_seal(mut w, 1) == 1u32
+    assert break_dungeon_seal(mut w, 2) == 1u32
+    assert w.dungeon_seals == 7u32
+
+    // Zi Ling Market perk applies 25% Spirit Stone discount on Alchemy & Forging
+    w.player.spirit_stones = 100
+    w.player.herb_stock = 4
+    assert craft_pill(mut w, 0) == 1u32 // base 8 -> discounted 6!
+    assert w.player.spirit_stones == 94u32
+
+    // Read Ancient Stele & Invoke Spirit Shrine & Open Starry Sea Chest #8
+    assert read_ancient_stele(mut w, 0) == 1u32
+    assert (w.steles_read & 1u32) != 0u32
+    assert invoke_spirit_shrine(mut w, 0) == 1u32
+    assert w.shrine_buff_timer > 40.0f32
+    assert open_spirit_chest(mut w, 8) == 1u32
+    assert count_bits_16(w.chests_opened) == 1u32
+
+    // Spawn Rival Boss Wen Tianren & verify Boss UI ID = 5 + ABI v3 HUD & Save persistence!
+    assert spawn_rival_boss(mut w, 1) == 1u32
+    assert w.enemies[15].kind.to_u32() == ENEMY_BOSS_WEN
+    assert boss_ui_id(ENEMY_BOSS_WEN) == 5u32
+    assert boss_ui_id(ENEMY_BOSS_JIYIN) == 6u32
+
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[HUD_ABI_VERSION] == 3.0f32
+    assert hud[HUD_STELES_READ] == 1.0f32
+    assert hud[HUD_STORY_PERKS] == w.story_perks.to_f32()
+    assert hud[HUD_CHESTS_TOTAL] == 1.0f32
+
+    // Save/Restore round-trip preserves steles, sky rings, story perks, 16 chests & visited realms!
+    w.sky_rings_mask = 5u32
+    let save_buf: [f32; 48] = [0.0; 48]
+    assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
+    let w2 = make_test_world()
+    assert import_save(mut w2, save_buf) == 1u32
+    assert w2.steles_read == w.steles_read
+    assert w2.sky_rings_mask == 5u32
+    assert w2.story_perks == w.story_perks
+    assert w2.chests_opened == w.chests_opened
+    assert w2.visited_realms == w.visited_realms
 }

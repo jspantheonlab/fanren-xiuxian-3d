@@ -4,6 +4,26 @@ namespace fanren
 // All game physics, 3D geometry generation, AI, combat, cultivation, render packing,
 // and Xianxia audio synthesis execute inside compiled Blood WebAssembly!
 
+@export("fanren_abi_version")
+pub fn fanren_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+@export("fanren_hud_floats")
+pub fn fanren_hud_floats() -> u32 {
+    HUD_FLOATS.to_u32()
+}
+
+@export("fanren_inst_floats")
+pub fn fanren_inst_floats() -> u32 {
+    INST_FLOATS.to_u32()
+}
+
+@export("fanren_save_floats")
+pub fn fanren_save_floats() -> u32 {
+    SAVE_FLOATS.to_u32()
+}
+
 @export("fanren_world_bytes")
 pub fn fanren_world_bytes() -> u32 {
     std.mem.size_of<World>().to_u32()
@@ -195,4 +215,19 @@ pub fn fanren_start_ng_plus(mut w: World) -> u32 {
 @export("fanren_skip_cinematic")
 pub fn fanren_skip_cinematic(mut w: World) -> u32 {
     skip_cinematic(mut w)
+}
+
+@export("fanren_fast_travel")
+pub fn fanren_fast_travel(mut w: World, zone_id: u32, x: f32, z: f32) -> u32 {
+    fast_travel_to(mut w, zone_id, x, z)
+}
+
+@export("fanren_set_story_perks")
+pub fn fanren_set_story_perks(mut w: World, perk_mask: u32) -> u32 {
+    set_story_perks(mut w, perk_mask)
+}
+
+@export("fanren_spawn_rival")
+pub fn fanren_spawn_rival(mut w: World, rival_id: u32) -> u32 {
+    spawn_rival_boss(mut w, rival_id)
 }

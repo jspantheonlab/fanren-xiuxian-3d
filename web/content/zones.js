@@ -1,0 +1,112 @@
+// Declarative 6-Realm Zone, Waypoint Stele & 16-Region Manifests (Synced with src/terrain.blood & src/data_tables.blood)
+
+export const ZONES_CONTENT = [
+  {
+    id: "zone_overworld",
+    zoneId: 0,
+    nameKey: "zone.0",
+    bgmKey: "bgm.0",
+    playableRadius: 112,
+    isDungeon: false,
+    bossId: "boss_ink_dragon",
+    accent: "#4be3b5",
+  },
+  {
+    id: "zone_frost_palace",
+    zoneId: 1,
+    nameKey: "zone.1",
+    bgmKey: "bgm.1",
+    playableRadius: 60,
+    isDungeon: true,
+    waves: 3,
+    bossId: "boss_frost",
+    relicBit: 1,
+    accent: "#60d9ff",
+  },
+  {
+    id: "zone_demon_abyss",
+    zoneId: 2,
+    nameKey: "zone.2",
+    bgmKey: "bgm.2",
+    playableRadius: 60,
+    isDungeon: true,
+    waves: 3,
+    bossId: "boss_abyss",
+    relicBit: 2,
+    accent: "#ff5c72",
+  },
+  {
+    id: "zone_sword_tomb",
+    zoneId: 3,
+    nameKey: "zone.3",
+    bgmKey: "bgm.4",
+    playableRadius: 60,
+    isDungeon: true,
+    waves: 3,
+    bossId: "boss_thunder",
+    relicBit: 4,
+    accent: "#f2ca68",
+  },
+  {
+    id: "zone_pvp_arena",
+    zoneId: 4,
+    nameKey: "zone.4",
+    bgmKey: "bgm.5",
+    playableRadius: 33,
+    isDungeon: false,
+    isPvp: true,
+    bossId: null,
+    accent: "#f2b84b",
+  },
+  {
+    id: "zone_starry_sea",
+    zoneId: 5,
+    nameKey: "zone.5",
+    bgmKey: "bgm.1",
+    playableRadius: 105,
+    isDungeon: false,
+    bossId: "boss_wen",
+    accent: "#b58cff",
+  },
+];
+
+// Clickable Waypoint Steles for Interactive [M] Map Fast-Travel!
+export const MAP_WAYPOINTS = [
+  // Overworld (Zone 0)
+  { id: "wp_altar", zone: 0, regionId: 0, x: 0, z: 6, labelKey: "wp.altar" },
+  { id: "wp_lake", zone: 0, regionId: 1, x: 14, z: 8, labelKey: "wp.lake" },
+  { id: "wp_pagoda", zone: 0, regionId: 2, x: 0, z: -28, labelKey: "wp.pagoda" },
+  { id: "wp_blood", zone: 0, regionId: 3, x: -24, z: -6, labelKey: "wp.blood" },
+  { id: "wp_seven", zone: 0, regionId: 4, x: 20, z: 50, labelKey: "wp.seven" },
+  { id: "wp_ruins", zone: 0, regionId: 5, x: -26, z: -62, labelKey: "wp.ruins" },
+  // Starry Sea Isles (Zone 5)
+  { id: "wp_spire", zone: 5, regionId: 7, x: 0, z: 6, labelKey: "wp.spire" },
+  { id: "wp_ghost", zone: 5, regionId: 8, x: 50, z: 8, labelKey: "wp.ghost" },
+  { id: "wp_reef", zone: 5, regionId: 9, x: -48, z: -6, labelKey: "wp.reef" },
+  { id: "wp_seagate", zone: 5, regionId: 10, x: 0, z: -58, labelKey: "wp.seagate" },
+  { id: "wp_harbor", zone: 5, regionId: 11, x: 0, z: 54, labelKey: "wp.harbor" },
+  // Secret-Realm Dungeons (Zones 1..3)
+  { id: "wp_frost", zone: 1, regionId: 12, x: 0, z: 36, labelKey: "wp.frost" },
+  { id: "wp_abyss", zone: 2, regionId: 13, x: 0, z: 36, labelKey: "wp.abyss" },
+  { id: "wp_tomb", zone: 3, regionId: 14, x: 0, z: 36, labelKey: "wp.tomb" },
+];
+
+// 16 Canonical Biome / Island Regions (Synced with current_region_id() in src/terrain.blood)
+export const WORLD_REGIONS = [
+  { id: 0, zone: 0, x: 0, z: 0, r: 18, nameKey: "region.0", subKey: "region.sub.0" },
+  { id: 1, zone: 0, x: 24, z: 12, r: 22, nameKey: "region.1", subKey: "region.sub.1" },
+  { id: 2, zone: 0, x: 0, z: -36, r: 20, nameKey: "region.2", subKey: "region.sub.2" },
+  { id: 3, zone: 0, x: -34, z: -6, r: 22, nameKey: "region.3", subKey: "region.sub.3" },
+  { id: 4, zone: 0, x: 16, z: 46, r: 24, nameKey: "region.4", subKey: "region.sub.4" },
+  { id: 5, zone: 0, x: -28, z: -68, r: 24, nameKey: "region.5", subKey: "region.sub.5" },
+  { id: 6, zone: 0, x: 32, z: -28, r: 16, nameKey: "region.6", subKey: "region.sub.6" },
+  { id: 7, zone: 5, x: 0, z: 0, r: 24, nameKey: "region.7", subKey: "region.sub.7" },
+  { id: 8, zone: 5, x: 56, z: 8, r: 20, nameKey: "region.8", subKey: "region.sub.8" },
+  { id: 9, zone: 5, x: -56, z: -8, r: 20, nameKey: "region.9", subKey: "region.sub.9" },
+  { id: 10, zone: 5, x: 0, z: -64, r: 20, nameKey: "region.10", subKey: "region.sub.10" },
+  { id: 11, zone: 5, x: 0, z: 56, r: 19, nameKey: "region.11", subKey: "region.sub.11" },
+  { id: 12, zone: 1, x: 0, z: 0, r: 58, nameKey: "region.12", subKey: "region.sub.12" },
+  { id: 13, zone: 2, x: 0, z: 0, r: 58, nameKey: "region.13", subKey: "region.sub.13" },
+  { id: 14, zone: 3, x: 0, z: 0, r: 58, nameKey: "region.14", subKey: "region.sub.14" },
+  { id: 15, zone: 4, x: 0, z: 0, r: 32, nameKey: "region.15", subKey: "region.sub.15" },
+];

@@ -183,6 +183,17 @@
         <span id="zone-bgm">♪ 寒殿流光</span>
       </div>
 
+      <div id="seal-hud-pill" class="seal-hud-pill hidden">❖ 秘境陣眼封印：0 / 3 已破</div>
+
+      <div id="region-discovery-banner" class="region-discovery-banner hidden" role="status" aria-live="polite">
+        <div class="rdb-line" aria-hidden="true"></div>
+        <div class="rdb-body">
+          <div id="region-banner-title" class="rdb-title">太極靈台</div>
+          <div id="region-banner-sub" class="rdb-sub">黃楓靈脈中樞 · 陰陽聚靈古壇</div>
+        </div>
+        <div class="rdb-line" aria-hidden="true"></div>
+      </div>
+
       <div id="boss-rush-pill" class="boss-rush-pill hidden">
         <span class="br-seal" data-i18n="hud.brSeal">萬妖極境</span>
         <span id="br-stage">第 1 / 4 尊</span>
@@ -313,8 +324,8 @@
         </div>
 
         <div class="tr-whisper">
-          <div id="sky-mood-pill" class="sky-mood-whisper">楓霞 · 寶箱 0/8</div>
-          <button id="btn-quest-open" class="quest-whisper-btn" type="button" title="點擊展開「仙途卷宗」檢視五卷主線與古修玉簡 [N]" data-i18n-title="quest.openTip">
+          <div id="sky-mood-pill" class="sky-mood-whisper">楓霞 · 寶箱 0/16</div>
+          <button id="btn-quest-open" class="quest-whisper-btn" type="button" title="點擊展開「仙途卷宗」檢視七卷主線、奇遇支線、羈絆與古修玉簡 [N]" data-i18n-title="quest.openTip">
             <span id="quest-vol-badge" class="quest-vol-badge">第一卷</span>
             <span id="quest-zh" class="quest-whisper">赴太極靈台結識南宮婉，並採靈草斬妖積蓄修為</span>
           </button>
@@ -332,13 +343,32 @@
           <strong id="fullmap-zone-title">黃楓谷 · 血色禁地</strong>
         </div>
         <div class="map-modal-meta">
+          <span id="fullmap-explore" class="fm-explore-pill">探索度 6%</span>
           <span id="fullmap-coords">座標 (0, 0)</span>
           <button id="btn-fullmap-lock" class="vrm-btn map-sm-btn" type="button">羅盤：隨視角旋轉</button>
         </div>
       </div>
+      <div class="fm-controls-row">
+        <div class="fm-realm-tabs" role="tablist" aria-label="界域切換">
+          <button class="fm-tab-btn active" type="button" data-map-zone="0" data-i18n="zone.0">黃楓谷</button>
+          <button class="fm-tab-btn" type="button" data-map-zone="5" data-i18n="zone.5">亂星海</button>
+          <button class="fm-tab-btn" type="button" data-map-zone="1" data-i18n="zone.1">虛天冰殿</button>
+          <button class="fm-tab-btn" type="button" data-map-zone="2" data-i18n="zone.2">墜魔古淵</button>
+          <button class="fm-tab-btn" type="button" data-map-zone="3" data-i18n="zone.3">九霄劍塚</button>
+        </div>
+        <div class="fm-filter-chips" role="group" aria-label="圖標篩選">
+          <button class="fm-chip active" type="button" data-map-filter="all" data-i18n="map.fltAll">全部</button>
+          <button class="fm-chip" type="button" data-map-filter="waypoints" data-i18n="map.fltWp">傳送碑</button>
+          <button class="fm-chip" type="button" data-map-filter="story" data-i18n="map.fltStory">仙緣</button>
+          <button class="fm-chip" type="button" data-map-filter="loot" data-i18n="map.fltLoot">秘寶</button>
+          <button class="fm-chip" type="button" data-map-filter="foes" data-i18n="map.fltFoes">妖魔</button>
+        </div>
+      </div>
       <div class="fullmap-stage">
         <canvas id="fullmap" width="640" height="640"></canvas>
+        <div id="fullmap-tooltip" class="fm-tooltip hidden"></div>
       </div>
+      <div id="fullmap-waypoints" class="fm-waypoints-bar"></div>
       <div class="fullmap-legend">
         <span class="fm-leg"><i class="fm-dot fm-player"></i><span data-i18n="map.legPlayer">韓立</span></span>
         <span class="fm-leg"><i class="fm-dot fm-altar"></i><span data-i18n="map.legAltar">靈台／靈脈</span></span>
@@ -419,10 +449,19 @@
         <div class="vrm-row dungeon-row" data-zone-card="0">
           <div class="vrm-meta">
             <b><span data-i18n="dun.z0">黃楓谷 · Yellow Maple Valley</span> <span class="d-badge d-badge-hub" id="d-tag-0" data-i18n="dun.hub">主世界</span></b>
-            <span data-i18n="dun.z0Desc">太極靈台 · 黃楓古閣 · 血禁墨蛟王 · ♪ 雲谷清晨</span>
+            <span data-i18n="dun.z0Desc">112m 六大地貌 · 七玄舊谷 · 古代傳送遺跡 · 七座懸空仙峰 · 血禁墨蛟王</span>
           </div>
           <div class="vrm-ctrl">
             <button class="vrm-btn" data-enter-zone="0" data-i18n="dun.return">歸返</button>
+          </div>
+        </div>
+        <div class="vrm-row dungeon-row dungeon-starry" data-zone-card="5">
+          <div class="vrm-meta">
+            <b><span data-i18n="dun.z5">亂星海 · 天星城 Starry Sea Isles</span> <span class="d-badge d-badge-starry" id="d-tag-5" data-i18n="dun.starryHub">外海群島</span></b>
+            <span data-i18n="dun.z5Desc">五島連環星石長堤 · 紫靈妙音閣 · 元瑤鬼靈礁 · 極陰島與溫天仁 · 虛天古海門</span>
+          </div>
+          <div class="vrm-ctrl">
+            <button class="vrm-btn" data-enter-zone="5" data-i18n="dun.enter">傳送</button>
           </div>
         </div>
         <div class="vrm-row dungeon-row dungeon-frost" data-zone-card="1">
@@ -829,7 +868,7 @@
         </div>
 
         <div class="pav-explore-bar">
-          <span>🗝 <span data-i18n="style.chestsLbl">古修洞府寶箱</span> <b id="pav-chests">0 / 8</b></span>
+          <span>🗝 <span data-i18n="style.chestsLbl">古修洞府寶箱</span> <b id="pav-chests">0 / 16</b></span>
           <span>🌙 <span data-i18n="style.silverLbl">靈獸銀月</span> <b id="pav-silver-status">未覺醒（對話南宮婉或煉氣大圓滿解鎖）</b></span>
         </div>
       </div>
@@ -966,10 +1005,10 @@
           <span class="chron-seal-stamp" data-i18n="chron.seal">卷宗</span>
           <div>
             <strong class="chron-title" data-i18n="chron.title">凡人仙途卷宗</strong>
-            <div class="chron-sub" data-i18n="chron.sub">五卷原著典籍 · 陰陽道心儀 · 古修玉簡 · 群像畫軸</div>
+            <div class="chron-sub" data-i18n="chron.sub">七卷原著編年史 · 奇遇支線 · 仙緣羈絆 · 古修玉簡 · 十四群像</div>
           </div>
         </div>
-        <span id="chronicle-vol-badge" class="chron-vol-badge">第一卷 · 血色禁地</span>
+        <span id="chronicle-vol-badge" class="chron-vol-badge">第一卷 · 黃楓血禁</span>
       </div>
 
       <div class="chron-dao-gauge" aria-label="陰陽青金道心儀">
@@ -998,18 +1037,26 @@
         </div>
       </div>
 
-      <div class="chron-tabs" role="tablist">
+      <div class="chron-tabs chron-tabs-5" role="tablist">
         <button class="chron-tab active" data-chron-tab="volumes" type="button" role="tab">
           <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.2c0-.8.8-1.4 1.6-1.4h7.4v11.6H5.1c-.8 0-1.6.5-1.6 1.3V3.2z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.2 5.4h4M6.2 8h4M6.2 10.4h2.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
-          <span data-i18n="chron.tabVols">五卷編年史</span>
+          <span data-i18n="chron.tabVols">七卷編年史</span>
+        </button>
+        <button class="chron-tab" data-chron-tab="sidequests" type="button" role="tab">
+          <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+          <span data-i18n="chron.tabQuests">奇遇支線</span> <em id="chronicle-quests-count">0/6</em>
+        </button>
+        <button class="chron-tab" data-chron-tab="bonds" type="button" role="tab">
+          <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13.4C4.2 10.6 2.3 8.4 2.3 5.9A3.1 3.1 0 0 1 8 4.2a3.1 3.1 0 0 1 5.7 1.7c0 2.5-1.9 4.7-5.7 7.5z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/></svg>
+          <span data-i18n="chron.tabBonds">仙緣羈絆</span> <em id="chronicle-bonds-count">0/3</em>
         </button>
         <button class="chron-tab" data-chron-tab="slips" type="button" role="tab">
           <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.2h6l1.4 2.4v8.8L11 14.2H5l-1.4-.8V4.6z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v6M6.2 6.8h3.6" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/></svg>
-          <span data-i18n="chron.tabSlips">古修玉簡</span> <em id="chronicle-slips-count">0/8</em>
+          <span data-i18n="chron.tabSlips">古修玉簡</span> <em id="chronicle-slips-count">0/16</em>
         </button>
         <button class="chron-tab" data-chron-tab="cast" type="button" role="tab">
           <svg class="chron-tab-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.4" r="2.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.4 13.6c.7-2.5 2.4-3.7 4.6-3.7s3.9 1.2 4.6 3.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <span data-i18n="chron.tabCast">仙途人物誌</span> <em id="chronicle-cast-count">4/8</em>
+          <span data-i18n="chron.tabCast">仙途群像</span> <em id="chronicle-cast-count">5/14</em>
         </button>
       </div>
 
@@ -1111,6 +1158,7 @@
         <span id="buff-silver" class="buff-chip buff-silver hidden" data-i18n="hud.buffSilver">銀月隨行</span>
         <span id="buff-fury" class="buff-chip buff-fury hidden">狂暴 30s</span>
         <span id="buff-ward" class="buff-chip buff-ward hidden" data-i18n="hud.buffWard">護劫金符</span>
+        <span id="buff-shrine" class="buff-chip buff-shrine hidden">✦ 聚靈古壇 45s</span>
       </div>
 
       <div class="bottom-command-bar ink-console">

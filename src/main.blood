@@ -209,6 +209,9 @@ pub fn main() -> u8 {
             cauldron_fx_z: 0.0,
             magnet_fx_timer: 0.0,
             beetle_tick: 0.4,
+            steles_read: 0, sky_rings_mask: 0, story_perks: 0, dungeon_seals: 0,
+            shrine_buff_timer: 0.0, shrine_cd_timer: 0.0, quhun_ward_cd: 0.0,
+            visited_realms: 1, interact_extra: 0,
         })
         let world_val = w.take()
         world_init(mut world_val, 20261227, true)

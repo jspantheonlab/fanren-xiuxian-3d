@@ -1,0 +1,410 @@
+namespace fanren
+
+// HUD Telemetry Snapshot, Boss Telegraph State, Spatial Threat Coords & Combat Event Stream
+
+/// Packs complete HUD telemetry, cooldowns, audio triggers, and minimap blips into flat `[f32]`.
+pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
+    if hud.len() < HUD_FLOATS { return 0u32 }
+    for i in 0..HUD_FLOATS { hud[i] = 0.0 }
+
+    hud[0] = w.state.to_f32()
+    hud[1] = w.player.hp
+    hud[2] = w.player.max_hp
+    hud[3] = w.player.qi
+    hud[4] = w.player.max_qi
+    hud[5] = w.player.xp
+    hud[6] = w.player.xp_need
+    hud[7] = w.player.realm.to_f32()
+    hud[8] = effective_sword_count(w).to_f32()
+    hud[9] = w.player.spirit_stones.to_f32()
+    hud[10] = w.player.bottle_charge
+    hud[11] = w.player.flying.to_f32()
+    hud[12] = w.player.meditating.to_f32()
+    hud[13] = if w.player.shield_timer > 0.0f32 { 1.0f32 } else { 0.0f32 }
+    hud[14] = w.player.array_cd
+    hud[15] = w.player.thunder_cd
+    hud[16] = w.player.bottle_cd
+    hud[17] = w.player.shield_cd
+    hud[18] = w.player.dash_cd
+    hud[19] = w.player.combo.to_f32()
+    hud[20] = w.player.score.to_f32()
+    hud[21] = w.player.herbs_collected.to_f32()
+    hud[22] = w.player.enemies_slain.to_f32()
+    hud[23] = w.player.bosses_slain.to_f32()
+    hud[24] = if w.player.realm < MAX_REALM && w.player.xp >= w.player.xp_need - 0.5f32 && w.trib.active == 0 { 1.0f32 } else { 0.0f32 }
+    hud[25] = w.trib.active.to_f32()
+    hud[26] = w.trib.strikes_done.to_f32()
+    hud[27] = w.trib.strikes_total.to_f32()
+    hud[28] = w.quest_stage.to_f32()
+    hud[29] = w.sfx_mask.to_f32()
+    hud[30] = w.notice_code.to_f32()
+    hud[31] = w.notice_value.to_f32()
+    hud[32] = w.notice_timer
+    hud[33] = w.player.x
+    hud[34] = w.player.z
+    hud[35] = w.cam.yaw
+
+    // Boss HP telemetry (index 15 is active realm Sovereign Boss: Overworld Ink-Blood Dragon OR Dungeon Wave 3 Boss!)
+    let boss = w.enemies[15]
+    let boss_kind = boss.kind.to_u32()
+    let boss_dist = v3_dist_xz(w.player.x, w.player.z, boss.x, boss.z)
+    let is_open_zone = w.zone == ZONE_OVERWORLD || w.zone == ZONE_STARRY_SEA
+    let boss_active = boss.alive != 0 && is_boss_kind(boss_kind) && (!is_open_zone || boss_dist < 28.0f32 || boss.hp < boss.max_hp)
+    hud[36] = if boss_active { 1.0f32 } else { 0.0f32 }
+    hud[37] = boss.hp
+    hud[38] = boss.max_hp
+    let on_wing_hud = w.zone >= 1 && w.zone <= 3 && v3_dist_xz(w.player.x.abs(), w.player.z, WING_SANCT_X, WING_SANCT_Z) < 9.5f32
+    hud[39] = if (w.zone == ZONE_OVERWORLD && v3_dist_xz(w.player.x, w.player.z, ALTAR_X, ALTAR_Z) < 9.0f32) || (w.zone != ZONE_OVERWORLD && w.dungeon_wave == 4 && v3_dist_xz(w.player.x, w.player.z, 0.0, 0.0) < 14.0f32) || on_wing_hud { 1.0f32 } else { 0.0f32 }
+    // Live VRM skeletal animation triggers (casting, hit-react, sword-array channeling, dash, airborne, yaw)
+    hud[40] = w.player.attack_cd
+    hud[41] = w.player.hit_flash
+    hud[42] = if w.array.active != 0 { 1.0f32 } else { 0.0f32 }
+    hud[43] = w.player.dash_timer
+    hud[44] = w.player.grounded.to_f32()
+    hud[45] = w.player.vy
+    hud[46] = w.player.yaw
+
+    // Minimap blips starting at offset 48 (max 30 blips -> indices 48..137): tuples of (x, z, kind)
+    // kind: 1=enemy, 2=boss, 3=herb, 4=frost portal, 5=abyss portal, 6=sword tomb portal, 7=return portal, 8=P2P peer!
+    let blip_count: u64 = 0
+    let max_blips: u64 = 30
+    let blip_base: u64 = 48
+    let enemies_alive: u32 = 0
+    if w.remote.connected != 0 && w.remote.alive != 0 && w.remote.zone == w.zone {
+        let o = blip_base
+        hud[o] = w.remote.x
+        hud[o + 1] = w.remote.z
+        hud[o + 2] = 8.0f32
+        blip_count += 1
+    }
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        enemies_alive += 1
+        if blip_count >= max_blips { continue }
+        let o = blip_base + blip_count * 3
+        hud[o] = w.enemies[i].x
+        hud[o + 1] = w.enemies[i].z
+        hud[o + 2] = if is_boss_kind(w.enemies[i].kind.to_u32()) { 2.0f32 } else { 1.0f32 }
+        blip_count += 1
+    }
+    for i in 0..MAX_HERBS {
+        if w.herbs[i].active == 0 || blip_count >= max_blips { continue }
+        let o = blip_base + blip_count * 3
+        hud[o] = w.herbs[i].x
+        hud[o + 1] = w.herbs[i].z
+        hud[o + 2] = 3.0f32
+        blip_count += 1
+    }
+    if w.zone == ZONE_OVERWORLD {
+        let px_b: [f32; 4] = [PORTAL1_X, PORTAL2_X, PORTAL3_X, PORTAL4_X]
+        let pz_b: [f32; 4] = [PORTAL1_Z, PORTAL2_Z, PORTAL3_Z, PORTAL4_Z]
+        for p in 0..4u64 {
+            if blip_count < max_blips {
+                let o = blip_base + blip_count * 3
+                hud[o] = px_b[p]
+                hud[o + 1] = pz_b[p]
+                hud[o + 2] = if p == 3 { 11.0f32 } else { (4 + p).to_f32() }
+                blip_count += 1
+            }
+        }
+        // Friendly NPC blips (kind = 10: 南宮婉, 黃楓執事, 曲魂, 厲飛雨碑)
+        let nx_b: [f32; 4] = [NPC_NANGONG_X, NPC_ELDER_X, NPC_QUHUN_VALLEY_X, NPC_LIFEIYU_X]
+        let nz_b: [f32; 4] = [NPC_NANGONG_Z, NPC_ELDER_Z, NPC_QUHUN_VALLEY_Z, NPC_LIFEIYU_Z]
+        for ni in 0..4u64 {
+            if blip_count < max_blips {
+                let o = blip_base + blip_count * 3
+                hud[o] = nx_b[ni]
+                hud[o + 1] = nz_b[ni]
+                hud[o + 2] = 10.0f32
+                blip_count += 1
+            }
+        }
+    } else if w.zone == ZONE_STARRY_SEA {
+        // Starry Sea Portals (kind 7 = Return to Valley, kind 4 = Frost Palace Sea Gate) & NPCs (kind 10)
+        if blip_count < max_blips {
+            let o = blip_base + blip_count * 3
+            hud[o] = STAR_RETURN_X; hud[o + 1] = STAR_RETURN_Z; hud[o + 2] = 7.0f32
+            blip_count += 1
+        }
+        if blip_count < max_blips {
+            let o = blip_base + blip_count * 3
+            hud[o] = STAR_FROST_PORTAL_X; hud[o + 1] = STAR_FROST_PORTAL_Z; hud[o + 2] = 4.0f32
+            blip_count += 1
+        }
+        let snx: [f32; 4] = [NPC_ZILING_X, NPC_YUANYAO_X, NPC_JIYIN_STAR_X, NPC_QUHUN_STAR_X]
+        let snz: [f32; 4] = [NPC_ZILING_Z, NPC_YUANYAO_Z, NPC_JIYIN_STAR_Z, NPC_QUHUN_STAR_Z]
+        for ni in 0..4u64 {
+            if blip_count < max_blips {
+                let o = blip_base + blip_count * 3
+                hud[o] = snx[ni]; hud[o + 1] = snz[ni]; hud[o + 2] = 10.0f32
+                blip_count += 1
+            }
+        }
+    } else if w.zone != ZONE_PVP_ARENA {
+        if blip_count < max_blips {
+            let o = blip_base + blip_count * 3
+            hud[o] = EXIT_PORTAL_X; hud[o + 1] = EXIT_PORTAL_Z; hud[o + 2] = 7.0f32
+            blip_count += 1
+        }
+        // Unbroken Dungeon Spirit Lock blips (kind = 12)
+        for si in 0..MAX_DUNGEON_SEALS {
+            if (w.dungeon_seals & (1u32 << si.to_u32())) != 0 || blip_count >= max_blips { continue }
+            let (sx, _, sz) = dungeon_seal_pos(w.zone, si)
+            let o = blip_base + blip_count * 3
+            hud[o] = sx; hud[o + 1] = sz; hud[o + 2] = 12.0f32
+            blip_count += 1
+        }
+    }
+    // Unopened Ancient Spirit Treasure Chest blips for the active zone (kind = 9)
+    for ci in 0..MAX_CHESTS {
+        if (w.chests_opened & (1u32 << ci.to_u32())) != 0 || blip_count >= max_blips { continue }
+        let (czone, cx, _, cz) = chest_zone_and_pos(ci)
+        if czone != w.zone { continue }
+        let o = blip_base + blip_count * 3
+        hud[o] = cx
+        hud[o + 1] = cz
+        hud[o + 2] = 9.0f32
+        blip_count += 1
+    }
+    hud[47] = blip_count.to_f32()
+
+    // P2P Multiplayer Duel & Co-op Telemetry (hud[138..149])
+    hud[138] = w.remote.connected.to_f32()
+    hud[139] = w.remote.pvp_mode.to_f32()
+    hud[140] = w.remote.match_state.to_f32()
+    hud[141] = w.remote.match_timer
+    hud[142] = w.remote.score_local.to_f32()
+    hud[143] = w.remote.score_remote.to_f32()
+    hud[144] = w.remote.hp
+    hud[145] = w.remote.max_hp
+    hud[146] = w.remote.qi
+    hud[147] = w.remote.max_qi
+    hud[148] = w.remote.shield_timer
+    hud[149] = w.remote.alive.to_f32()
+
+    // Extended Secret-Realm Dungeon & Dynamic BGM Telemetry (hud[150..159])
+    hud[150] = w.zone.to_f32()
+    hud[151] = w.dungeon_wave.to_f32()
+    hud[152] = enemies_alive.to_f32()
+    hud[153] = w.dungeons_cleared.to_f32()
+    let bgm_track: u32 = if w.trib.active != 0 || boss_active {
+        BGM_BATTLE
+    } else if w.zone == ZONE_SWORD_TOMB {
+        BGM_TOMB
+    } else if w.zone == ZONE_PVP_ARENA {
+        BGM_DUEL
+    } else if w.zone == ZONE_FROST_PALACE {
+        BGM_FROST
+    } else if w.zone == ZONE_STARRY_SEA {
+        BGM_FROST
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        BGM_ABYSS
+    } else {
+        BGM_VALLEY
+    }
+    hud[154] = bgm_track.to_f32()
+    let boss_ui_kind: u32 = if !boss_active { 0u32 } else { boss_ui_id(boss_kind) }
+    hud[155] = boss_ui_kind.to_f32()
+    hud[156] = w.player.shield_timer
+    hud[157] = w.array.x
+    hud[158] = w.array.y
+    hud[159] = w.array.z
+    // Player 《誅仙》 martial cast animation state (hud[160..163])
+    hud[160] = w.player.cast_skill.to_f32()
+    hud[161] = if w.player.cast_dur > 0.01f32 && w.player.cast_timer > 0.0f32 {
+        clampf(1.0f32 - w.player.cast_timer / w.player.cast_dur, 0.0, 1.0)
+    } else {
+        0.0f32
+    }
+    hud[162] = w.player.attack_seq.to_f32()
+    hud[163] = w.thunder_flash
+
+    // Milestone 1 RPG Economy, Relics, Boss Phase 2 & Combat Juice Telemetry (hud[164..191])
+    hud[164] = w.player.herb_stock.to_f32()
+    hud[165] = w.player.pill_heal.to_f32()
+    hud[166] = w.player.pill_break.to_f32()
+    hud[167] = w.player.pill_fury.to_f32()
+    hud[168] = w.player.fury_timer
+    hud[169] = w.player.trib_ward.to_f32()
+    hud[170] = w.player.sword_tier.to_f32()
+    hud[171] = w.player.bottle_tier.to_f32()
+    hud[172] = w.player.shield_tier.to_f32()
+    hud[173] = w.player.relics.to_f32()
+    hud[174] = if boss_active { w.boss_phase.to_f32() } else { 0.0f32 }
+    hud[175] = w.perfect_dodge_flash
+    hud[176] = w.player.pill_cd
+    hud[177] = w.aim_target.to_f32()
+    hud[178] = w.player.dodge_counters.to_f32()
+    hud[179] = w.player.crits_landed.to_f32()
+    // Milestone 2 Living World, NPCs, Silver Moon, Chests, Dynamic Weather & Sword Aura Telemetry (hud[180..190])
+    hud[180] = w.interact_kind.to_f32()
+    hud[181] = w.interact_id.to_f32()
+    hud[182] = w.chests_opened.to_f32()
+    hud[183] = w.player.silver_unlocked.to_f32()
+    hud[184] = w.player.nangong_stage.to_f32()
+    hud[185] = w.player.aura_style.to_f32()
+    hud[186] = w.player.auras_unlocked.to_f32()
+    hud[187] = effective_day_phase(w)
+    hud[188] = w.sky_preset.to_f32()
+    hud[189] = w.weather_rain
+    hud[190] = count_bits_16(w.chests_opened).to_f32()
+    hud[191] = ((w.player.wings_active & 1u32) | ((w.player.wings_tier & 7u32) << 1)).to_f32()
+
+    // AAA Action Combat, Posture, Style Rank, Schools, Cinematics, Boss Rush & NG+ Telemetry (hud[192..223])
+    hud[192] = w.lock_target.to_f32()
+    hud[193] = w.player.combo_step.to_f32()
+    hud[194] = w.player.parry_window
+    hud[195] = w.player.parry_cd
+    hud[196] = w.player.parries_landed.to_f32()
+    hud[197] = w.style_score
+    hud[198] = w.style_rank.to_f32()
+    hud[199] = w.player.school.to_f32()
+    hud[200] = w.impact_flash
+    hud[201] = w.fov_kick
+    hud[202] = w.hitstop_timer
+    hud[203] = w.exec_timer
+    hud[204] = w.boss_intro_timer
+    hud[205] = w.boss_intro_kind.to_f32()
+    hud[206] = if boss_active { w.enemy_posture[15] } else { 0.0f32 }
+    hud[207] = if boss_active { w.enemy_max_posture[15] } else { 1.0f32 }
+    hud[208] = if boss_active { w.enemy_stagger[15] } else { 0.0f32 }
+    hud[209] = find_executable_target(w).to_f32()
+    hud[210] = w.boss_rush_active.to_f32()
+    hud[211] = w.boss_rush_stage.to_f32()
+    hud[212] = w.boss_rush_timer
+    hud[213] = w.boss_rush_best
+    hud[214] = w.ng_plus_cycle.to_f32()
+    hud[215] = w.player.executions_landed.to_f32()
+    hud[216] = w.title_blend
+    hud[217] = w.player.heavy_charge
+    hud[218] = w.sfx_mask2.to_f32()
+    hud[219] = w.combat_heat
+    // Extended 8-Artifact 煉器閣 & 器靈銘文 Telemetry (hud[220..235])
+    hud[220] = w.player.cauldron_tier.to_f32()
+    hud[221] = w.player.magnet_tier.to_f32()
+    hud[222] = w.player.beetle_tier.to_f32()
+    hud[223] = w.player.talisman_tier.to_f32()
+    hud[224] = w.player.cauldron_cd
+    hud[225] = w.player.magnet_cd
+    hud[226] = w.player.mat_iron.to_f32()
+    hud[227] = w.player.mat_jade.to_f32()
+    hud[228] = w.player.mat_core.to_f32()
+    hud[229] = w.player.forge_rune.to_f32()
+    hud[230] = w.player.runes_unlocked.to_f32()
+    hud[231] = w.player.forge_count.to_f32()
+    hud[232] = w.cauldron_fx_timer
+    hud[233] = w.magnet_fx_timer
+    // ABI v2 Extended Telemetry: Boss Telegraph Director & Spatial 3D Audio Coordinates (hud[234..245])
+    let (tele_kind, tele_prog, dz_cnt, boss_pat) = compute_boss_telegraph_hud(w, boss_active)
+    hud[HUD_ABI_VERSION] = ABI_VERSION.to_f32()
+    hud[HUD_BOSS_X] = if boss_active { boss.x } else { w.player.x }
+    hud[HUD_BOSS_Y] = if boss_active { boss.y } else { w.player.y }
+    hud[HUD_BOSS_Z] = if boss_active { boss.z } else { w.player.z }
+    hud[HUD_BOSS_TELEGRAPH_KIND] = tele_kind.to_f32()
+    hud[HUD_BOSS_TELEGRAPH_PROG] = tele_prog
+    hud[HUD_DANGER_COUNT] = dz_cnt.to_f32()
+    hud[HUD_PLAYER_Y] = w.player.y
+    // Nearest living enemy coordinates for Spatial 3D Audio panning
+    let best_d2 = 999999.0f32
+    let tx = w.player.x
+    let ty = w.player.y
+    let tz = w.player.z
+    for ei in 0..MAX_ENEMIES {
+        if w.enemies[ei].alive == 0 { continue }
+        let edx = w.enemies[ei].x - w.player.x
+        let edz = w.enemies[ei].z - w.player.z
+        let d2 = edx * edx + edz * edz
+        if d2 < best_d2 {
+            best_d2 = d2
+            tx = w.enemies[ei].x
+            ty = w.enemies[ei].y
+            tz = w.enemies[ei].z
+        }
+    }
+    hud[HUD_THREAT_X] = tx
+    hud[HUD_THREAT_Y] = ty
+    hud[HUD_THREAT_Z] = tz
+    hud[HUD_BOSS_PATTERN] = boss_pat.to_f32()
+
+    // ABI v3 Extended Exploration, Realms, Dungeon Spirit Locks & Story Perks (hud[246..255])
+    hud[HUD_REGION_ID] = current_region_id(w.zone, w.player.x, w.player.y, w.player.z).to_f32()
+    let broken_seals = count_bits_u32(w.dungeon_seals, 3u32)
+    let seal_barrier: u32 = if w.boss_rush_active == 0 && w.zone >= ZONE_FROST_PALACE && w.zone <= ZONE_SWORD_TOMB && w.dungeon_seals != 7u32 { 32u32 } else { 0u32 }
+    hud[HUD_DUNGEON_SEALS] = ((w.dungeon_seals & 7u32) | ((broken_seals & 3u32) << 3) | seal_barrier).to_f32()
+    hud[HUD_SKY_RINGS] = w.sky_rings_mask.to_f32()
+    hud[HUD_STELES_READ] = w.steles_read.to_f32()
+    hud[HUD_STORY_PERKS] = w.story_perks.to_f32()
+    hud[HUD_SHRINE_BUFF] = w.shrine_buff_timer
+    hud[HUD_CHESTS_TOTAL] = count_bits_16(w.chests_opened).to_f32()
+    hud[HUD_INTERACT_EXTRA] = w.interact_extra.to_f32()
+    hud[HUD_QUHUN_CD] = w.quhun_ward_cd
+    hud[HUD_VISITED_REALMS] = w.visited_realms.to_f32()
+    HUD_FLOATS.to_u32()
+}
+
+/// Packs active enemy 3D overhead anchor points, HP, posture, stagger, and telegraph flags into `out` (10 floats per enemy).
+/// Tuple: `[idx, kind, x, y_top, z, hp, max_hp, flags, posture_ratio, stagger_timer]`
+/// flags: 1=aimed, 2=frosted, 4=phase2, 8=damaged, 16=locked_on, 32=parryable_windup, 64=unblockable_windup, 128=staggered_exec.
+pub fn pack_enemies_hud(w: World, mut out: [f32]) -> u32 {
+    let max_n = out.len() / 10
+    let count: u64 = 0
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 || count >= max_n { continue }
+        let e = w.enemies[i]
+        let ek = e.kind.to_u32()
+        let y_top = if ek == ENEMY_DRAGON_BOSS || ek == ENEMY_BOSS_THUNDER {
+            e.y + 3.4f32
+        } else if ek == ENEMY_BOSS_FROST || ek == ENEMY_BOSS_ABYSS {
+            e.y + 3.5f32
+        } else if ek == ENEMY_MANTIS {
+            e.y + 2.25f32
+        } else {
+            e.y + 2.65f32
+        }
+        let is_windup = e.atk_state == ATK_WINDUP
+        let is_unblock = w.enemy_unblockable[i] != 0
+        let is_stag = w.enemy_stagger[i] > 0.05f32
+        let flags: u32 = (if w.aim_target == i.to_i32() { 1u32 } else { 0u32 })
+            | (if w.enemy_frost[i] > 0.05f32 { 2u32 } else { 0u32 })
+            | (if is_boss_kind(ek) && w.boss_phase >= 2 { 4u32 } else { 0u32 })
+            | (if e.hp < e.max_hp - 0.5f32 { 8u32 } else { 0u32 })
+            | (if w.lock_target == i.to_i32() { 16u32 } else { 0u32 })
+            | (if is_windup && !is_unblock { 32u32 } else { 0u32 })
+            | (if is_windup && is_unblock { 64u32 } else { 0u32 })
+            | (if is_stag { 128u32 } else { 0u32 })
+        let max_p = if w.enemy_max_posture[i] > 1.0f32 { w.enemy_max_posture[i] } else { 60.0f32 }
+        let pos_ratio = clampf(w.enemy_posture[i] / max_p, 0.0, 1.0)
+        let o = count * 10
+        out[o] = i.to_f32()
+        out[o + 1] = ek.to_f32()
+        out[o + 2] = e.x
+        out[o + 3] = y_top
+        out[o + 4] = e.z
+        out[o + 5] = e.hp
+        out[o + 6] = e.max_hp
+        out[o + 7] = flags.to_f32()
+        out[o + 8] = pos_ratio
+        out[o + 9] = w.enemy_stagger[i]
+        count += 1
+    }
+    count.to_u32()
+}
+
+/// Drains queued 3D floating combat events into `out` (6 floats each: `[kind, value, x, y, z, aux]`).
+pub fn consume_combat_events(mut w: World, mut out: [f32]) -> u32 {
+    let max_n = out.len() / 6
+    let want = w.event_count.to_u64()
+    let count = if want < max_n { want } else { max_n }
+    for i in 0..count {
+        let ev = w.events[i]
+        let o = i * 6
+        out[o] = ev.kind.to_f32()
+        out[o + 1] = ev.value
+        out[o + 2] = ev.x
+        out[o + 3] = ev.y
+        out[o + 4] = ev.z
+        out[o + 5] = ev.aux.to_f32()
+    }
+    w.event_count = 0
+    count.to_u32()
+}

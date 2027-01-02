@@ -1,8 +1,8 @@
-// English (en) Locale Pack — 《凡人修仙傳 · 黃楓血禁》
-// Complete UI, Gameplay, Combat, Pavilion, P2P, Performance Telemetry & 5-Volume Story Localization
+// English (en) Locale Pack — Mortal's Journey to Immortality · Yellow Maple Blood Trial
+// Complete UI, Gameplay, 6 Realms, 7-Volume Saga, 6 Side Quests, 3 Bonds, 14 Cast & 16 Jade Slips
 
 export default {
-  dom: {
+  "dom": {
     "aria.locale": "Language",
     "perf.hint": "Click to expand/hide · [F3]",
     "perf.low1": "1% Low",
@@ -16,13 +16,11 @@ export default {
     "perf.res": "Resolution",
     "perf.preset": "Quality",
     "perf.heap": "JS Heap",
-
     "title.seal": "MORTAL",
     "title.tag": "BLOOD WASM · WEBGL2 · FLAGSHIP XIANXIA ACTION",
     "title.main": "Mortal's Journey to Immortality",
     "title.sub": "Yellow Maple Blood Trial · Azure Bamboo Sword Array",
-    "title.lore":
-      "Master the <strong>4-Hit Azure Sword Combo</strong>, <strong>Sword Deflect Parry</strong>, and <strong>72-Blade Execution</strong>,<br />journeying through 5 canonical volumes, <strong>3 Cultivation Schools</strong> &amp; the <strong>4-Sovereign Boss Rush</strong> to ascend!",
+    "title.lore": "Master the <strong>4-Hit Azure Sword Combo</strong>, <strong>Sword Deflect Parry</strong>, and <strong>72-Blade Execution</strong>,<br />journeying through 5 canonical volumes, <strong>3 Cultivation Schools</strong> &amp; the <strong>4-Sovereign Boss Rush</strong> to ascend!",
     "title.btnStart": "Enter Cultivation",
     "title.btnNew": "↻ New Cultivation Save",
     "title.btnP2p": "⚔ Tiannan Duel · P2P",
@@ -36,20 +34,17 @@ export default {
     "title.tMove": "<b>Left Screen</b> Move Joystick",
     "title.tAtk": "<b>Right Screen / Atk</b> Combo Slash",
     "title.tCam": "<b>Drag Right</b> Rotate Camera",
-
     "boss.skip": "Press [Space] to Skip",
     "boss.phase2": "ENRAGED · PHASE II",
     "end.continue": "Continue Free Roam",
     "end.ngplus": "⚡ Enter NG+ 「Nine-Heavens Tribulation」",
     "end.restart": "New Cultivation Journey",
     "cinema.skip": "Skip Cutscene [ESC]",
-
     "pvp.shield": "❖ Vajra Shield",
     "pvp.rematch": "⚔ Rematch",
     "pvp.leave": "Return to Valley",
     "hud.brSeal": "BOSS RUSH",
     "trib.title": "⚡ HEAVENLY TRIBULATION DESCENDS",
-
     "res.stones": "Stones",
     "res.stonesTip": "Spirit Stones",
     "res.herbs": "Herbs",
@@ -58,7 +53,6 @@ export default {
     "res.slainTip": "Demons Slain",
     "res.score": "Dao",
     "res.scoreTip": "Cultivation Score",
-
     "tr.pav": "Pavilion",
     "tr.pavTip": "Cultivation Pavilion: Alchemy, Forge, Schools & Atmosphere [P]",
     "tr.dun": "Realms",
@@ -67,7 +61,7 @@ export default {
     "tr.p2pTip": "WebRTC P2P 1v1 Sword Duel & Co-op",
     "tr.sysTip": "System Menu (Language, FPS Metrics, Audio, VRM, Controls)",
     "sys.chron": "Chronicle [N]",
-    "sys.chronTip": "Cultivation Chronicle: 5 Volumes, Dao Heart, Jade Slips & Cast [N]",
+    "sys.chronTip": "Cultivation Chronicle: 7-Volume Epic, Side Quests, Bonds, Slips & 14 Cast [N]",
     "sys.audioTip": "Toggle Xianxia Soundtrack (6 adaptive tracks)",
     "sys.qualityTip": "Cycle 3D Graphics Quality (Grass / SSAO / Resolution)",
     "sys.perfTip": "Toggle Live FPS, Frame Time, Draw Calls & Triangles [F3]",
@@ -78,9 +72,8 @@ export default {
     "sys.fsTip": "Toggle Desktop Fullscreen (F11)",
     "sys.reset": "Restart Run",
     "sys.resetTip": "Reset current cultivation session",
-
     "map.expandTip": "Open Ink-Scroll World Map [M]",
-    "quest.openTip": "Open Cultivation Chronicle [N]",
+    "quest.openTip": "Open Cultivation Chronicle: 7-Volume Epic, Side Quests, Bonds & 16 Jade Slips [N]",
     "map.seal": "MAP",
     "map.legPlayer": "Han Li",
     "map.legAltar": "Altar / Leyline",
@@ -91,7 +84,6 @@ export default {
     "map.legBoss": "Sovereign Boss",
     "map.legPortal": "Realm Rift",
     "map.legStory": "Story Waypoint",
-
     "p2p.title": "Tiannan Sword Duel · WebRTC P2P",
     "p2p.hint": "Serverless browser <b>WebRTC P2P</b> · Supports cross-device 6-char room codes and offline LAN manual SDP tokens!",
     "p2p.modePvp": "⚔ Tiannan Duel (1v1 PvP)",
@@ -116,12 +108,11 @@ export default {
     "p2p.off3": "3. Host: Apply Answer",
     "p2p.sdpPh": "Generate or paste FR1:... / FR2:... offline token here",
     "p2p.statusInit": "Not connected · Host a room or enter a code to duel",
-
     "dun.title": "Secret-Realm Teleport Array · Dungeons",
     "dun.hint": "Step through Yellow Maple Valley's 3 dimensional rifts or warp directly to challenge the Secret-Realm Sovereigns!",
     "dun.z0": "Yellow Maple Valley",
     "dun.hub": "Overworld",
-    "dun.z0Desc": "Taiji Altar · Maple Pavilion · Ink-Blood Dragon · ♪ Valley Dawn",
+    "dun.z0Desc": "112m 6-Biome Valley · Seven Mysteries Glen · Ancient Ruins · 7 Sky Peaks · Ink-Blood Dragon",
     "dun.return": "Return",
     "dun.enter": "Warp",
     "dun.z1": "Xu Tian Frost Palace",
@@ -144,7 +135,6 @@ export default {
     "bgm.3": "Storming",
     "bgm.4": "Sword Tomb",
     "bgm.5": "Sword Duel",
-
     "vrm.title": "3D Anime Character Manager · VRM / GLB",
     "vrm.hint": "Click to load custom <b>.vrm / .glb</b> models, or drag &amp; drop a file onto the viewport to replace Han Li.",
     "vrm.s1": "Han Li",
@@ -159,7 +149,6 @@ export default {
     "vrm.load": "Load",
     "vrm.reset": "Reset",
     "vrm.drop": "Drop <b>.vrm / .glb</b> anime model to replace Han Li",
-
     "pav.title": "Cultivation Pavilion · Alchemy & Artifact Forge",
     "pav.cauldronNote": "Xu Tian Cauldron Active · Alchemy ×2",
     "pav.tabAlch": "🔥 Alchemy",
@@ -175,7 +164,6 @@ export default {
     "pav.p2Desc": "+35% Sword/Spell DMG & +25% Crit Rate for 30s ([7]) · Cost: 18 Stones + 2 Herbs",
     "pav.craft": "Craft",
     "pav.use": "Use",
-
     "mat.0": "Prof. Iron",
     "mat.1": "Thunder Bamboo",
     "mat.2": "Demon Core",
@@ -222,7 +210,6 @@ export default {
     "pav.r3Desc": "Crits & Executions restore +10% HP & +12% Qi",
     "pav.r4": "⚡ Warding Thunder",
     "pav.r4Desc": "4th Combo & Cauldron auto-summon Evil-Warding Lightning",
-
     "pav.schoolHint": "Switch freely between 3 canonical cultivation schools anytime to transform your combo tempo, parry counter & sword array!",
     "pav.sc0Seal": "SWD",
     "pav.sc0": "Azure Bamboo Sword",
@@ -233,7 +220,6 @@ export default {
     "pav.sc2Seal": "ICE",
     "pav.sc2": "Qianlan Frost Soul",
     "pav.sc2Desc": "Every blade applies <b>Qianlan Chill</b>, Parry & Shield freeze nearby foes, Frost Shatter restores <b>+22% Qi</b>.",
-
     "pav.rel1": "❄ Qianlan Ice Flame",
     "pav.rel1Desc": "Clear [Xu Tian Frost Palace]: Swords slow by 35%, Crits trigger Frost Shatter +35% DMG",
     "pav.rel2": "Xu Tian Cauldron",
@@ -246,7 +232,6 @@ export default {
     "pav.statDodges": "Blink Counters",
     "pav.saveBtn": "💾 Save Now",
     "pav.clearBtn": "Clear Save & Reset",
-
     "style.qualHdr": "⚡ 3D Graphics Quality Preset",
     "style.q2": "👑 Ultra (14K Grass + 10-tap SSAO)",
     "style.q1": "✨ High (8.5K Grass)",
@@ -274,69 +259,35 @@ export default {
     "style.chestsLbl": "Ancient Spirit Chests",
     "style.silverLbl": "Spirit Beast Silver Moon",
     "pav.statusInit": "Auto-save enabled · Defeat demons & gather herbs to craft pills and forge artifacts",
-
     "ng.seal": "MOON",
     "ng.name": "Nangong Wan",
     "ng.title": "Masked Moon Sect Core Elder · Taiji Altar Fate",
     "ng.close": "Farewell",
-
     "help.title": "Cultivation Controls & Combat Guide",
-    "help.grid": `
-      <div><b>W A S D / Left Stick</b></div><div>Move / Steer Flight</div>
-      <div><b>Mouse / Left-Right Arrows</b></div><div>FPS Crosshair (Click to lock, ESC to unlock, Scroll to zoom)</div>
-      <div><b>LMB Tap / Hold (0.42s) / J / Z</b></div><div>4-Hit Azure Sword Combo / Hold for Heavy Geng Cleave</div>
-      <div><b>Q / Parry</b></div><div>Sword Deflect (Parry enemy golden flash to reflect &amp; break Posture + 3-Blade Counter!)</div>
-      <div><b>E / Execute</b></div><div>72-Blade Execution (Slow-mo finisher when enemy Posture breaks!)</div>
-      <div><b>Tab / Middle Click</b></div><div>Lock-On Target (Bagua reticle + over-shoulder combat camera)</div>
-      <div><b>Space / Jump</b></div><div>Jump / Double-tap to Fly / Ascend (Press Space to skip Boss Intro)</div>
-      <div><b>X / Ctrl / Descend</b></div><div>Descend while flying</div>
-      <div><b>Shift / Blink</b></div><div>Spirit Step / Thunder Blink (Dodge red "!" perils + afterimage counter)</div>
-      <div><b>P / Pavilion</b></div><div>Open Cultivation Pavilion (Alchemy, Forge, Schools, Visuals)</div>
-      <div><b>G / Interact</b></div><div>Talk to Nangong Wan / Master Li Huayuan, or open Ancient Spirit Chests</div>
-      <div><b>N / Quest Bar</b></div><div>Open Cultivation Chronicle (5 Volumes, Dao Heart, 8 Jade Slips &amp; Cast)</div>
-      <div><b>5 · 6 · 7</b></div><div>Quick-use Vitality Pill / Foundation Pill / Fury Elixir</div>
-      <div><b>RMB / 1 / K</b></div><div>Great Geng Sword Array (Circular dual-ring blade storm)</div>
-      <div><b>2 / L</b></div><div>Evil-Warding Thunder (Chained golden lightning)</div>
-      <div><b>3 / U</b></div><div>Heaven-Palm Bottle (Heal HP/Qi &amp; ripen Spirit Herbs for 2× XP)</div>
-      <div><b>4 / I</b></div><div>Vajra Golden Shield (-70% DMG taken, vital for Tribulations)</div>
-      <div><b>8 / O</b></div><div>Xu Tian Cauldron (Giant 3D cauldron slam: 65% Posture break + pull)</div>
-      <div><b>9 / Y</b></div><div>Magnetic Light (Reflect enemy projectiles as golden seekers + slow)</div>
-      <div><b>F</b></div><div>Toggle Winged Flight / Sword Flight across floating peaks</div>
-      <div><b>C</b></div><div>Meditate to Cultivate (2.5× speed on Taiji Altar)</div>
-      <div><b>B</b></div><div>Breakthrough &amp; Heavenly Tribulation when Cultivation is full</div>
-      <div><b>V</b></div><div>Deploy / Stow Wind-Thunder Wings (+42% flight speed &amp; Thunder Blink)</div>
-      <div><b>M / Click Compass</b></div><div>Open Ink-Scroll World Map (Rifts, Herbs, Chests &amp; Waypoints)</div>
-      <div><b>F3 / Click FPS</b></div><div>Cycle Performance Metrics HUD (Compact → Detailed → Hidden)</div>
-      <div><b>Fullscreen / F11</b></div><div>Toggle Desktop Fullscreen</div>
-    `,
-
+    "help.grid": "\n      <div><b>W A S D / Left Stick</b></div><div>Move / Steer Flight</div>\n      <div><b>Mouse / Left-Right Arrows</b></div><div>FPS Crosshair (Click to lock, ESC to unlock, Scroll to zoom)</div>\n      <div><b>LMB Tap / Hold (0.42s) / J / Z</b></div><div>4-Hit Azure Sword Combo / Hold for Heavy Geng Cleave</div>\n      <div><b>Q / Parry</b></div><div>Sword Deflect (Parry enemy golden flash to reflect &amp; break Posture + 3-Blade Counter!)</div>\n      <div><b>E / Execute</b></div><div>72-Blade Execution (Slow-mo finisher when enemy Posture breaks!)</div>\n      <div><b>Tab / Middle Click</b></div><div>Lock-On Target (Bagua reticle + over-shoulder combat camera)</div>\n      <div><b>Space / Jump</b></div><div>Jump / Double-tap to Fly / Ascend (Press Space to skip Boss Intro)</div>\n      <div><b>X / Ctrl / Descend</b></div><div>Descend while flying</div>\n      <div><b>Shift / Blink</b></div><div>Spirit Step / Thunder Blink (Dodge red \"!\" perils + afterimage counter)</div>\n      <div><b>P / Pavilion</b></div><div>Open Cultivation Pavilion (Alchemy, Forge, Schools, Visuals)</div>\n      <div><b>G / Interact</b></div><div>Talk to Nangong Wan / Master Li Huayuan, or open Ancient Spirit Chests</div>\n      <div><b>N / Quest Bar</b></div><div>Open Cultivation Chronicle (5 Volumes, Dao Heart, 8 Jade Slips &amp; Cast)</div>\n      <div><b>5 · 6 · 7</b></div><div>Quick-use Vitality Pill / Foundation Pill / Fury Elixir</div>\n      <div><b>RMB / 1 / K</b></div><div>Great Geng Sword Array (Circular dual-ring blade storm)</div>\n      <div><b>2 / L</b></div><div>Evil-Warding Thunder (Chained golden lightning)</div>\n      <div><b>3 / U</b></div><div>Heaven-Palm Bottle (Heal HP/Qi &amp; ripen Spirit Herbs for 2× XP)</div>\n      <div><b>4 / I</b></div><div>Vajra Golden Shield (-70% DMG taken, vital for Tribulations)</div>\n      <div><b>8 / O</b></div><div>Xu Tian Cauldron (Giant 3D cauldron slam: 65% Posture break + pull)</div>\n      <div><b>9 / Y</b></div><div>Magnetic Light (Reflect enemy projectiles as golden seekers + slow)</div>\n      <div><b>F</b></div><div>Toggle Winged Flight / Sword Flight across floating peaks</div>\n      <div><b>C</b></div><div>Meditate to Cultivate (2.5× speed on Taiji Altar)</div>\n      <div><b>B</b></div><div>Breakthrough &amp; Heavenly Tribulation when Cultivation is full</div>\n      <div><b>V</b></div><div>Deploy / Stow Wind-Thunder Wings (+42% flight speed &amp; Thunder Blink)</div>\n      <div><b>M / Click Compass</b></div><div>Open Ink-Scroll World Map (Rifts, Herbs, Chests &amp; Waypoints)</div>\n      <div><b>F3 / Click FPS</b></div><div>Cycle Performance Metrics HUD (Compact → Detailed → Hidden)</div>\n      <div><b>Fullscreen / F11</b></div><div>Toggle Desktop Fullscreen</div>\n    ",
     "chapter.skip": "Click or press Space to continue",
     "story.skip": "Skip",
     "story.whisperCloseTip": "Click to dismiss transmission",
-
     "chron.seal": "CODEX",
     "chron.title": "Mortal's Cultivation Chronicle",
-    "chron.sub": "5 Canonical Volumes · Dao Heart Gauge · Jade Slips · Portraits",
+    "chron.sub": "7-Volume Epic · Side Quests · Bonds · 16 Jade Slips · 14 Cast",
     "chron.sealC": "PLOT",
     "chron.sealS": "SWD",
-    "chron.tabVols": "5 Volumes",
+    "chron.tabVols": "7-Vol Epic",
     "chron.tabSlips": "Jade Slips",
-    "chron.tabCast": "Characters",
-
+    "chron.tabCast": "14 Cast",
     "ct.title": "⚔ Sword Arts Guide",
     "ct.close": "Hide Guide",
     "ct.combo": "<b>LMB Tap / Hold</b> 4-Hit &amp; Heavy",
     "ct.lock": "<b>Tab / MMB</b> Lock Target",
     "ct.parry": "<b>Q</b> Sword Deflect Parry",
     "ct.exec": "<b>E</b> Posture Execution",
-
     "mob.lock": "Lock",
     "mob.parry": "Parry",
     "mob.execGlyph": "SLAY",
     "mob.exec": "Exec",
     "mob.descend": "Down",
     "mob.attack": "Attack",
-
     "hud.fpsHint": "Click viewport to lock FPS aim · ESC for cursor · Scroll zoom · [M] Map",
     "hud.breakBtn": "⚡ BREAKTHROUGH<span class=\"desktop-only-inline\"> [B]</span>",
     "hud.buffSilver": "Silver Moon",
@@ -349,7 +300,6 @@ export default {
     "hud.relic1Tip": "Qianlan Ice Flame · Xu Tian Palace (Chill + Crit Frost Shatter)",
     "hud.relic2Tip": "Xu Tian Cauldron · Fallen Abyss (+25% Max HP & Alchemy ×2)",
     "hud.relic3Tip": "Warding Thunder Orb · Sword Tomb (Crit Chain Lightning & -50% Trib. DMG)",
-
     "sk.attack": "Combo",
     "sk.attackTip": "4-Hit Azure Combo (LMB) / Hold for Heavy Cleave",
     "sk.parry": "Parry",
@@ -378,18 +328,25 @@ export default {
     "sk.p2": "Fury",
     "sk.p2Tip": "Fury Elixir [7] · 30s +35% DMG & +25% Crit",
     "hud.xp": "XP",
-
     "rot.seal": "LANDSCAPE",
     "rot.title": "Rotate Device to Landscape",
     "rot.en": "LANDSCAPE MODE REQUIRED FOR 3D ACTION",
-    "rot.desc":
-      "For the best 3D Sword Flight camera, 4-Hit Azure Combo &amp; 8-Artifact controls, this game is designed for <b>full landscape view</b>.<br />Please rotate your device or widen the window to continue cultivating.",
+    "rot.desc": "For the best 3D Sword Flight camera, 4-Hit Azure Combo &amp; 8-Artifact controls, this game is designed for <b>full landscape view</b>.<br />Please rotate your device or widen the window to continue cultivating.",
     "rot.btn": "Lock Landscape Fullscreen",
+    "chron.tabQuests": "Side Quests",
+    "chron.tabBonds": "Bonds",
+    "dun.z5": "Starry Sea · Heavenly Star City",
+    "dun.starryHub": "Outer Sea Isles",
+    "dun.z5Desc": "5-Island Star-Jade Archipelago · Zi Ling Miaoyin Pavilion · Yuan Yao Ghost Isle · Jiyin & Wen Tianren · Xu Tian Sea Gate",
+    "zone.5": "Starry Sea",
+    "map.fltAll": "All",
+    "map.fltWp": "Waypoints",
+    "map.fltStory": "Fated",
+    "map.fltLoot": "Treasures",
+    "map.fltFoes": "Foes"
   },
-
-  strings: {
+  "strings": {
     "doc.title": "Mortal's Journey to Immortality · Yellow Maple Blood Trial — 3D Xianxia",
-
     "perf.title": "Performance",
     "perf.fps": "FPS",
     "perf.low1": "1% Low",
@@ -408,7 +365,6 @@ export default {
     "perf.sysOn": "Metrics: Compact [F3]",
     "perf.sysFull": "Metrics: Detailed [F3]",
     "perf.sysOff": "Metrics: Hidden [F3]",
-
     "school.0": "Azure Bamboo Sword",
     "school.1": "Golden Thunder Master",
     "school.2": "Qianlan Frost Soul",
@@ -422,7 +378,6 @@ export default {
     "film.0": "AgX Donghua",
     "film.1": "Ink Wash",
     "film.2": "Classic ACES",
-
     "styleRank.0.kanji": "D",
     "styleRank.0.title": "Mortal Spark",
     "styleRank.0.bonus": "Build Combo",
@@ -438,7 +393,6 @@ export default {
     "styleRank.4.kanji": "S",
     "styleRank.4.title": "Peerless Dao",
     "styleRank.4.bonus": "Crit +16%",
-
     "boss.1.seal": "BLOOD",
     "boss.1.sub": "Western Blood Battlefield · Demonic Miasma",
     "boss.1.name": "Ink-Blood Flood Dragon King",
@@ -455,7 +409,6 @@ export default {
     "boss.4.sub": "Nine-Heavens Sword Peak · Primordial Roar",
     "boss.4.name": "Primordial Thunder Dragon",
     "boss.4.en": "PRIMORDIAL THUNDER DRAGON",
-
     "pill.0": "Vitality Pill",
     "pill.1": "Foundation Pill",
     "pill.2": "Fury Elixir",
@@ -510,7 +463,6 @@ export default {
     "aura.hint.3": "Slay a Sovereign",
     "aura.equipped": "✦ Equipped",
     "aura.clickEquip": "Equip",
-
     "nangong.0.quote": "\"Junior Brother Han, the Blood Forbidden miasma grows fierce. I awaited you at Taiji Altar—take these Masked Moon pills and Spirit Stones, and stay vigilant.\"",
     "nangong.0.req": "Requirement: First meeting at Taiji Altar",
     "nangong.0.reward": "Gift: Spirit Stones +25 · Herbs +2 · Vitality Pill ×1",
@@ -527,7 +479,6 @@ export default {
     "nangong.3.req": "✦ All Masked Moon Fates Completed",
     "nangong.3.reward": "Taiji Altar 2.5× Meditation · Silver Moon Ally Active",
     "nangong.3.btn": "✦ Fate Fulfilled",
-
     "enemy.1": "Gold-Back Mantis",
     "enemy.2": "Blood Fiend",
     "enemy.3": "Nether Wraith",
@@ -536,7 +487,6 @@ export default {
     "enemy.6": "Blood-Flame Devil",
     "enemy.7": "Thunder Dragon",
     "enemy.fallback": "Fiend",
-
     "realm.0.seal": "Qi",
     "realm.0.name": "Qi Cond. I",
     "realm.0.en": "Qi Condensation I",
@@ -567,13 +517,11 @@ export default {
     "realm.9.seal": "Deity",
     "realm.9.name": "Ascended",
     "realm.9.en": "Immortal Ascension",
-
     "quest.0": "Gather Millennial Herbs & slay demons to build Cultivation",
     "quest.1": "Meditate [C] on Taiji Altar or hunt demons, then Breakthrough [B]",
     "quest.2": "Fly [F] to floating peaks & slay the Ink-Blood Dragon in the west",
     "quest.3": "Ripen herbs with Bottle [3] to reach Nascent Soul & face Ascension",
     "quest.4": "Immortal Ascension complete! Roam freely or challenge the Sovereigns",
-
     "zone.0": "Yellow Maple Valley",
     "zone.1": "Xu Tian Frost Palace",
     "zone.2": "Fallen Demon Abyss",
@@ -599,7 +547,6 @@ export default {
     "bgm.3": "Storming",
     "bgm.4": "Sword Tomb",
     "bgm.5": "Sword Duel",
-
     "notice.1": "✦ Breakthrough! Ascended to [{realm}] ✦",
     "notice.2": "⚡ Heavenly Tribulation! Dodge lightning rings or cast Shield [4] ⚡",
     "notice.3": "🌿 Millennial Spirit Herb gathered! XP +{val}",
@@ -644,7 +591,6 @@ export default {
     "notice.38": "🔥 Furnace Refined! Obtained [{mat}]!",
     "notice.39": "Xu Tian Cauldron Slam! AoE 65% Posture Break (Lv {val})!",
     "notice.40": "Magnetic Light Deployed! Projectiles reflected & slowed (Lv {val})!",
-
     "title.savePill": "✦ Pavilion Save: {realm} · {stones} Stones · Realms {cleared}/3",
     "title.continue": "Continue Cultivation",
     "title.start": "Enter Cultivation",
@@ -672,7 +618,6 @@ export default {
     "map.lm.westLey": "West Leyline",
     "map.lm.eastLey": "East Leyline",
     "map.lm.exit": "Return Portal",
-
     "cinema.opening.tag": "BLOODSHOT PATH-TRACED · OPENING",
     "cinema.opening.title": "Yellow Maple Blood Trial",
     "cinema.opening.sub": "Xu Tian Cauldron anchors the altar, Azure Bamboo Swords guard the Dao",
@@ -682,7 +627,6 @@ export default {
     "cinema.sovereign.tag": "BLOODSHOT PATH-TRACED · SOVEREIGN",
     "cinema.sovereign.title": "Secret-Realm Sovereign",
     "cinema.sovereign.sub": "Crimson-gold blade arcs cleave the miasma as ancient relics resonate",
-
     "pav.elderGreet": "🏮 Master Li Huayuan: Han Li, both alchemy cauldron and forge are lit—refine freely!",
     "pav.schoolSwitched": "☯ Switched to [{school}] and auto-saved!",
     "pav.qualitySwitched": "⚡ Graphics Quality set to [{quality}]",
@@ -708,7 +652,6 @@ export default {
     "pav.schoolPick": "Switch",
     "pav.silverOn": "✦ Awakened · Fires lunar spirit bolts",
     "pav.silverOff": "Dormant (Talk to Nangong Wan or reach Qi Peak)",
-
     "hud.xpMax": "PEAK MAX",
     "hud.buffFury": "Fury {sec}s",
     "hud.interactNangong": "🌸 [G] Converse with [Nangong Wan]",
@@ -719,7 +662,7 @@ export default {
     "hud.skyNoon": "Clear",
     "hud.skyDusk": "Maple Dusk",
     "hud.skyNight": "Frost Moon",
-    "hud.skyMood": "{mood} · Chests {chests}/8",
+    "hud.skyMood": "{mood} · Chests {chests}/16",
     "hud.altarLey": "✦ Twin Leylines · HP/Qi Regen 2.2×",
     "hud.altarTaiji": "Taiji Altar · Meditation 2.5×",
     "hud.bossPostureExec": "✦ BROKEN [E] EXECUTE!",
@@ -759,7 +702,6 @@ export default {
     "hud.endStatScore": "Dao Score",
     "hud.endStatSlain": "Demons Slain",
     "hud.endStatParryExec": "Parry / Exec",
-
     "vfx.crit": "CRIT {v}!",
     "vfx.frost": "❄ SHATTER {v}",
     "vfx.chain": "⚡ CHAIN {v}",
@@ -789,7 +731,6 @@ export default {
     "vfx.parryPrompt": "[Q] PARRY",
     "vfx.tagStaggered": "✦ BROKEN ",
     "vfx.demoWhisper": "Master, I sense ancient spiritual fluctuations ahead!",
-
     "vrm.default.han_li": "CC0 VRoid Han Li",
     "vrm.default.blood_cult": "CC0 VRoid Fiend",
     "vrm.default.wraith": "CC0 VRoid Wraith",
@@ -799,7 +740,6 @@ export default {
     "vrm.restoring": "Restoring {name} ...",
     "vrm.restored": "✦ Restored default: {name}",
     "vrm.restoreFail": "Restore failed: {err}",
-
     "p2p.defaultMe": "Han Li",
     "p2p.defaultPeer": "Tiannan Rival",
     "p2p.defaultJoiner": "Daoist Nangong",
@@ -836,7 +776,6 @@ export default {
     "p2p.decodeFail": "Decode failed: {err}",
     "p2p.applyFail": "Apply failed: {err}",
     "p2p.autoJoinFail": "Auto-join failed: {err}",
-
     "story.volKanji.0": "I",
     "story.volKanji.1": "II",
     "story.volKanji.2": "III",
@@ -901,30 +840,28 @@ export default {
     "story.castLockedRole": "Unlocks as story progresses",
     "story.castHint": "Click an unlocked character scroll to inspect their full portrait and lore.",
     "story.slipFoundWhisper": "Collected Ancient Jade Slip {title}! Recorded in Chronicle [N].",
-
-    "obj.dungeonDone": "Sovereign slain! Use the southeast Return Portal to advance the story",
+    "obj.dungeonDone": "Dungeon Sovereign defeated! Exit via the southeast portal or [M] Map",
     "obj.dungeonBoss": "Confront Sovereign [{boss}] and claim the ancient relic!",
     "obj.dungeonWave": "Clear Wave {wave}/3 and press north toward the Sovereign Dais",
-    "obj.ascended": "Immortal Ascension reached! Roam freely, collect all Jade Slips, or replay volumes",
+    "obj.ascended": "Immortal Ascension Perfected! Roam both realms, collect all 16 Jade Slips, or replay the 7-Volume Epic",
     "obj.v1.nangong": "Visit Nangong Wan [G] at Taiji Altar, gather herbs & slay demons",
     "obj.v1.break": "Cultivation full! Press [B] to attempt Foundation Breakthrough",
     "obj.v1.boss": "Slay [Ink-Blood Dragon] in Western Blood Ground or reach Foundation",
-    "obj.v1.return": "Return to Taiji Altar to consult Nangong Wan about Xu Tian",
+    "obj.v1.return": "Return to Taiji Altar to discuss Tiannan's crisis with Nangong Wan",
     "obj.v2.enter": "Enter NE [Xu Tian Frost Palace] to claim Qianlan Ice Flame",
     "obj.v2.next": "Silver Moon awakened—head to Fallen Demon Abyss",
     "obj.v3.enter": "Enter SW [Fallen Demon Abyss] to claim Xu Tian Cauldron",
     "obj.v3.next": "Cauldron claimed—visit Master Li to unlock Nine-Heavens Sword Tomb",
-    "obj.v4.enter": "Enter NW [Nine-Heavens Sword Tomb] for Warding Thunder Orb",
-    "obj.v4.next": "All 3 Relics gathered! Return to Taiji Altar for the Spirit Realm Vow",
+    "obj.v4.enter": "Enter [Xu Tian Frost Palace], shatter 3 Seals & claim Qianlan Ice Flame",
+    "obj.v4.next": "Silver Moon awakened! Depart for Fallen Demon Abyss",
     "obj.v5.break": "Press [B] to survive Nine-Heavens Tribulation and Ascend!",
     "obj.v5.meditate": "Meditate [C] at Taiji Altar to reach Deity Transformation",
-
     "npc.elder.title": "Master Li Huayuan · {vol} Guidance",
     "npc.elder.v1": "Han Li, the Blood Forbidden Ground is deadly. Refine your Millennial Herbs into Vitality and Foundation Pills in my Pavilion, and temper your Azure Bamboo Swords before facing the Ink-Blood Dragon!",
-    "npc.elder.v2": "Cold mist rises from the northeast Xu Tian rift! Xuan Gu's remnant soul guards the Qianlan Ice Flame within—bring pills and Vajra Shield.",
-    "npc.elder.v3": "You even slew Xuan Gu and awakened Silver Moon! Demonic aura erupts from the southwest Fallen Demon Abyss—retrieve the Xu Tian Cauldron to double your alchemy!",
-    "npc.elder.v4": "With the Cauldron and Wind-Thunder Wings mastered, you amaze even me! Claim the Warding Thunder Orb in the northwest Sword Tomb to halve Ascension Tribulation damage!",
-    "npc.elder.v5": "All three relics united and 72 swords honed! You are my proudest disciple. Go shatter the Nine-Heavens Tribulation—Yellow Maple Valley is forever your root!",
+    "npc.elder.v2": "The Six Devil Sects have breached Yue's borders! The northern Ancient Portal Ruins hide a spatial gate to the [Starry Sea] — go now while I hold the rear!",
+    "npc.elder.v3": "So you crossed safely to the Starry Sea and met Zi Ling! Patriarch Jiyin and Six-Paths are ruthless — refine your pills and artifacts carefully.",
+    "npc.elder.v4": "Xu Tian Frost Palace opens once every three centuries! Shatter all three Spirit Seals inside first to weaken Xuan Gu's ice barrier!",
+    "npc.elder.v5": "You vanquished Xuan Gu and awakened Silver Moon! Demon qi surges in the southwest Fallen Demon Abyss — recover the Xu Tian Cauldron!",
     "npc.elder.actPavTag": "SHOP",
     "npc.elder.actPavLbl": "Enter Cultivation Pavilion",
     "npc.elder.actPavSub": "Alchemy · Forge · Schools & Visuals",
@@ -953,335 +890,1023 @@ export default {
     "npc.nangong.closeTag": "EXIT",
     "npc.nangong.closeLbl": "Bid Farewell",
     "npc.nangong.closeSub": "Return to Taiji Altar",
+    "res.stones": "Stones",
+    "settings.titleBtn": "⚙ Settings",
+    "settings.drawerBtn": "Settings [O]",
+    "settings.heading": "AAA Engine Settings",
+    "settings.sub": "Render Pipeline · Spatial 3D Audio · Keybinds & Gamepad · Modules & Packs",
+    "settings.resetAll": "Reset Defaults",
+    "settings.done": "Save & Close",
+    "settings.tab.graphics": "Graphics",
+    "settings.tab.audio": "3D Audio",
+    "settings.tab.controls": "Controls",
+    "settings.tab.access": "Accessibility",
+    "settings.tab.modules": "Modules & Packs",
+    "settings.gfx.quality": "Quality Preset",
+    "settings.gfx.scale": "Render Resolution Scale",
+    "settings.gfx.shadows": "Real-Time Sun Shadows",
+    "settings.gfx.shadowRes": "Shadow Map Resolution",
+    "settings.gfx.outlines": "Donghua Ink Outlines",
+    "settings.gfx.bloom": "HDR Sword Aura Bloom",
+    "settings.gfx.film": "Film Stock Color Grade",
+    "settings.gfx.perf": "FPS Performance HUD",
+    "settings.perf.compact": "Compact",
+    "settings.perf.detailed": "Expanded",
+    "settings.perf.hidden": "Hidden",
+    "settings.aud.mute": "Mute All Audio",
+    "settings.aud.spatial": "3D Spatial HRTF Audio",
+    "settings.aud.master": "Master Volume",
+    "settings.aud.bgm": "Music Volume (BGM)",
+    "settings.aud.sfx": "Combat SFX Volume",
+    "settings.aud.amb": "Valley Ambience",
+    "settings.ctrl.gpWait": "Gamepad: Not detected (plug in Xbox / PlayStation controller to enable)",
+    "settings.ctrl.gpConnected": "Gamepad Connected: {name}",
+    "settings.ctrl.gpEnable": "Enable Gamepad",
+    "settings.ctrl.mouseSens": "Mouse Look Sensitivity",
+    "settings.ctrl.touchSens": "Touch Camera Sensitivity",
+    "settings.ctrl.invertY": "Invert Vertical Look (Y)",
+    "settings.ctrl.rebindHint": "Click any action button, then press a new key to rebind",
+    "settings.ctrl.resetKeys": "Reset Keybinds",
+    "settings.ctrl.pressKey": "Press Key...",
+    "settings.acc.uiScale": "UI Text Scale",
+    "settings.acc.dmgNum": "Show 3D Floating Damage Numbers",
+    "settings.acc.reducedShake": "Reduced Camera Shake",
+    "settings.acc.hcTele": "High-Contrast Telegraphs",
+    "settings.mod.subsystems": "Subsystems",
+    "settings.mod.zones": "Zones",
+    "settings.mod.bosses": "Sovereigns",
+    "settings.mod.artifacts": "Artifacts",
+    "settings.mod.recipes": "Recipes",
+    "settings.mod.rigs": "VRM Rigs",
+    "settings.mod.packs": "Content Packs",
+    "settings.mod.packTitle": "Runtime Content Pack / Mod Manifest (JSON)",
+    "settings.mod.sample": "Load Sample Pack",
+    "settings.mod.load": "Register Content Pack",
+    "settings.mod.loadedOk": "✦ Registered pack: {name}",
+    "settings.mod.noPacks": "No runtime content packs loaded yet (paste JSON above or call window.FanrenModAPI)",
+    "settings.mod.unload": "Unload",
+    "keybind.forward": "Move Forward",
+    "keybind.back": "Move Back",
+    "keybind.left": "Strafe Left",
+    "keybind.right": "Strafe Right",
+    "keybind.jump": "Jump / Ascend",
+    "keybind.descend": "Descend Flight",
+    "keybind.dash": "Thunder Blink Dash",
+    "keybind.heavy": "Heavy Sword Cleave",
+    "keybind.parry": "Sword Parry",
+    "keybind.execute": "72-Blade Execution",
+    "keybind.lockToggle": "Target Lock-On",
+    "keybind.skillArray": "Great Geng Sword Array",
+    "keybind.skillThunder": "Warding Golden Thunder",
+    "keybind.skillBottle": "Heaven-Palm Elixir",
+    "keybind.skillShield": "Vajra Golden Shield",
+    "keybind.skillCauldron": "Xu Tian Cauldron Slam",
+    "keybind.skillMagnet": "Magnetic Spirit Light",
+    "keybind.flight": "Toggle Flight",
+    "keybind.wings": "Deploy Wind-Thunder Wings",
+    "keybind.meditate": "Meditate",
+    "keybind.breakthrough": "Realm Breakthrough",
+    "keybind.interact": "Interact / Talk",
+    "keybind.map": "World Map",
+    "keybind.pavilion": "Cultivation Pavilion",
+    "keybind.chronicle": "Story Chronicle",
+    "keybind.settings": "Engine Settings",
+    "saves.titleBtn": "💾 Saves",
+    "saves.drawerBtn": "Save Slots",
+    "saves.heading": "Jade Slips · Multi-Slot Saves",
+    "saves.sub": "3 independent cultivation slots + Auto-Save, with JSON backup export and import",
+    "saves.done": "Close",
+    "saves.slot.auto": "Auto-Save Slot",
+    "saves.slot.named": "Cultivation Slot {num}",
+    "saves.activeBadge": "ACTIVE",
+    "saves.playtime": "Playtime",
+    "saves.empty": "Empty Jade Slip (No saved progress)",
+    "saves.btn.save": "Overwrite",
+    "saves.btn.load": "Load",
+    "saves.btn.export": "Export JSON",
+    "saves.btn.import": "Import JSON",
+    "saves.btn.delete": "Delete",
+    "saves.savedOk": "✦ Saved to {slot}!",
+    "saves.exportedOk": "✦ Exported JSON save backup!",
+    "saves.importedOk": "✦ Imported save slip successfully!",
+    "saves.deletedOk": "Deleted save slot.",
+    "tele.parry": "PARRY WINDOW · Press [{key}] to Deflect!",
+    "tele.unblockable": "UNBLOCKABLE · Press [{key}] to Thunder Blink!",
+    "tele.aoeDefault": "Sovereign Domain",
+    "tele.aoe": "{pattern} Incoming · Press [{key}] to Evade!",
+    "tele.stagger": "✦ POSTURE BROKEN · Press [{key}] for 72-Blade Execution!",
+    "bossPat.2": "Qianlan Glacial Prison",
+    "bossPat.3": "Abyssal Flame Meteor",
+    "bossPat.4": "Nine-Heavens Thunder Sweep",
+    "bossPat.5": "Ink-Blood Miasma Surge",
+    "boss.5.seal": "SIX",
+    "boss.5.sub": "Six-Paths Grandmaster Scion · Violet Devil Thunder",
+    "boss.5.name": "Six-Paths Scion · Wen Tianren",
+    "boss.5.en": "WEN TIANREN · SIX-PATHS SCION",
+    "boss.6.seal": "YIN",
+    "boss.6.sub": "Starry Sea Devil Patriarch · Corpse-Flame Terror",
+    "boss.6.name": "Devil Patriarch · Jiyin",
+    "boss.6.en": "JIYIN PATRIARCH · GHOST-FLAME LORD",
+    "enemy.8": "Wen Tianren",
+    "enemy.9": "Patriarch Jiyin",
+    "zone.5": "Starry Sea · Star City",
+    "zone.en.5": "Scattered Star Seas",
+    "zone.full.5": "Starry Sea · Heavenly Star City",
+    "zone.tag.5": "Outer Sea Isles",
+    "notice.42": "Ancient Lore Stele deciphered! Recorded in Cultivation Chronicle [N]!",
+    "notice.43": "Spirit Shrine Blessing! +15% Attack & rapid HP/Qi recovery for 45s!",
+    "notice.44": "Dungeon Spirit Seal shattered ({val} / 3)! The Sovereign's ward trembles!",
+    "notice.45": "Sky-Flight Wind Ring cleared ({val} / 7)! Wind-Thunder Wings surge!",
+    "notice.46": "Waypoint Stele resonated — fast-traveled to [{zone}]!",
+    "notice.47": "Starry Sea rival [{boss}] bars your path! Prepare for battle!",
+    "map.lm.seven": "Seven Mysteries Glen",
+    "map.lm.ruins": "Ancient Portal Ruins",
+    "map.lm.spire": "Heavenly Star Spire",
+    "map.lm.ghost": "East Ghost Isle",
+    "map.lm.reef": "West Starfall Reef",
+    "map.lm.seagate": "North Xu Tian Gate",
+    "map.lm.harbor": "Kuixing Harbor",
+    "map.explore": "Explored {pct}%",
+    "map.clickTravel": "Click to Fast-Travel",
+    "map.wpStrip": "Waypoint Steles:",
+    "map.fltAll": "All",
+    "map.fltWp": "Waypoints",
+    "map.fltStory": "Fated",
+    "map.fltLoot": "Treasures",
+    "map.fltFoes": "Foes",
+    "region.0": "Taiji Spirit Altar",
+    "region.1": "Bamboo Spirit Lake",
+    "region.2": "Yellow Maple Pavilion",
+    "region.3": "Blood Forbidden Ridge",
+    "region.4": "Seven Mysteries Glen",
+    "region.5": "Ancient Teleportation Ruins",
+    "region.6": "Floating Sky Isles",
+    "region.7": "Heavenly Star City",
+    "region.8": "East Ghost Isle",
+    "region.9": "West Starfall Reef",
+    "region.10": "North Xu Tian Sea Gate",
+    "region.11": "Kuixing Harbor",
+    "region.12": "Xu Tian Frost Palace",
+    "region.13": "Fallen Demon Abyss",
+    "region.14": "Nine-Heavens Sword Tomb",
+    "region.15": "Tiannan Duel Arena",
+    "region.sub.0": "Valley Leyline Heart · Yin-Yang Spirit Altar",
+    "region.sub.1": "Millennial Herb Glen · Emerald Spirit Waters",
+    "region.sub.2": "Alchemy & Forge Pavilion · Core Elder Sanctuary",
+    "region.sub.3": "Western Crimson Wastes · Ink-Blood Dragon Lair",
+    "region.sub.4": "Li Feiyu's Monument · Mortal Origins",
+    "region.sub.5": "Ancient Starry Sea Gate · Planar Rift Node",
+    "region.sub.6": "Seven Cloud Peaks · Wind-Ring Flight Trial",
+    "region.sub.7": "Starry Sea Capital · Star Palace & Miaoyin Pavilion",
+    "region.sub.8": "Nether Mist Reef · Yuan Yao's Soul Altar",
+    "region.sub.9": "Anti-Star Coalition Outpost · Jiyin's Corpse Flame",
+    "region.sub.10": "Opens Once Every 300 Years · Gate to Xu Tian",
+    "region.sub.11": "Outer Sea Ancient Wharf · Guarded by Qu Hun",
+    "region.sub.12": "Ice & Fire Twin-Wing Sanctum · Xuan Gu's Trap",
+    "region.sub.13": "Lava Chasm & Crashed Ancient Sky-Ark · Devil Monarch",
+    "region.sub.14": "Terraced Sword Canyon · Cloud-Summit Thunder Altar",
+    "region.sub.15": "Sky Bagua Platform · P2P Immortal Duel",
+    "wp.altar": "Taiji Altar Stele",
+    "wp.pagoda": "Maple Pavilion Stele",
+    "wp.lake": "Bamboo Lake Stele",
+    "wp.blood": "Blood Ridge Stele",
+    "wp.seven": "Seven Mysteries Stele",
+    "wp.ruins": "Ancient Ruins Stele",
+    "wp.spire": "Star Spire Stele",
+    "wp.ghost": "Ghost Isle Stele",
+    "wp.reef": "Starfall Reef Stele",
+    "wp.seagate": "Xu Tian Gate Stele",
+    "wp.harbor": "Kuixing Harbor Stele",
+    "wp.frost": "Frost Palace Gate",
+    "wp.abyss": "Demon Abyss Gate",
+    "wp.tomb": "Sword Tomb Gate",
+    "hud.buffShrine": "Spirit Shrine {sec}s",
+    "hud.regionNew": "New Region Discovered",
+    "hud.sealsActive": "Dungeon Spirit Seals: {done} / 3 Broken",
+    "hud.sealsClear": "All 3 Seals Broken · Sovereign Shield Shattered!",
+    "hud.interactZiling": "[G] Speak with [Fairy Zi Ling] · Miaoyin Pavilion",
+    "hud.interactYuanyao": "[G] Consult [Yuan Yao] · Nether Soul Array",
+    "hud.interactQuhun": "[G] Inspect Blood Puppet [Qu Hun] · Guard Seal",
+    "hud.interactJiyin": "[G] Confront [Patriarch Jiyin] · Starfall Reef",
+    "hud.interactLifeiyu": "[G] Pay Respects at [Li Feiyu Monument]",
+    "hud.interactStele": "[G] Decipher [Ancient Lore Stele]",
+    "hud.interactShrine": "[G] Activate [Ancient Spirit Shrine] · 45s Blessing",
+    "hud.interactSeal": "[G] Shatter [Dungeon Spirit Seal]",
+    "story.volKanji.5": "VI",
+    "story.volKanji.6": "VII",
+    "story.volBadge.6": "Vol. VI",
+    "story.volBadge.7": "Vol. VII",
+    "story.sqDone.lifeiyu": "\"Use my name Li Feiyu to shake the world!\" — Unlocked [Ambush Strike]: +25% first-hit DMG & +10% Crit vs full-HP foes!",
+    "story.sqDone.quhun": "Blood-Refined Puppet Qu Hun empowered! Unlocked [Puppet Guard]: intercepts lethal damage once every 60s!",
+    "story.sqDone.ziling": "Zi Ling grants the Miaoyin Jade Token! Unlocked [Miaoyin Trade]: permanent -25% Spirit Stone cost in Alchemy & Forge!",
+    "story.sqDone.yuanyao": "Yuan Yao imparts Nether Ghost-Flame tempering! Unlocked [Ghost Flame]: +18% Posture Break on all attacks!",
+    "story.sqDone.jiyinTruce": "Patriarch Jiyin tosses a Cold-Jade Corpse Talisman — Unlocked [Jiyin Talisman]: -15% damage taken inside Secret Realms!",
+    "story.bondMax.nangong": "Nangong Wan & Han Li seal their Spirit Realm vow at Taiji Altar — [Masked Moon Bond] reached Max Lv 3!",
+    "story.bondMax.ziling": "Zi Ling raises a farewell cup atop Star City — [Miaoyin Bond] reached Max Lv 3!",
+    "chron.sqDone": "Completed",
+    "chron.sqActive": "Active",
+    "chron.sqTravel": "Fast-Travel",
+    "chron.bondVisit": "Visit",
+    "chron.stelesHdr": "Twelve Ancient Lore Steles",
+    "chron.steleLockedTitle": "Unread Stele · #{n}",
+    "chron.steleLockedBody": "Explore [{loc}] and press [G] at the ancient stele to decipher this inscription.",
+    "obj.dungeonSeals": "Shatter 3 Spirit Seals ({broken}/3) to break boss ward · Wave {wave}/3",
+    "obj.v2.gate": "Reach the northern [Ancient Portal Ruins] or open [M] Map to cross to Starry Sea",
+    "obj.v2.arrived": "Arrived in the Starry Sea! Step into Heavenly Star City",
+    "obj.v3.toStarry": "Open [M] Map or use the northern Ancient Gate to reach [Starry Sea]",
+    "obj.v3.ziling": "Meet [Fairy Zi Ling] at the center of Heavenly Star City [G]",
+    "obj.v3.wen": "Defeat Six-Paths Scion [Wen Tianren] to save Miaoyin Pavilion",
+    "obj.v3.gate": "Head north to [Xu Tian Sea Gate] to enter Frost Palace",
+    "obj.v5.enter": "Enter southwest [Fallen Demon Abyss], shatter 3 Seals & claim Xu Tian Cauldron",
+    "obj.v5.next": "Demon Abyss quelled! Visit Master Li Huayuan at Yellow Maple Pavilion",
+    "obj.v6.enter": "Enter northwest [Nine-Heavens Sword Tomb] & claim Warding Thunder Orb",
+    "obj.v6.next": "All 3 Relics united! Return to Taiji Altar for the Spirit Realm Vow",
+    "obj.v7.break": "Press [B] to brave the Nine-Heavens Tribulation and Ascend!",
+    "obj.v7.meditate": "Meditate at Taiji Altar [C] to prepare for Immortal Ascension",
+    "npc.elder.v6": "With the Cauldron and Wind-Thunder Wings evolved, even I am astounded! Claim the Warding Thunder Orb in the northwest Sword Tomb!",
+    "npc.elder.v7": "All three primordial relics united and renowned across two realms! Ascend boldly, Han Li — Yellow Maple Valley will always be your root!",
+    "npc.elder.actStarTag": "SEA",
+    "npc.elder.actStarLbl": "Cross Ancient Gate to [Starry Sea]",
+    "npc.elder.actStarSub": "Fast-travel directly to Heavenly Star City Archipelago",
+    "npc.nangong.bondTag": "VOW",
+    "npc.nangong.bondLbl": "Seal the Spirit Realm Reunion Vow (Max Bond)",
+    "npc.nangong.bondSub": "Nangong Wan Bond Lv 3 · Stones +50 · Foundation Pill x1",
+    "npc.ziling.title": "Fairy Zi Ling · Miaoyin Pavilion",
+    "npc.ziling.q0": "Brother Han, welcome to Heavenly Star City! With the Anti-Star Coalition and Jiyin Island closing in, ally with Miaoyin Pavilion and accept our VIP Trade Token!",
+    "npc.ziling.q1": "Our trade routes are yours! Yet Six-Paths Scion Wen Tianren prowls outside the spire — dare you face him and break his arrogance?",
+    "npc.ziling.q2": "Wen Tianren has fled in disgrace and all Star City honors your blade! Whether in Tiannan or the Spirit Realm, tea always awaits you here.",
+    "npc.ziling.sqTag": "PACT",
+    "npc.ziling.sqLbl": "Forge the [Miaoyin Alliance] Trade Pact",
+    "npc.ziling.sqSub": "Unlock [Miaoyin Trade]: -25% Spirit Stone costs · Stones +55",
+    "npc.ziling.wenTag": "DUEL",
+    "npc.ziling.wenLbl": "Challenge Six-Paths Scion [Wen Tianren]",
+    "npc.ziling.wenSub": "Summon Rival Boss Wen Tianren in Starry Sea (Advances Vol. III!)",
+    "npc.ziling.bondTag": "TEA",
+    "npc.ziling.bondLbl": "Share Starry Sea Aspirations with Zi Ling (Max Bond)",
+    "npc.ziling.bondSub": "Zi Ling Bond Lv 3 · Stones +60 · Foundation Pill x1",
+    "npc.ziling.pavLbl": "Use Miaoyin Alchemy & Forge Pavilion",
+    "npc.ziling.pavSub": "Open Pavilion (-25% Spirit Stone discount once allied)",
+    "npc.yuanyao.title": "Yuan Yao · East Ghost Isle Altar",
+    "npc.yuanyao.q0": "Brother Han, your timing is heaven-sent! This ancient Ghost-Spirit Array trembles with nether backlash — lend your Evil-Warding bamboo lightning to stabilize it, and I will teach you Ghost-Flame Posture Tempering!",
+    "npc.yuanyao.q1": "Thanks to your Golden Lightning, the Nether Array stands firm! Should we meet again in Xu Tian or the Spirit Realm, I shall repay this debt.",
+    "npc.yuanyao.sqTag": "FLAME",
+    "npc.yuanyao.sqLbl": "Stabilize the [Nether Ghost Array] with Bamboo Thunder",
+    "npc.yuanyao.sqSub": "Unlock [Ghost Flame]: +18% Posture Break on all attacks · Stones +50",
+    "npc.quhun.title": "Qu Hun · Blood-Refined Spirit Puppet",
+    "npc.quhun.q0": "(The iron-framed puppet kneels in silence, a crimson fiend core pulsing within its dantian, awaiting your Great Development Art resonance to reforge its guardian seal.)",
+    "npc.quhun.q1": "(Qu Hun stands watch without a word. Whenever a fatal blow strikes, its tempered body intercepts death in your stead!)",
+    "npc.quhun.sqTag": "SEAL",
+    "npc.quhun.sqLbl": "Reforge [Blood Puppet Qu Hun] Guardian Resonance",
+    "npc.quhun.sqSub": "Unlock [Puppet Guard]: intercepts fatal damage once per 60s · Stones +40",
+    "npc.lifeiyu.title": "Li Feiyu Monument · Seven Mysteries Glen",
+    "npc.lifeiyu.q0": "(A weathered saber rests before a stone reading 'Li Feiyu of Seven Mysteries'. His laughter echoes on the breeze: 'Carry my name across the immortal realms, Han Li!')",
+    "npc.lifeiyu.q1": "(Mountain wind sweeps past the monument. Walking Tiannan and the Starry Sea under Li Feiyu's name, his fearless ambush strike lives on in your sword heart.)",
+    "npc.lifeiyu.sqTag": "OATH",
+    "npc.lifeiyu.sqLbl": "Pour Spirit Wine & Honor [In Li Feiyu's Name]",
+    "npc.lifeiyu.sqSub": "Unlock [Ambush Strike]: +25% first-hit DMG & +10% Crit vs full-HP foes",
+    "npc.jiyin.title": "Patriarch Jiyin · West Starfall Reef",
+    "npc.jiyin.q0": "Hehehe... the little Tiannan sword cultivator hired by Miaoyin! Xu Tian opens soon — swear a temporary truce and scout ahead for me, or taste my Heavenly Corpse Flame!",
+    "npc.jiyin.q1": "Hmph! Not bad for a junior. We settle our scores inside Xu Tian Frost Palace!",
+    "npc.jiyin.truceTag": "PLOT",
+    "npc.jiyin.truceLbl": "\"Feign Compliance · Forge Truce for Cold-Jade Talisman\"",
+    "npc.jiyin.truceSub": "Cautious +2 · Unlock [Jiyin Talisman] -15% Dungeon DMG · Stones +45",
+    "npc.jiyin.fightTag": "SLAY",
+    "npc.jiyin.fightLbl": "\"Enough Schemes! Draw Evil-Warding Blades and Fight!\"",
+    "npc.jiyin.fightSub": "Summon Nascent Boss [Patriarch Jiyin] · Victory grants Sword +2 & Talisman!",
+    "npc.jiyin.rematchLbl": "Challenge [Patriarch Jiyin] to a Rematch!"
   },
-
-  story: {
-    coords: {
-      altar: "Taiji Spirit Altar",
-      nangong: "Nangong Wan",
-      lihuayuan: "Master Li Huayuan",
-      bloodRidge: "Blood Ground · Ink-Blood Dragon",
-      portalFrost: "Xu Tian Frost Palace Rift",
-      portalAbyss: "Fallen Demon Abyss Rift",
-      portalTomb: "Nine-Heavens Sword Tomb Rift",
-      herbGlen: "Millennial Herb Glen",
-      exitPortal: "Return Teleport Array",
+  "story": {
+    "coords": {
+      "altar": "Taiji Spirit Altar",
+      "nangong": "Nangong Wan",
+      "lihuayuan": "Master Li Huayuan",
+      "bloodRidge": "Blood Ground · Ink-Blood Dragon",
+      "portalFrost": "Xu Tian Frost Palace Rift",
+      "portalAbyss": "Fallen Demon Abyss Rift",
+      "portalTomb": "Nine-Heavens Sword Tomb Rift",
+      "herbGlen": "Millennial Herb Glen",
+      "exitPortal": "Return Teleport Array",
+      "sevenMysteries": "Seven Mysteries · Li Feiyu Monument",
+      "quhunOverworld": "Seven Mysteries · Qu Hun",
+      "northernRuins": "Ancient Portal Ruins · Starry Gate",
+      "starryCenter": "Heavenly Star City · Fairy Zi Ling",
+      "starryEast": "East Ghost Isle · Yuan Yao",
+      "starryWest": "West Starfall Reef · Patriarch Jiyin",
+      "starryNorth": "North Xu Tian Sea Gate",
+      "starrySouth": "Kuixing Harbor · Qu Hun"
     },
-    characters: {
-      hanli: {
-        name: "Han Li",
-        title: "Yellow Maple Disciple · Azure Blade Master",
-        faction: "Yellow Maple Valley · Drifting Cloud",
-        treasure: "Heaven-Palm Bottle · Azure Bamboo Swords · Wind-Thunder Wings",
-        seal: "HAN",
-        quote: "\"Cultivation defies Heaven itself. Caution keeps you alive; once you strike, leave no mercy.\"",
-        bio: "Born in a humble village with four false spirit roots, Han Li defied destiny using the mysterious Heaven-Palm Bottle and razor-sharp prudence.",
+    "characters": {
+      "hanli": {
+        "name": "Han Li",
+        "title": "Yellow Maple Disciple · Azure Blade Master",
+        "faction": "Yellow Maple Valley · Drifting Cloud",
+        "treasure": "Heaven-Palm Bottle · Azure Bamboo Swords · Wind-Thunder Wings",
+        "seal": "HAN",
+        "quote": "\"Cultivation defies Heaven itself. Caution keeps you alive; once you strike, leave no mercy.\"",
+        "bio": "Born in a humble village with four false spirit roots, Han Li defied destiny using the mysterious Heaven-Palm Bottle and razor-sharp prudence."
       },
-      nangong: {
-        name: "Nangong Wan",
-        title: "Masked Moon Elder · Pure Maiden Immortal",
-        faction: "Masked Moon Sect",
-        treasure: "Vermilion Bird Ring · Pure Maiden Reincarnation",
-        seal: "WAN",
-        quote: "\"Our Blood Trial meeting lasted mere days, yet across stormy seas that moonlight never faded.\"",
-        bio: "A peerless prodigy of Masked Moon Sect who first met Han Li in the Blood Forbidden Ground and became his sole lifelong Dao Companion.",
+      "nangong": {
+        "name": "Nangong Wan",
+        "title": "Masked Moon Elder · Pure Maiden Immortal",
+        "faction": "Masked Moon Sect",
+        "treasure": "Vermilion Bird Ring · Pure Maiden Reincarnation",
+        "seal": "WAN",
+        "quote": "\"Our Blood Trial meeting lasted mere days, yet across stormy seas that moonlight never faded.\"",
+        "bio": "A peerless prodigy of Masked Moon Sect who first met Han Li in the Blood Forbidden Ground and became his sole lifelong Dao Companion."
       },
-      lihuayuan: {
-        name: "Li Huayuan",
-        title: "Core Formation Master · Pavilion Elder",
-        faction: "Yellow Maple Valley · Core Elder",
-        treasure: "Crimson Essence Iron · Alchemy & Forge Pavilion",
-        seal: "LI",
-        quote: "\"Even I cannot read your deep schemes, boy—but while Yellow Maple is your home, I will shield your path.\"",
-        bio: "Han Li's candid and protective Core Formation mentor in Yellow Maple Valley, well versed in alchemy, forging, and Tiannan lore.",
+      "lihuayuan": {
+        "name": "Li Huayuan",
+        "title": "Core Formation Master · Pavilion Elder",
+        "faction": "Yellow Maple Valley · Core Elder",
+        "treasure": "Crimson Essence Iron · Alchemy & Forge Pavilion",
+        "seal": "LI",
+        "quote": "\"Even I cannot read your deep schemes, boy—but while Yellow Maple is your home, I will shield your path.\"",
+        "bio": "Han Li's candid and protective Core Formation mentor in Yellow Maple Valley, well versed in alchemy, forging, and Tiannan lore."
       },
-      yinyue: {
-        name: "Silver Moon",
-        title: "Skywolf Fox Spirit · Artifact Companion",
-        faction: "Ancient Skywolf Clan · Artifact Spirit",
-        treasure: "Silver Moon Wolf Soul · Xu Tian Secrets",
-        seal: "YUE",
-        quote: "\"Ten thousand years sealed in an ancient relic—I sought only freedom, yet willingly call you Master Han.\"",
-        bio: "A silver-haired wolf-fox spirit awakened from an ancient treasure, deeply knowledgeable of primordial lore and tied to the Demon Abyss.",
+      "yinyue": {
+        "name": "Silver Moon",
+        "title": "Skywolf Fox Spirit · Artifact Companion",
+        "faction": "Ancient Skywolf Clan · Artifact Spirit",
+        "treasure": "Silver Moon Wolf Soul · Xu Tian Secrets",
+        "seal": "YUE",
+        "quote": "\"Ten thousand years sealed in an ancient relic—I sought only freedom, yet willingly call you Master Han.\"",
+        "bio": "A silver-haired wolf-fox spirit awakened from an ancient treasure, deeply knowledgeable of primordial lore and tied to the Demon Abyss."
       },
-      mojiaowang: {
-        name: "Ink-Blood Dragon King",
-        title: "Blood Forbidden Ground · Primordial Fiend",
-        faction: "Blood Forbidden Ground · Demon Clan",
-        treasure: "Primordial Dragon Core · Blood Miasma",
-        seal: "DRG",
-        quote: "\"For centuries I devoured Tiannan's finest prodigies—a mere Qi Condensation mortal dares meet my gaze?\"",
-        bio: "An ancient black flood dragon coiled deep within the Blood Forbidden Ground, feared by generations of trial disciples.",
+      "mojiaowang": {
+        "name": "Ink-Blood Dragon King",
+        "title": "Blood Forbidden Ground · Primordial Fiend",
+        "faction": "Blood Forbidden Ground · Demon Clan",
+        "treasure": "Primordial Dragon Core · Blood Miasma",
+        "seal": "DRG",
+        "quote": "\"For centuries I devoured Tiannan's finest prodigies—a mere Qi Condensation mortal dares meet my gaze?\"",
+        "bio": "An ancient black flood dragon coiled deep within the Blood Forbidden Ground, feared by generations of trial disciples."
       },
-      xuangu: {
-        name: "Xuan Gu Frost Sovereign",
-        title: "Xu Tian Frost Palace · Ancient Schemer",
-        faction: "Scattered Star Seas · Ancient Remnant",
-        treasure: "Qianlan Ice Flame · Nether Soul Fire",
-        seal: "GU",
-        quote: "\"Fools covet Xu Tian's treasures, blind to the mantis behind the cicada—every soul here is my pawn.\"",
-        bio: "The cunning remnant spirit of Old Devil Xuan Gu fused with glacial demonic qi, wielding the legendary Qianlan Ice Flame.",
+      "xuangu": {
+        "name": "Xuan Gu Frost Sovereign",
+        "title": "Xu Tian Frost Palace · Ancient Schemer",
+        "faction": "Scattered Star Seas · Ancient Remnant",
+        "treasure": "Qianlan Ice Flame · Nether Soul Fire",
+        "seal": "GU",
+        "quote": "\"Fools covet Xu Tian's treasures, blind to the mantis behind the cicada—every soul here is my pawn.\"",
+        "bio": "The cunning remnant spirit of Old Devil Xuan Gu fused with glacial demonic qi, wielding the legendary Qianlan Ice Flame."
       },
-      xueyan: {
-        name: "Blood-Flame Demon Monarch",
-        title: "Fallen Demon Abyss · Ancient Spirit-Realm Fiend",
-        faction: "Fallen Demon Abyss · Ancient Devils",
-        treasure: "Blood-Flame Demon Fire · Ancient Fiend Body",
-        seal: "DEV",
-        quote: "\"A mortal realm's leyline thinks it can imprison me forever? Today Blood-Flame burns a gate back to the Spirit Realm!\"",
-        bio: "An ancient fiend from the Spirit Realm sealed beneath Fallen Demon Valley, coveting the Xu Tian Cauldron and Silver Moon's soul.",
+      "xueyan": {
+        "name": "Blood-Flame Demon Monarch",
+        "title": "Fallen Demon Abyss · Ancient Spirit-Realm Fiend",
+        "faction": "Fallen Demon Abyss · Ancient Devils",
+        "treasure": "Blood-Flame Demon Fire · Ancient Fiend Body",
+        "seal": "DEV",
+        "quote": "\"A mortal realm's leyline thinks it can imprison me forever? Today Blood-Flame burns a gate back to the Spirit Realm!\"",
+        "bio": "An ancient fiend from the Spirit Realm sealed beneath Fallen Demon Valley, coveting the Xu Tian Cauldron and Silver Moon's soul."
       },
-      leijiao: {
-        name: "Primordial Thunder Dragon",
-        title: "Nine-Heavens Sword Tomb · Tribulation Guardian",
-        faction: "Nine-Heavens Sword Tomb · True Thunder",
-        seal: "THN",
-        treasure: "Evil-Warding Thunder Orb · Nine-Heavens Lightning",
-        quote: "\"A mortal frame dares knock on the Spirit Realm gate? First endure three thousand bolts of my True Thunder!\"",
-        bio: "A primordial thunder dragon spirit guarding the Nine-Heavens Sword Tomb, bearing the Evil-Warding Thunder Orb within its core.",
+      "leijiao": {
+        "name": "Primordial Thunder Dragon",
+        "title": "Nine-Heavens Sword Tomb · Tribulation Guardian",
+        "faction": "Nine-Heavens Sword Tomb · True Thunder",
+        "seal": "THN",
+        "treasure": "Evil-Warding Thunder Orb · Nine-Heavens Lightning",
+        "quote": "\"A mortal frame dares knock on the Spirit Realm gate? First endure three thousand bolts of my True Thunder!\"",
+        "bio": "A primordial thunder dragon spirit guarding the Nine-Heavens Sword Tomb, bearing the Evil-Warding Thunder Orb within its core."
       },
+      "ziling": {
+        "name": "Fairy Zi Ling",
+        "title": "Miaoyin Sect Master · Starry Sea Beauty",
+        "faction": "Starry Sea · Miaoyin Pavilion",
+        "treasure": "Starlight Violet Silk · Miaoyin Vault",
+        "seal": "ZI",
+        "quote": "\"Across ten thousand sails of the Starry Sea, all admire my face, yet only Brother Han sees my resolve for the Dao.\"",
+        "bio": "Born Wang Ning, master of Miaoyin Pavilion in Heavenly Star City. Stood beside Han Li against Patriarch Jiyin and Wen Tianren."
+      },
+      "yuanyao": {
+        "name": "Yuan Yao",
+        "title": "Kuixing Prodigy · Ghost-Spirit Ally",
+        "faction": "Starry Sea · Kuixing Isle",
+        "treasure": "Nether Ghost Flame · Soul-Restoration Array",
+        "seal": "YAO",
+        "quote": "\"Even if I must enter the Ghost Mist and defy reincarnation, I will bring my Senior Sister's soul home!\"",
+        "bio": "A fiercely loyal and resourceful cultivator from Kuixing Isle who joined Han Li in the Ghost Mist and Xu Tian Palace."
+      },
+      "lifeiyu": {
+        "name": "Li Feiyu",
+        "title": "Seven Mysteries Friend · Marrow-Shattering Blade",
+        "faction": "Seven Mysteries Sect · Mortal Sworn Brother",
+        "treasure": "Marrow-Drain Pact · Blood-Fury Saber",
+        "seal": "FEI",
+        "quote": "\"Han Li, when you stride across the immortal realms, carry my name 'Li Feiyu' far and wide — let my life echo forever!\"",
+        "bio": "Han Li's dearest mortal friend from Seven Mysteries Sect. Whenever facing peril across realms, Han Li proudly borrows his name."
+      },
+      "quhun": {
+        "name": "Qu Hun",
+        "title": "Blood-Refined Puppet · Fiend-Core Guardian",
+        "faction": "Han Li's Bound Spirit Puppet",
+        "treasure": "Fiend-Beast Core · Dark-Iron Frame",
+        "seal": "HUN",
+        "quote": "\"Silent and unyielding, bound only to the master's will — stepping first into every lethal storm.\"",
+        "bio": "Refined via the Great Development Art and a Fiend Core into a tireless guardian puppet that shielded Han Li from countless ambushes."
+      },
+      "wentianren": {
+        "name": "Wen Tianren",
+        "title": "Six-Paths Grandmaster Scion · Devil Prodigy",
+        "faction": "Starry Sea · Anti-Star Coalition",
+        "treasure": "Six-Extremes Devil Art · Violet Pole Flame",
+        "seal": "WEN",
+        "quote": "\"None in the Starry Sea dare cross Six-Paths! Hand over Miaoyin Pavilion and your ancient treasures, Han Li!\"",
+        "bio": "Arrogant chosen heir of the Six-Paths Grandmaster, wielding tyrannical devil flames and coveting both Zi Ling and Xu Tian's relics."
+      },
+      "jiyin": {
+        "name": "Patriarch Jiyin",
+        "title": "Jiyin Island Lord · Corpse-Flame Devil",
+        "faction": "Starry Sea · Jiyin Island",
+        "treasure": "Heavenly Corpse Flame · Profound Yin Scripture",
+        "seal": "YIN",
+        "quote": "\"Hehehe... do you truly believe a handful of bamboo swords can escape my Heavenly Corpse Flame?\"",
+        "bio": "Infamous Nascent Soul devil patriarch of the Starry Sea who betrayed his own master Xuan Gu and laid deadly snares around Xu Tian."
+      }
     },
-    volumes: [
+    "volumes": [
       {
-        numeral: "Volume I",
-        title: "Blood Forbidden Trial",
-        en: "Act I · Yellow Maple Valley",
-        couplet: ["Azure blades awaken in Maple Mist", "Moonlight meets beneath the Blood Trial"],
-        summary: "Sent by Master Li Huayuan into the Blood Forbidden Ground, Han Li meets Nangong Wan at Taiji Altar, slays the Ink-Blood Dragon, and breaks into Foundation.",
-        awakening: "Foundation Resonance · Xu Tian Frost Palace Unsealed",
+        "numeral": "Volume I",
+        "title": "Yellow Maple Blood Trial",
+        "en": "Act I · Yellow Maple & Blood Trial",
+        "couplet": [
+          "Azure blades awaken in Maple Mist",
+          "Moonlight meets beneath the Blood Trial"
+        ],
+        "summary": "Sent by Master Li Huayuan into the Blood Forbidden Ground, Han Li meets Nangong Wan at Taiji Altar, slays the Ink-Blood Dragon, and breaks into Foundation.",
+        "awakening": "Foundation Resonance · Prelude to Tiannan's Demon War"
       },
       {
-        numeral: "Volume II",
-        title: "Xu Tian Treasure Hunt",
-        en: "Act II · Xu Tian Frost Palace",
-        couplet: ["Xuan Gu schemes in frost-bound halls", "Silver Moon wakes by Qianlan Flame"],
-        summary: "Enter the northeast rift into Xu Tian Frost Palace, shatter Xuan Gu's plots, claim the Qianlan Ice Flame, and awaken artifact spirit Silver Moon.",
-        awakening: "Spirit Beast [Silver Moon] Awakened · Qianlan Ice Flame Resonance",
+        "numeral": "Volume II",
+        "title": "Tiannan Demon War",
+        "en": "Act II · Demon Invasion & Ancient Gate",
+        "couplet": [
+          "Six Devil Banners blaze across Tiannan",
+          "Ancient Star Array cleaves the distant sea"
+        ],
+        "summary": "The Six Devil Sects invade Yue while Master Li Huayuan holds the line. Han Li visits Seven Mysteries Glen and activates the Northern Ancient Gate to flee to the Starry Sea!",
+        "awakening": "Unlocks [Starry Sea · Heavenly Star City] 5-Island Archipelago & Cross-Realm Waypoints"
       },
       {
-        numeral: "Volume III",
-        title: "Fallen Demon Abyss",
-        en: "Act III · Ancient Devil Rift",
-        couplet: ["Blood flames shackle Xu Tian's pride", "Thunder wings cleave the demon tide"],
-        summary: "Follow Silver Moon into Fallen Demon Abyss, vanquish the Blood-Flame Demon Monarch, claim the Xu Tian Cauldron, and evolve Wind-Thunder Wings.",
-        awakening: "Xu Tian Cauldron Resonance · [Wind-Thunder Wings] Lv+1",
+        "numeral": "Volume III",
+        "title": "Starry Sea Storms",
+        "en": "Act III · Starry Sea Storms",
+        "couplet": [
+          "Violet mist meets Miaoyin atop Star City",
+          "Six-Paths devil flame tests true azure steel"
+        ],
+        "summary": "Arrive in Heavenly Star City, ally with Fairy Zi Ling and Yuan Yao, outmaneuver Patriarch Jiyin, and defeat Six-Paths Scion Wen Tianren before the Xu Tian Sea Gate!",
+        "awakening": "Unlocks Zi Ling Trade Pact, Yuan Yao Ghost Flame & Xu Tian Sea Gate"
       },
       {
-        numeral: "Volume IV",
-        title: "Nine-Heavens Tribulation",
-        en: "Act IV · Sword Tomb",
-        couplet: ["Ten thousand blades sleep in true thunder", "Nascent vow seals the Spirit Realm pact"],
-        summary: "March into Nine-Heavens Sword Tomb, subdue the Primordial Thunder Dragon for the Warding Thunder Orb, and seal the Spirit Realm vow with Nangong Wan.",
-        awakening: "[Azure Bamboo Swords] Lv+1 · Tribulation Lightning Ward",
+        "numeral": "Volume IV",
+        "title": "Xu Tian Treasure Hunt",
+        "en": "Act IV · Xu Tian Frost Palace",
+        "couplet": [
+          "Three frost seals mask Xuan Gu's ploy",
+          "Silver Moon wakes by Qianlan Flame"
+        ],
+        "summary": "Shatter the three Spirit Seals inside Xu Tian Frost Palace, break Xuan Gu's century-long scheme, claim the Qianlan Ice Flame, and awaken artifact spirit Silver Moon.",
+        "awakening": "Spirit Beast [Silver Moon] Awakened · Qianlan Ice Flame Resonance"
       },
       {
-        numeral: "Volume V",
-        title: "Immortal Ascension",
-        en: "Act V · Shattering the Void",
-        couplet: ["One mortal blade cleaves Heaven's wrath", "Beyond the veil lies the Immortal Path"],
-        summary: "With all three relics united and Nascent Soul perfected, bid Master Li farewell, brave the Nine-Heavens Tribulation, and ascend to the Spirit Realm!",
-        awakening: "Unlock 3 Unique Ascension Endings & Immortal Titles by Dao Heart",
+        "numeral": "Volume V",
+        "title": "Fallen Demon Abyss",
+        "en": "Act V · Fallen Demon Abyss",
+        "couplet": [
+          "Crashed Sky-Ark seals ancient devil fire",
+          "Thunder wings cleave the abyssal host"
+        ],
+        "summary": "Traverse the crashed Ancient Sky-Ark inside Fallen Demon Abyss, shatter three devil locks, vanquish the Blood-Flame Monarch, claim Xu Tian Cauldron, and evolve Wind-Thunder Wings!",
+        "awakening": "Xu Tian Cauldron Resonance · [Wind-Thunder Wings] Lv+1"
       },
+      {
+        "numeral": "Volume VI",
+        "title": "Nine-Heavens Sword Tomb",
+        "en": "Act VI · Nine-Heavens Sword Tomb",
+        "couplet": [
+          "Terraced sword gorge summons true thunder",
+          "Nascent vow seals the Spirit Realm pact"
+        ],
+        "summary": "Ascend the terraced sword canyon to the Cloud Thunder Altar, shatter the sword seals, subdue the Primordial Thunder Dragon for the Warding Thunder Orb, and vow reunion with Nangong Wan.",
+        "awakening": "[Azure Bamboo Swords] Lv+1 · Tribulation Lightning Ward"
+      },
+      {
+        "numeral": "Volume VII",
+        "title": "Immortal Ascension",
+        "en": "Act VII · Immortal Ascension",
+        "couplet": [
+          "One mortal blade cleaves Heaven's wrath",
+          "Beyond the veil lies the Immortal Path"
+        ],
+        "summary": "With all three relics united and allies across both Tiannan and the Starry Sea, bid Master Li farewell, brave the Nine-Heavens Tribulation, and ascend to the Spirit Realm!",
+        "awakening": "Unlock 5 Unique Ascension Endings including Secret True Ending [Twin Immortals]"
+      }
     ],
-    scenes: {
-      v1_intro: {
-        title: "Yellow Maple Trial · Setting Out",
-        lines: [
+    "sideQuests": [
+      {
+        "title": "In Li Feiyu's Name",
+        "subtitle": "Seven Mysteries Glen · Mortal Oath",
+        "perkLabel": "Ambush Strike: +25% first-hit DMG & +10% Crit vs full-HP foes",
+        "location": "South Yellow Maple · Seven Mysteries Glen (20, 56)",
+        "desc": "Visit Li Feiyu's monument in Seven Mysteries Glen, honor your mortal sworn brother, and awaken his decisive opening-strike instinct."
+      },
+      {
+        "title": "Blood-Refined Qu Hun",
+        "subtitle": "Fiend-Core Puppet · Fatal Guard",
+        "perkLabel": "Puppet Guard: intercepts lethal damage once every 60s",
+        "location": "Seven Mysteries Glen (14, 51) or Kuixing Harbor (0, 54)",
+        "desc": "Inspect your loyal spirit puppet Qu Hun and channel the Great Development Art to awaken its death-defying guardian seal."
+      },
+      {
+        "title": "Miaoyin Pavilion Pact",
+        "subtitle": "Heavenly Star City · Zi Ling's Alliance",
+        "perkLabel": "Miaoyin Trade: -25% Spirit Stone cost in Alchemy & Forge",
+        "location": "Starry Sea · Heavenly Star City (0, 0)",
+        "desc": "Meet Fairy Zi Ling atop Heavenly Star City, secure Miaoyin Pavilion's trade network against Six-Paths, and receive her VIP Jade Token."
+      },
+      {
+        "title": "Nether Ghost-Flame Array",
+        "subtitle": "East Ghost Isle · Yuan Yao's Ritual",
+        "perkLabel": "Ghost Flame: +18% Posture Break on all attacks & skills",
+        "location": "Starry Sea · East Ghost Isle (56, -10)",
+        "desc": "Cross the eastern star-jade causeway to aid Yuan Yao with bamboo lightning and learn her armor-shattering Ghost-Flame tempering."
+      },
+      {
+        "title": "Snare Before Xu Tian",
+        "subtitle": "West Starfall Reef · Patriarch Jiyin",
+        "perkLabel": "Jiyin Talisman: -15% damage taken inside Secret Realms",
+        "location": "Starry Sea · West Starfall Reef (-56, 10)",
+        "desc": "Confront Nascent Devil Patriarch Jiyin at Starfall Reef — feign a shrewd truce for his Cold-Jade Talisman or shatter his schemes in live combat!"
+      },
+      {
+        "title": "Nine-Heavens Wind Trial",
+        "subtitle": "Seven Sky Peaks · Roc-Wing Velocity",
+        "perkLabel": "Roc Gale: +20% Flight Speed & +25% Qi Regen while flying",
+        "location": "Yellow Maple Skies · Fly through 7 Wind Rings",
+        "desc": "Unfurl Wind-Thunder Wings [V] and soar through all seven floating Wind Rings linking the seven Sky Isles to master Primordial Roc speed."
+      }
+    ],
+    "bonds": [
+      {
+        "title": "Masked Moon Thread · Nangong Wan",
+        "location": "Yellow Maple · Taiji Altar",
+        "stages": [
+          "Blood Trial Encounter (Speak with Nangong Wan at Taiji Altar)",
+          "Twin Blades Against Fiends (Reach Masked Moon Stage 2 or shield her)",
+          "Spirit Realm Vow (Complete Stage 3 & seal your ascension promise)"
+        ],
+        "maxBonus": "Taiji Leyline Harmony · Unlocks [Immortal Duo / Twin Immortals] Endings"
+      },
+      {
+        "title": "Skywolf Soul Pact · Silver Moon",
+        "location": "Artifact Spirit · Xu Tian & Abyss",
+        "stages": [
+          "Awakened Companion (Awaken Silver Moon to fight beside you)",
+          "Abyssal Truth (Clear Fallen Demon Abyss & honor her as a Dao friend)",
+          "Silver Moon Devotion (Clear Sword Tomb with Silver Moon by your side)"
+        ],
+        "maxBonus": "Moonlight Blade Resonance · Unlocks Secret True Ending [Twin Immortals]"
+      },
+      {
+        "title": "Starlight Miaoyin · Fairy Zi Ling",
+        "location": "Starry Sea · Heavenly Star City",
+        "stages": [
+          "First Meeting at Star City (Greet Zi Ling in the Starry Sea)",
+          "Against Six-Paths (Complete Miaoyin Pact or defeat Wen Tianren)",
+          "Starry Sea Confidante (Clear Frost Palace & share farewell tea with Zi Ling)"
+        ],
+        "maxBonus": "Permanent -25% Market Discount · Unlocks [Starry Sovereign / Twin Immortals]"
+      }
+    ],
+    "scenes": {
+      "v1_intro": {
+        "title": "Yellow Maple Trial · Setting Out",
+        "lines": [
           "Han Li, despite your four false spirit roots, your composure in Yellow Maple Valley is unmatched, and your Azure Bamboo Swords have taken shape. Now the Blood Forbidden Ground opens to the west.",
-          "I will remember your counsel, Master. With demonic cultivators lurking and the Ink-Blood Dragon coiled within, I shall gather herbs and refine my Qi with the Heaven-Palm Bottle before taking any risk.",
-          "Well spoken! Masked Moon Elder Nangong Wan is visiting Taiji Altar—go forge a good bond. Whenever you need pills or artifact forging, find me at the Pavilion.",
+          "I will remember your counsel, Master. With ancient ruins to the north, Seven Mysteries Glen to the south, and the Ink-Blood Dragon lurking west, I will refine my Qi with the Heaven-Palm Bottle before taking any risk.",
+          "Well spoken! Masked Moon Elder Nangong Wan is visiting Taiji Altar—go forge a good bond. Whenever you need pills or artifact forging, find me at the Pavilion."
         ],
-        choices: [
+        "choices": [
           {
-            tag: "PLOT",
-            label: "\"Always keep a fallback—prepare pills and Spirit Stones before entering.\"",
-            effectText: "Cautious +1 · Vitality Pill ×1 · Stones +15",
-            reply: "Haha, cautious as ever! Take this Vitality Pill and Spirit Stones—in cultivation, the one who lives longest laughs last.",
+            "tag": "PLOT",
+            "label": "\"Always keep a fallback—prepare pills and Spirit Stones before entering.\"",
+            "effectText": "Cautious +1 · Vitality Pill x1 · Stones +15",
+            "reply": "Haha, cautious as ever! Take this Vitality Pill and Spirit Stones—in cultivation, the one who lives longest laughs last."
           },
           {
-            tag: "SWD",
-            label: "\"I will cleave through the blood miasma with Azure Sword Intent!\"",
-            effectText: "Sword +1 · Cultivation XP +40 · Stones +15",
-            reply: "Splendid edge! Take a strand of my Core Formation Qi to clear your meridians—just never forget your Vajra Shield.",
-          },
-        ],
+            "tag": "SWORD",
+            "label": "\"I will cleave through the fiends with my Azure Bamboo Sword Intent!\"",
+            "effectText": "Sword +1 · XP +40 · Stones +15",
+            "reply": "A sharp spirit indeed! Take a strand of my Core Qi to open your meridians—just remember your Golden Shield when striking bold."
+          }
+        ]
       },
-      v1_climax: {
-        title: "Dragon Slain · Moonlit Pact",
-        lines: [
-          "Impressive swordsmanship, Junior Brother Han! Even the ancient Ink-Blood Dragon fell to your Azure Bamboo Swords—Yellow Maple Valley truly hides a crouching tiger.",
-          "You flatter me, Fellow Daoist Nangong. Though the dragon is slain, an ancient spatial rift to the northeast is resonating—could it be the legendary Xu Tian Palace?",
-          "Sharp spiritual sense! That rift leads to Xu Tian Frost Palace, rumored to hold the Qianlan Ice Flame. Residual fiends are converging—what is your move?",
+      "v1_climax": {
+        "title": "Dragon Slain · Shifting Storm",
+        "lines": [
+          "Impressive swordsmanship, Brother Han! Even the Ink-Blood Dragon King that haunted this ground for centuries fell beneath your Azure Bamboo Swords.",
+          "You flatter me, Fairy Nangong. Yet devil qi is surging across Yue's border—I just sensed an urgent summons from Master Li at Yellow Maple Pavilion...",
+          "Your spiritual sense is sharp indeed. The Six Devil Sects have marched on Tiannan, and remnants of blood miasma still gather here. How will you respond?"
         ],
-        choices: [
+        "choices": [
           {
-            tag: "PLOT",
-            label: "\"Conceal our traces with a bamboo array, secure the spoils, and approach Xu Tian quietly.\"",
-            effectText: "Cautious +2 · Stones +35 · Herbs +2 · Foundation Pill ×1",
-            reply: "Such veteran composure hardly fits a young disciple... Take this Foundation Pill. When Xu Tian settles, let us meet again at Taiji Altar.",
+            "tag": "PLOT",
+            "label": "\"Conceal our tracks, harvest the core, and inspect the ancient escape gate.\"",
+            "effectText": "Cautious +2 · Stones +35 · Herbs +2 · Foundation Pill x1",
+            "reply": "Such seasoned composure... take this Foundation Pill. No matter how fiercely the storm rages, never forget our Taiji Altar pact."
           },
           {
-            tag: "SWD",
-            label: "\"Fear not—my Great Geng Sword Qi will sweep these fiends aside and escort you safely!\"",
-            effectText: "Sword +2 · Nangong Bond +1 · XP +95 · Fury Elixir ×1",
-            reply: "...Thank you for guarding me, Fellow Daoist Han. I will remember this Blood Trial pact. Stay safe—I will await your return at Taiji Altar.",
-          },
-        ],
+            "tag": "SWORD",
+            "label": "\"Fear not—my Great Geng Sword Qi will sweep these fiends and guard your retreat!\"",
+            "effectText": "Sword +2 · Nangong Bond +1 · XP +95 · Fury Elixir x1",
+            "reply": "...Thank you, Brother Han. I will remember this Blood Trial bond. Watch over yourself on the perilous road ahead."
+          }
+        ]
       },
-      v2_intro: {
-        title: "Frost Gate Unsealed · Xu Tian",
-        lines: [
-          "Glacial mist erupts from the northeast stone gate—the spatial node to Xu Tian Frost Palace. A golden lotus guides my compass; time to explore this Scattered Star Seas secret realm.",
-          "(A cool, faint spiritual voice echoes from within an ancient relic)... Hm? Heaven-Palm aura AND Golden Thunder Bamboo sword qi? Break Xuan Gu's ice seal inside, and I may see daylight again...",
-          "Who speaks through my spiritual sense?! An ancient artifact spirit? Then entering Xu Tian Palace will reveal whether this is fortune or snare.",
-        ],
+      "v2_intro": {
+        "title": "Demon War · The Ancient Gate",
+        "lines": [
+          "Han Li! The Six Devil Sects have shattered Yue's defenses, and the sect elders have abandoned the valley... As a Core Formation elder, I will stay to hold the rear!",
+          "Master! The devils outnumber us ten to one—let me stand beside you at the Pavilion!",
+          "Foolish boy! As long as the green hills remain, there is firewood to burn! Deep in the northern Ancient Portal Ruins lies a cross-sea spatial array leading to the [Scattered Star Seas]. Cross it (or fast-travel via [M] Map) and return when you form your Core!",
+          "(Wind sweeps Li Feiyu's monument to the south, echoing an old friend's laugh) Carry my name 'Li Feiyu' across the outer seas and carve your own legend, Han Li!"
+        ]
       },
-      v2_climax: {
-        title: "Qianlan Claimed · Silver Moon Wakes",
-        lines: [
-          "Cough... Ruthless whelp! You dared seize the Qianlan Ice Flame I schemed a century for! Do you not fear the wrath of Ancient Devils?",
-          "Heehee, Old Devil Xuan Gu, you outsmarted yourself and became Master Han's stepping stone! Thank you for breaking the ice seal—Silver Moon pledges to follow and guard you!",
-          "Xuan Gu's remnant soul is treacherous and cannot be spared. As for you, fox spirit... I will watch closely to see if your loyalty rings true.",
+      "v2_climax": {
+        "title": "Across the Void · Starry Sea Arrival",
+        "lines": [
+          "The ancient spatial array erupts in blinding jade light! As the void clears, endless starlit oceans and five islands linked by star-jade causeways stretch before your eyes — [Starry Sea · Heavenly Star City]!",
+          "(Beside Kuixing Harbor's ancient quay, your blood-refined puppet Qu Hun materializes silently at your flank, its fiend core humming.)",
+          "Tiannan's flames lie ten thousand miles behind. The Starry Sea's spiritual qi is ten times denser—perfect for Core Formation, yet teeming with hidden sharks. How will you establish yourself?"
         ],
-        choices: [
+        "choices": [
           {
-            tag: "PLOT",
-            label: "\"Extract the Xu Tian Cauldron's location first, then incinerate Xuan Gu's soul with Qianlan Flame!\"",
-            effectText: "Cautious +2 · Awaken [Silver Moon] · Stones +55 · Herbs +3 · Foundation Pill ×1",
-            reply: "Not a single leak, Master! I memorized Xuan Gu's final secret—the true Xu Tian Cauldron and an Ancient Devil stir inside the southwest Fallen Demon Abyss!",
-          },
-          {
-            tag: "SWD",
-            label: "\"Enough schemes—one clean stroke ends Xuan Gu, and the Qianlan Flame is mine!\"",
-            effectText: "Sword +2 · Awaken [Silver Moon] · XP +150 · Fury Elixir ×1",
-            reply: "What a decisive strike! Xuan Gu is ash and the Ice Flame obeys you. Listen to my resonance, Master—the southwest Fallen Demon Abyss pulses with ancient demonic power...",
-          },
-        ],
-      },
-      v3_intro: {
-        title: "Abyssal Surge · Seeking the Cauldron",
-        lines: [
-          "Master, the southwest rift to Fallen Demon Abyss is widening! I smell the Blood-Flame Demon Monarch—and the legendary Heaven-Linking Xu Tian Cauldron lies deep inside!",
-          "Fallen Demon Valley was where ancient immortals clashed with Spirit-Realm devils—far deadlier than Xu Tian. Yet the Cauldron steadies the Qi sea and doubles alchemy; I must go.",
-          "Primordial Thunder-Roc feathers also linger in the Abyss—they could evolve your Wind-Thunder Wings! I will warn you through spiritual sense whenever the Monarch strikes.",
-        ],
-      },
-      v3_climax: {
-        title: "Cauldron Sealed · Wings Awaken",
-        lines: [
-          "Impossible... I am an Ancient Devil of the Spirit Realm—how could I fall to a mortal's Thunder Bamboo blades and Xu Tian Cauldron?! Silver Moon, a Sacred Ancestor's split soul, serving a mortal?!",
-          "(Silver Moon trembles softly) Master... forgive me. I truly was a split soul of the Spirit Realm's demon clan. The Monarch is destroyed and the Thunder-Roc feathers have fused into your wings... If you distrust me, erase me now.",
-          "(Feeling the surging thunder within his wings and the calm weight of the Xu Tian Cauldron, Han Li pauses in silence...)",
-        ],
-        choices: [
-          {
-            tag: "PLOT",
-            label: "\"I will reinforce our soul seal with the Cauldron; keep faith with me, and the past is forgotten.\"",
-            effectText: "Cautious +2 · [Wings] Lv+1 · Trib. Ward · Stones +65 · Foundation Pill ×1",
-            reply: "Still the ever-cautious Han Li... That puts my heart at ease too. Hark! Ten thousand swords ring north of the Pavilion—a grand trial awakens!",
+            "tag": "PLOT",
+            "label": "\"Adopt the alias 'Li Feiyu' at Kuixing Harbor and study Miaoyin & Xu Tian quietly.\"",
+            "effectText": "Cautious +2 · Stones +45 · Herbs +2 · Foundation Pill x1",
+            "reply": "Borrowing Brother Li's name masks my Tiannan origins while letting me read every current in the Starry Sea—prudent and clean."
           },
           {
-            tag: "SWD",
-            label: "\"The past is dust. You fought beside me out of the Abyss—that makes you my Dao companion!\"",
-            effectText: "Sword +2 · Bond +1 · [Wings] Lv+1 · XP +180 · Fury Elixir ×2",
-            reply: "...Thank you, Han Li. Meeting you is the one joy of my ten-thousand-year slumber. Look north—the Nine-Heavens Sword Tomb opens for your Azure Bamboo Swords!",
-          },
-        ],
+            "tag": "SWORD",
+            "label": "\"Stride straight into Heavenly Star City with Azure Bamboo Swords bared!\"",
+            "effectText": "Sword +2 · XP +120 · Fury Elixir x1 · Stones +40",
+            "reply": "Strength is the only law in the Starry Sea. Let the outer seas witness the edge of a Tiannan sword cultivator!"
+          }
+        ]
       },
-      v4_intro: {
-        title: "Slumbering Blades · Thunder Trial",
-        lines: [
-          "Han Li! You even claimed the Xu Tian Cauldron—your cultivation rises so fast even your Master can barely fathom you! The northwest Nine-Heavens Sword Tomb has unsealed at your sword qi.",
-          "Master, ancient jade slips say the Primordial Thunder Dragon guards that tomb, holding the Warding Thunder Orb capable of halving Ascension Tribulation damage.",
-          "Indeed! Every step past Nascent Soul defies Heaven. Claim the Orb and temper your Azure Bamboo Swords to perfection—then you will be ready to knock on the Spirit Realm gate!",
-        ],
+      "v3_intro": {
+        "title": "Violet Mist · Storms of Star City",
+        "lines": [
+          "Such calm bearing and restrained sword intent—might you be the bamboo sword cultivator newly arrived from beyond the sea? I am Zi Ling of Miaoyin Pavilion, awaiting you at the Starlight Plaza.",
+          "Fairy Zi Ling's fame echoes across the waves. Yet I sense dark currents churning off the western Starfall Reef and eastern Ghost Isle?",
+          "Sharp eyes! Six-Paths Scion Wen Tianren and Patriarch Jiyin both covet Miaoyin Pavilion and the Xu Tian Sea Gate about to unseal to the north. Aid us in breaking their ambush, and Miaoyin's full treasury is yours!",
+          "(A crisp transmission chimes from East Ghost Isle) Brother Han, before entering Xu Tian, visit me on the eastern reef—I have a secret art to shatter glacial defenses!"
+        ]
       },
-      v4_climax: {
-        title: "Thunder Claimed · Spirit Realm Vow",
-        lines: [
-          "ROAR—! Nine-Heavens True Thunder devoured by your Azure Great Geng Array! Mortal, the Warding Thunder Orb is yours—now let us see if your blade can split the Nine-Fold Ascension Tribulation!",
-          "(Back in Yellow Maple Valley, Nangong Wan awaits beneath Taiji Altar's light) Qianlan Flame, Xu Tian Cauldron, Warding Thunder Orb—all three united. One step from Ascension, Han Li... what drives your Dao Heart?",
+      "v3_climax": {
+        "title": "Six-Paths Repelled · Xu Tian Unsealed",
+        "lines": [
+          "Gah...! A mere outer-sea rogue shattered my Six-Extremes Devil Art with bamboo lightning?! Han Li—the Six-Paths Grandmaster will make you pay a hundredfold!",
+          "Wen Tianren has fled across the waves, and Miaoyin Pavilion breathes free at last! Even Patriarch Jiyin on the western reef dares not move lightly after seeing your blades.",
+          "Look north—glacial mist pierces the clouds! The [Xu Tian Sea Gate], opened once every three hundred years, has finally unsealed! Fairy Zi Ling, what will you do?"
         ],
-        choices: [
+        "choices": [
           {
-            tag: "PLOT",
-            label: "\"Hide my edge, prepare every pill and relic to perfection, and shatter the realm barrier with certainty!\"",
-            effectText: "Cautious +2 · [Swords] Lv+1 · Trib. Ward · Stones +90 · Pills ×4",
-            reply: "True to your mortal Dao from beginning to end. Whenever you ascend, remember our Taiji Altar vow—if you reach the Spirit Realm first, never forget to seek me.",
+            "tag": "PLOT",
+            "label": "\"Hold Star City as our anchor while I slip solo into Xu Tian Frost Palace.\"",
+            "effectText": "Cautious +2 · Zi Ling Bond +1 · Stones +60 · Foundation Pill x1",
+            "reply": "Always thinking three steps ahead for Miaoyin's safety... carry this Miaoyin Jade Pendant, Brother Han, and return safely."
           },
           {
-            tag: "SWD",
-            label: "\"Seventy-two Azure Bamboo blades are forged—even the Nine-Fold Tribulation I shall cleave in two!\"",
-            effectText: "Sword +2 · Nangong Bond +1 · [Swords] Lv+1 · XP +260 · Fury Elixir ×2",
-            reply: "Spoken like a true Sword Sovereign! Holding that promise, I will await our reunion in the Spirit Realm. Go now—claim your Immortal Ascension!",
+            "tag": "SWORD",
+            "label": "\"Jiyin or Xuan Gu—whoever bars my path inside Xu Tian meets my Azure Blades!\"",
+            "effectText": "Sword +2 · Zi Ling Bond +1 · XP +160 · Fury Elixir x1",
+            "reply": "What fearless sword spirit! I shall brew fine spirit tea atop Star City and await your triumphant return."
+          }
+        ]
+      },
+      "v4_intro": {
+        "title": "Frost Gate Opens · Xu Tian Hunt",
+        "lines": [
+          "Both the northern Sea Gate and Yellow Maple's northeast rift converge on the same ancient sanctum — [Xu Tian Frost Palace]. Inside, three Spirit Seals fortify the glacial core.",
+          "(A cool, clear voice whispers from an ancient relic) ...Hmm? Heaven-Palm radiance and Golden Lightning Bamboo qi in one mortal? Shatter Xuan Gu's ice seals within Frost Palace, and I may finally wake...",
+          "An ancient artifact spirit?! Good—shatter the three frost seals first, then confront Xuan Gu Frost Sovereign and see what fate awaits!"
+        ]
+      },
+      "v4_climax": {
+        "title": "Qianlan Claimed · Silver Moon Wakes",
+        "lines": [
+          "Cough... ruthless junior! You stole the Qianlan Ice Flame I schemed a century to claim! Do you not fear Patriarch Jiyin and the Ancient Devils?!",
+          "Hehe, Old Devil Xuan Gu, your own schemes paved Master Han's stepping stone! Thank you for breaking the ice ward—Spirit Beast Silver Moon pledges to guard your side from this day forth!",
+          "Xuan Gu's scheming remnant cannot be spared. As for you, fox-wolf spirit... I will watch closely to see whether your loyalty is true."
+        ],
+        "choices": [
+          {
+            "tag": "PLOT",
+            "label": "\"Extract the Xu Tian Cauldron's location first, then refine Xuan Gu's soul to ash!\"",
+            "effectText": "Cautious +2 · Awaken [Silver Moon] · Stones +65 · Herbs +3 · Foundation Pill x1",
+            "reply": "Not a single loose end, Master! Before vanishing, Xuan Gu leaked it—the true Xu Tian Cauldron lies in the southwest [Fallen Demon Abyss]!"
           },
-        ],
+          {
+            "tag": "SWORD",
+            "label": "\"Enough talk—one strike ends Xuan Gu, and the Qianlan Ice Flame is mine!\"",
+            "effectText": "Sword +2 · Awaken [Silver Moon] · XP +160 · Fury Elixir x1",
+            "reply": "What a decisive strike! Wait—my bloodline trembles toward the southwest [Fallen Demon Abyss]... ancient devils are stirring!"
+          }
+        ]
       },
-      v5_intro: {
-        title: "Tribulation Looms · Ascending the Void",
-        lines: [
-          "Three legendary relics united—Yellow Maple Valley has not seen a Deity Transformation prodigy like you in a millennium! Taiji Altar's leylines boil—go shatter the final Tribulation!",
-          "Master, my lunar qi is at its peak, and Sister Nangong guards the altar too. When your cultivation peaks, press [B] and let us cleave straight into the Spirit Realm!",
-          "From a mountain village boy in Seven Mysteries Sect to knocking on the Nine Heavens... This strike is for my Master, my companions, and every mortal who dares defy destiny!",
-        ],
+      "v5_intro": {
+        "title": "Abyssal Tide · Seeking the Cauldron",
+        "lines": [
+          "Master, the magma fissures of [Fallen Demon Abyss] are widening! Across the crashed Ancient Sky-Ark deck lie the Blood-Flame Demon Monarch and the heaven-defying [Xu Tian Cauldron]!",
+          "Fallen Demon Valley was the primordial battlefield between ancient cultivators and Spirit-Realm devils. Shattering its three devil seals and claiming the Cauldron will double my alchemy and fortify my foundation.",
+          "Primordial Thunder-Roc feathers linger inside the chasm too—they can elevate your [Wind-Thunder Wings] to a higher tier! Stay alert and flash-step [Shift] past his meteor rings!"
+        ]
       },
+      "v5_climax": {
+        "title": "Cauldron Quells the Devil · Roc Wings",
+        "lines": [
+          "Impossible... I am a Spirit-Realm Devil Monarch! How could a mortal's bamboo array and Xu Tian Cauldron crush me?! Silver Moon—you are a fragment of our Demon Ancestor, yet you serve this mortal?!",
+          "(Silver Moon trembles softly) Master... forgive me. I truly was once a spirit-realm wolf-fox fragment. Now the devil is slain and the Roc feathers have fused into your Wind-Thunder Wings... erase me now if you distrust me.",
+          "(Feeling thunder surge through his evolved wings beside the silent Xu Tian Cauldron, Han Li pauses in thought...)"
+        ],
+        "choices": [
+          {
+            "tag": "PLOT",
+            "label": "\"I will anchor our soul pact with Xu Tian Cauldron; keep faith, and the past is forgotten.\"",
+            "effectText": "Cautious +2 · [Wings] Lv+1 · Trib. Ward · Stones +75 · Foundation Pill x1",
+            "reply": "Always the prudent Han Li... I accept wholeheartedly. Listen! Ten thousand swords sing from the northwest—something ancient has awakened!"
+          },
+          {
+            "tag": "SWORD",
+            "label": "\"The past is ash. You fought beside me out of the Abyss—to me, you are a Dao friend!\"",
+            "effectText": "Sword +2 · Silver Moon Bond +1 · [Wings] Lv+1 · XP +190 · Fury Elixir x2",
+            "reply": "...Thank you, Han Li. Meeting you is the one thing in ten thousand years I will never regret. Look northwest—the [Nine-Heavens Sword Tomb] calls to your blades!"
+          }
+        ]
+      },
+      "v6_intro": {
+        "title": "Ten Thousand Blades · Thunder Trial",
+        "lines": [
+          "Han Li! You returned from the Starry Sea bearing both Qianlan Ice Flame and the Xu Tian Cauldron—even I can barely fathom your depth now! The northwest [Nine-Heavens Sword Tomb] has unsealed its terraced sword canyon for you.",
+          "Master, the ancient jade slips say the Primordial Thunder Dragon guards the summit altar, holding the [Evil-Warding Thunder Orb] that halves Heavenly Tribulation.",
+          "Indeed! Every step past Nascent Soul defies Heaven. Soar up the terraced canyon with your Wind-Thunder Wings and claim that Orb to earn the key to the Spirit Realm!"
+        ]
+      },
+      "v6_climax": {
+        "title": "Thunder Orb Claimed · Spirit Realm Vow",
+        "lines": [
+          "ROAR—! Your Great Geng Bamboo Array swallowed Nine-Heavens True Thunder itself! Take the Warding Orb, mortal—let us see if your blade can cleave the Ninefold Ascension Tribulation!",
+          "(Back at Taiji Altar, Nangong Wan stands beneath shimmering moonlight) Qianlan Ice Flame, Xu Tian Cauldron, Warding Thunder Orb... Han Li, you stand one step from Immortal Ascension. At the threshold of Heaven, what is your Dao Heart?"
+        ],
+        "choices": [
+          {
+            "tag": "PLOT",
+            "label": "\"Conceal my edge, prepare every pill and relic, and shatter the veil with certainty!\"",
+            "effectText": "Cautious +2 · [Swords] Lv+1 · Trib. Ward · Stones +95 · Pills x4",
+            "reply": "That is the mortal Dao you have walked from day one. Remember our Taiji Altar vow—if you reach the Spirit Realm first, come find me."
+          },
+          {
+            "tag": "SWORD",
+            "label": "\"My seventy-two Azure Bamboo Swords are complete—even Heaven's Tribulation I cleave in one stroke!\"",
+            "effectText": "Sword +2 · Nangong Bond +1 · [Swords] Lv+1 · XP +280 · Fury Elixir x2",
+            "reply": "What a magnificent vow! I will await our reunion in the Spirit Realm. Go now—claim your Immortal Ascension!"
+          }
+        ]
+      },
+      "v7_intro": {
+        "title": "Tribulation Looms · Ascending the Veil",
+        "lines": [
+          "All three relics united, with bonds forged across Tiannan and the Starry Sea! In a thousand years, Yellow Maple Valley has never seen an ascension prodigy like you!",
+          "Master, my moonlight aura is at its peak, while Sister Nangong and Zi Ling both watch the heavens for your triumph. When your XP fills, press [B] to cleave the Nine-Heavens Tribulation and enter the Spirit Realm!",
+          "From a village boy of Seven Mysteries to Blood Trial, Starry Sea, and now the gates of Heaven—this final battle is for my master, my sworn friend, my companions, and every mortal who dares defy fate!"
+        ]
+      }
     },
-    slips: [
-      { title: "《Seven Mysteries · Doctor Mo Fragment》", location: "Bamboo Bridge", body: "\"Seven years in Divine Hand Valley taught me no fortune is free. Surviving Doctor Mo's possession engraved my first iron law: human hearts are deadlier than beasts—always keep a contingency.\"" },
-      { title: "《Heaven-Palm Bottle · Starlight Dew》", location: "Jade Spirit Pond", body: "\"The emerald vial drinks starlight by night, condensing one drop of creation dew every seven days. A single drop matures herbs by a century—Han Li's hidden key to overturning false roots.\"" },
-      { title: "《Thunder Bamboo & Great Geng Array》", location: "Maple Pavilion", body: "\"Seventy-two Azure Bamboo Swords forged from ten-thousand-year Golden Thunder Bamboo form a web of golden threads in the Great Geng Array—few peers dare face its storm.\"" },
-      { title: "《Masked Moon · Pure Maiden Cycle》", location: "Taiji Spirit Grove", body: "\"Fighting the Ink-Blood Dragon bound two fates with a crimson thread. Through every tempest across the Star Seas, that pale Masked Moon glow never dimmed.\"" },
-      { title: "《Thunder-Roc · Wind-Thunder Wings》", location: "East Floating Peak", body: "\"Quenched with Roc plumes and Evil-Warding Lightning: the left wing summons arcs of gold, the right whips azure gales—so swift even Nascent Soul elders lose the trail.\"" },
-      { title: "《Xu Tian Palace · Qianlan Ice Flame》", location: "West Floating Peak", body: "\"Opening once every three centuries, Xu Tian gathers righteous and demonic schemers alike. Qianlan Ice Flame freezes nascent souls and shatters artifacts—only the shrewd walk away whole.\"" },
-      { title: "《Fallen Abyss · Ancient Devil Record》", location: "North Floating Peak", body: "\"Ancient immortals sealed a Spirit-Realm devil chasm beneath the Xu Tian Cauldron. A silver-haired fox soul slumbered inside an old relic, awaiting a fated master.\"" },
-      { title: "《Spatial Node · Spirit Realm Ascension》", location: "Main Floating Peak", body: "\"Deity Transformation is not the end, but the shattering of the mortal cage. Only with tribulation wards and an unblemished Dao Heart can one cross the void safely.\"" },
+    "slips": [
+      {
+        "title": "Seven Mysteries · Doctor Mo's Scroll",
+        "location": "Yellow Maple · Bamboo Bridge",
+        "body": "\"Seven years in Divine Hand Valley taught me the first iron law of cultivation: human hearts are deadlier than beasts—always keep a fallback.\""
+      },
+      {
+        "title": "Heaven-Palm Bottle · Starlight Dew",
+        "location": "Yellow Maple · Emerald Pond",
+        "body": "\"The emerald vial drinks moonlight and condenses one drop of Creation Dew every seven nights, turning humble herbs into millennial spirit medicine.\""
+      },
+      {
+        "title": "Gold Lightning Bamboo & Geng Array",
+        "location": "Yellow Maple · Pavilion Side",
+        "body": "\"Forged from ten-thousand-year Lightning Bamboo, seventy-two Azure Bamboo Swords weave the Great Geng Sword Array—unmatched among peers.\""
+      },
+      {
+        "title": "Masked Moon · Pure Maiden Cycle",
+        "location": "Yellow Maple · Taiji Grove",
+        "body": "\"United against the Ink-Blood Dragon, a strand of Pure Maiden qi tied a century-long crimson thread that no stormy sea could sever.\""
+      },
+      {
+        "title": "Primordial Roc · Wind-Thunder Wings",
+        "location": "Floating Sky Isles · East Peak",
+        "body": "\"Tempered with True Roc feathers and Warding Thunder: lightning on the left wing, tempest on the right—flashing faster than Nascent Soul elders can track.\""
+      },
+      {
+        "title": "Xu Tian Palace · Qianlan Flame Log",
+        "location": "Floating Sky Isles · West Peak",
+        "body": "\"Opening once every three centuries in the Starry Sea, Xu Tian draws righteous and devil lords alike; Qianlan Ice Flame freezes even Nascent Souls.\""
+      },
+      {
+        "title": "Fallen Demon Valley · Devil Chronicle",
+        "location": "Floating Sky Isles · North Peak",
+        "body": "\"When Spirit-Realm devils tore the sky in antiquity, sages sealed the chasm with Xu Tian Cauldron while a silver wolf spirit slumbered inside a relic.\""
+      },
+      {
+        "title": "Spatial Nodes · Spirit Realm Ascension",
+        "location": "Floating Sky Isles · Summit Peak",
+        "body": "\"Deity Transformation is not an end, but escape from the mortal cage. Only a flawless Dao Heart and warding relics survive the spatial storm.\""
+      },
+      {
+        "title": "Li Feiyu · Marrow-Shattering Blade",
+        "location": "South Maple · Seven Mysteries Glen",
+        "body": "\"A mortal life spans barely a century, yet Li Feiyu burned bright with fearless blade art. Across Tiannan and the Starry Sea, Han Li proudly carries his name.\""
+      },
+      {
+        "title": "Ancient Cross-Sea Spatial Array",
+        "location": "North Maple · Ancient Portal Ruins",
+        "body": "\"Primordial cultivators built this teleportation circle to leap ten thousand leagues of ocean straight to Heavenly Star City in the Starry Sea.\""
+      },
+      {
+        "title": "Great Development Art · Split Sense",
+        "location": "Floating Sky Isles · Mist South Peak",
+        "body": "\"Created by the Great Development Monarch, dividing divine sense lets a cultivator command Qu Hun and seventy-two flying swords in flawless unison.\""
+      },
+      {
+        "title": "Evil-Warding Thunder · Demon Bane",
+        "location": "Floating Sky Isles · Maple North Peak",
+        "body": "\"Born of ten-thousand-year Lightning Bamboo, golden Evil-Warding Thunder is the supreme bane of ghost flames, blood devils, and outer-realm fiends.\""
+      },
+      {
+        "title": "Twin Star Sages · Magnetic Mountain",
+        "location": "Starry Sea · Heavenly Star City",
+        "body": "\"Star Palace ruled the outer seas for millennia atop Magnetic Spirit Mountain, yet beneath the surface the Anti-Star Coalition fans secret storms.\""
+      },
+      {
+        "title": "Ghost Mist · Soul-Restoration Rite",
+        "location": "Starry Sea · East Ghost Isle",
+        "body": "\"Yuan Yao risked the lethal Ghost Mist to seek ancient soul-restoration waters, stumbling straight into the schemes of Six-Paths and ancient devils.\""
+      },
+      {
+        "title": "Profound Yin · Corpse Flame Study",
+        "location": "Starry Sea · West Starfall Reef",
+        "body": "\"The feud that shattered master and disciple—Xuan Gu and Jiyin. Fearsome as Corpse Flame is, it still bows before Golden Lightning and Qianlan Ice.\""
+      },
+      {
+        "title": "Kuixing Chart · Emerald Spirit Isle",
+        "location": "Starry Sea · Kuixing Harbor Wreck",
+        "body": "\"After sixty years of quiet seclusion on Kuixing Isle, the humble village youth condensed his Golden Core and shook the outer seas.\""
+      }
     ],
-    whispers: {
-      enter_frost: "Biting chill... Careful, Master—this is Xu Tian Frost Palace. Xuan Gu's Qianlan Ice Flame awaits on the northern dais!",
-      enter_abyss: "Suffocating demonic aura! Both the Xu Tian Cauldron and Blood-Flame Monarch are here—use Thunder Blink [Shift] to dodge meteors!",
-      enter_tomb: "Ten thousand blades resonate... Nine-Heavens Sword Tomb. My Azure Bamboo Swords hum in sync with True Thunder—come!",
-      boss_awaken_1: "Hiss—! A tiny Yellow Maple Qi disciple dares step into my Blood Forbidden Ground? Become my blood-miasma feast!",
-      boss_awaken_2: "Keke... Another greedy whelp coveting Xu Tian's treasures! Taste my Qianlan Glacial Miasma!",
-      boss_awaken_3: "Hahaha! A mortal ant invades Fallen Demon Abyss—your soul shall fuel my Blood-Flame!",
-      boss_awaken_4: "ROAR—! To claim the Warding Thunder Orb, first survive three thousand bolts of my Nine-Heavens Thunder!",
-      boss_phase2_1: "Insolent! You scratched my ink scales—Blood Domain, unleash full frenzy!",
-      boss_phase2_2: "You pushed me this far! Qianlan Ice Flame · Eternal Freeze—shatter your soul!",
-      boss_phase2_3: "Ancient Devil True Form! Fallen Abyss Meteors—nowhere left to run, mortal!",
-      boss_phase2_4: "Magnificent sword intent! Then face Primordial True Thunder at full might!",
-      boss_slain_1: "The Ink-Blood Dragon has fallen! This Primordial Demon Core is rich with essence—keep it safe.",
-      boss_slain_2: "Qianlan Ice Flame is ours! Xuan Gu's schemes are finished—head to the south gate to return!",
-      boss_slain_3: "The Xu Tian Cauldron seals the Abyss! Both alchemy and vitality have surged!",
-      boss_slain_4: "The Warding Thunder Orb is claimed! Against the Nine-Heavens Tribulation, my odds just soared.",
-      realm_foundation: "Splendid! You passed the Foundation Tribulation—soaring by sword, your true immortal path begins!",
-      realm_core: "Core Formation already?! Such cultivation speed is rare across all of Tiannan, Fellow Daoist Han.",
-      realm_nascent: "Nascent Soul achieved! Master now stands among Tiannan's apex—Ascension lies within reach!",
-      tribulation_start: "Heaven's wrath descends! Watch the purple lightning rings—Blink [Shift] or cast Vajra Shield [4]!",
-      first_wings: "Magnificent left-thunder, right-wind Roc wings! Dash to unleash Thunder Blink!",
-      first_array: "Great Geng Sword Array—arise! Seventy-two Azure Bamboo blades bind all foes!",
-      first_thunder: "Evil-Warding Thunder is the bane of all demons—taste Nine-Heavens Lightning!",
+    "steles": [
+      {
+        "seal": "ORIGIN",
+        "title": "Maple Founder's Leyline Stele",
+        "region": "Taiji Spirit Altar",
+        "text": "\"Yellow Maple Valley rests atop a Yin-Yang Spirit Leyline. Meditating upon Taiji Altar grants 2.5x cultivation speed—return here before braving any Tribulation.\""
+      },
+      {
+        "seal": "HERB",
+        "title": "Hundred-Herb Pavilion Stele",
+        "region": "Bamboo Spirit Lake",
+        "text": "\"Millennial herbs thrive in the emerald valley mist. Channel the Heaven-Palm Bottle's Starlight Dew nearby to double their cultivation yield.\""
+      },
+      {
+        "seal": "BLOOD",
+        "title": "Blood Forbidden Oath Stele",
+        "region": "Blood Forbidden Ridge",
+        "text": "\"Every sixty years the Seven Sects open this ridge for Foundation herbs. Beware the western wastes—the Ink-Blood Dragon King spares none unprepared.\""
+      },
+      {
+        "seal": "OATH",
+        "title": "Seven Mysteries · Li Feiyu Stele",
+        "region": "Seven Mysteries Glen",
+        "text": "\"'Tomb of Li Feiyu, Seven Mysteries Sect — Sworn in life, remembered across the immortal road.' A notched saber rests quietly beside the stone.\""
+      },
+      {
+        "seal": "STAR",
+        "title": "Ancient Cross-Sea Array Stele",
+        "region": "Ancient Teleportation Ruins",
+        "text": "\"'Ten thousand leagues crossed in a single breath.' Step into this ancient teleportation array to journey straight to Heavenly Star City in the Starry Sea!\""
+      },
+      {
+        "seal": "GALE",
+        "title": "Roc Wind-Trial Stele",
+        "region": "Floating Sky Isles",
+        "text": "\"Seven azure-gold Wind Rings hover among the seven Sky Peaks. Soar through all seven on Wind-Thunder Wings to claim Primordial Roc flight mastery!\""
+      },
+      {
+        "seal": "CITY",
+        "title": "Star Palace Imperial Stele",
+        "region": "Heavenly Star City",
+        "text": "\"Starlight causeways bind five isles: Kuixing Harbor south, Ghost Isle east, Starfall Reef west, and Xu Tian Sea Gate north—heart of the Starry Sea.\""
+      },
+      {
+        "seal": "GHOST",
+        "title": "East Ghost Isle Nether Stele",
+        "region": "East Ghost Isle",
+        "text": "\"When tides recede, whispers of the Ghost Mist rise from beneath this reef. Only pure Golden Lightning stabilizes the nether soul array.\""
+      },
+      {
+        "seal": "DEVIL",
+        "title": "Starfall Reef Coalition Stele",
+        "region": "West Starfall Reef",
+        "text": "\"Scorched by Jiyin's Corpse Flame and Six-Paths lightning, Starfall Reef is the staging ground of devil lords. Tread here with blade drawn!\""
+      },
+      {
+        "seal": "FROST",
+        "title": "Xu Tian Sea Gate Seal Stele",
+        "region": "North Xu Tian Sea Gate",
+        "text": "\"'Once in three hundred years Xu Tian opens; Qianlan guards the frost, nine bends lock the cauldron.' Countless Nascent elders perished beyond this arch.\""
+      },
+      {
+        "seal": "SEAL",
+        "title": "Frost Palace Spirit-Lock Stele",
+        "region": "Xu Tian Frost Palace",
+        "text": "\"Three ancient Spirit Seals bolster Xuan Gu's glacial ward. Shatter all three seals first to weaken the Sovereign's defenses and awaken leyline healing!\""
+      },
+      {
+        "seal": "BLADE",
+        "title": "Sword Tomb Ten-Thousand Stele",
+        "region": "Nine-Heavens Sword Tomb",
+        "text": "\"Ancient sword immortals buried their blades along this terraced canyon. Shatter the three sword seals and ride the updrafts to the summit Thunder Altar!\""
+      }
+    ],
+    "whispers": {
+      "enter_frost": "Biting cold... Stay sharp, Master! Inside Xu Tian Frost Palace, shatter the three Spirit Seals first before facing Xuan Gu on the northern dais!",
+      "enter_abyss": "Suffocating devil qi! Cross the crashed Ancient Sky-Ark to shatter three devil locks, and flash-step [Shift] past Blood-Flame meteor rings!",
+      "enter_tomb": "Ten thousand blades resonate across the terraced canyon... Ride the updrafts to the Thunder Altar—my Azure Bamboo Swords answer the call!",
+      "boss_awaken_1": "Hiss—! A tiny Yellow Maple Qi disciple dares step into my Blood Forbidden Ground? Become my blood-miasma feast!",
+      "boss_awaken_2": "Keke... Another greedy whelp coveting Xu Tian's treasures! Taste my Qianlan Glacial Miasma!",
+      "boss_awaken_3": "Hahaha! A mortal ant invades Fallen Demon Abyss—your soul shall fuel my Blood-Flame!",
+      "boss_awaken_4": "ROAR—! To claim the Warding Thunder Orb, first survive three thousand bolts of my Nine-Heavens Thunder!",
+      "boss_phase2_1": "Insolent! You scratched my ink scales—Blood Domain, unleash full frenzy!",
+      "boss_phase2_2": "You pushed me this far! Qianlan Ice Flame · Eternal Freeze—shatter your soul!",
+      "boss_phase2_3": "Ancient Devil True Form! Fallen Abyss Meteors—nowhere left to run, mortal!",
+      "boss_phase2_4": "Magnificent sword intent! Then face Primordial True Thunder at full might!",
+      "boss_slain_1": "The Ink-Blood Dragon has fallen! This Primordial Demon Core is rich with essence—keep it safe.",
+      "boss_slain_2": "Qianlan Ice Flame is ours! Xuan Gu's schemes are finished—head to the south gate to return!",
+      "boss_slain_3": "The Xu Tian Cauldron seals the Abyss! Both alchemy and vitality have surged!",
+      "boss_slain_4": "The Warding Thunder Orb is claimed! Against the Nine-Heavens Tribulation, my odds just soared.",
+      "realm_foundation": "Splendid! You passed the Foundation Tribulation—soaring by sword, your true immortal path begins!",
+      "realm_core": "Core Formation already?! Such cultivation speed is rare across all of Tiannan, Fellow Daoist Han.",
+      "realm_nascent": "Nascent Soul achieved! Master now stands among Tiannan's apex—Ascension lies within reach!",
+      "tribulation_start": "Heaven's wrath descends! Watch the purple lightning rings—Blink [Shift] or cast Vajra Shield [4]!",
+      "first_wings": "Magnificent left-thunder, right-wind Roc wings! Dash to unleash Thunder Blink!",
+      "first_array": "Great Geng Sword Array—arise! Seventy-two Azure Bamboo blades bind all foes!",
+      "first_thunder": "Evil-Warding Thunder is the bane of all demons—taste Nine-Heavens Lightning!",
+      "enter_starry_sea": "Welcome to [Starry Sea · Heavenly Star City]! I await you at the central Starlight Plaza—while both outer reefs hold hidden fate and danger.",
+      "boss_awaken_5": "Hmph! So you are Han Li, meddling in Miaoyin's affairs! Taste my Six-Extremes Devil Art!",
+      "boss_awaken_6": "Hehehe! You dare draw steel on this Patriarch?! My Heavenly Corpse Flame will reduce you to ashes!",
+      "boss_phase2_5": "Impossible! My Violet Pole Flame cannot crush you?! Six-Extremes Devil Domain — UNLEASH!",
+      "boss_phase2_6": "Cunning whelp! Profound Yin Array arise — I shall refine your Nascent Soul today!",
+      "boss_slain_5": "Wen Tianren retreats across the Starry Sea! Your blade has shaken all of Star City—Miaoyin owes you deeply, Brother Han!",
+      "boss_slain_6": "Patriarch Jiyin's Corpse Flame was nothing more than smoke! I shall gladly claim this Cold-Jade Talisman.",
+      "sky_trial_done": "All seven floating Wind Rings conquered! Primordial Roc speed has merged into your Wind-Thunder Wings!"
     },
-    endings: {
-      immortal_duo: {
-        seal: "Ascension Ending · Immortal Companions",
-        daoTitle: "Grand Void Azure Sovereign",
-        headline: "Immortal Companions · Twin Dao Hearts",
-        couplet: "\"Step by steady step a mortal proved the Dao—true to the blade, true to her.\"",
-        desc: "With Qianlan Ice Flame, Xu Tian Cauldron, and Warding Thunder Orb united, your Dao Heart stayed balanced and unshakeable. As ascension light poured down, Azure blades and Wind-Thunder Wings split the sky—Nangong Wan pledged your Spirit Realm reunion while Silver Moon flew beside you into eternity!",
+    "endings": {
+      "immortal_duo": {
+        "seal": "ASCENSION ENDING · IMMORTAL DUO",
+        "daoTitle": "Grand Void Azure Sovereign",
+        "headline": "Immortal Duo · Two Hearts Ascend",
+        "couplet": "\"Step by step a mortal proves the Dao, faithful to sword and love alike.\"",
+        "desc": "With Qianlan Ice Flame, Xu Tian Cauldron, and Warding Thunder Orb united, your balanced Dao Heart shines pure. As Nine-Heavens light descends, Azure Bamboo Swords and Wind-Thunder Wings cleave the veil—Nangong Wan vows reunion in the Spirit Realm while Silver Moon stands faithfully by your side!"
       },
-      cautious_master: {
-        seal: "Ascension Ending · Old Devil Han",
-        daoTitle: "Tiannan Old Devil Han",
-        headline: "Old Devil Han · Master of Contingencies",
-        couplet: "\"Never stir without profit; strike only to finish. Let heroes clash—I ascend with the last laugh.\"",
-        desc: "From Seven Mysteries Sect to Fallen Demon Abyss, you upheld mortal prudence above all. Concealing 72 Azure Bamboo Swords, Heaven-Palm Bottle, and Xu Tian Cauldron, you calmly weathered the Tribulation and slipped cleanly through the spatial rift into the Spirit Realm!",
+      "cautious_master": {
+        "seal": "ASCENSION ENDING · PRUDENT OLD DEVIL",
+        "daoTitle": "Tiannan Old Devil Han",
+        "headline": "Old Devil Han · Three Steps Ahead",
+        "couplet": "\"Never strike without profit, never spare once drawn—outlive every rival to ascend.\"",
+        "desc": "From Seven Mysteries to Yellow Maple, across the Starry Sea and Fallen Demon Abyss, you guarded your mortal prudence above all. Concealing seventy-two Azure Bamboo Swords, Heaven-Palm Bottle, and Xu Tian Cauldron, you calmly shattered the spatial node while stunned rivals looked on!"
       },
-      sword_sovereign: {
-        seal: "Ascension Ending · Void-Cleaving Blade",
-        daoTitle: "Nine-Heavens Azure Sword Sovereign",
-        headline: "Azure Sword Sovereign · Void Cleaver",
-        couplet: "\"Seventy-two Azure blades tear open the Nine Heavens, severing the mortal cage in one stroke!\"",
-        desc: "Your unrivaled sword intent swept across the Blood Ground and all three Secret Realms without flinching. When the Ascension Tribulation struck, your Great Geng Array channeled Warding Thunder straight back at the heavens, carving your name into Tiannan legend as you soared into the Spirit Realm!",
+      "sword_sovereign": {
+        "seal": "ASCENSION ENDING · VOID-CLEAVING BLADE",
+        "daoTitle": "Nine-Heavens Bamboo Sword Lord",
+        "headline": "Azure Sword Lord · One Blade Cleaves Heaven",
+        "couplet": "\"Seventy-two bamboo blades split the Nine Heavens and sever the mortal cage!\"",
+        "desc": "Your unstoppable sword intent swept Blood Trial, the Starry Sea, and all three Ancient Sanctums without a backward step. Beneath the Ascension Tribulation, your Great Geng Array harnessed Evil-Warding Thunder to cleave the sky itself, shaking both realms as you strode into the Spirit Realm!"
       },
-    },
-  },
+      "true_ascension": {
+        "seal": "SECRET TRUE ENDING · TWIN IMMORTALS",
+        "daoTitle": "Grand Azure Bamboo Dao Ancestor",
+        "headline": "Twin Immortals · Mortal Proof of the Dao",
+        "couplet": "\"From Seven Mysteries to Starry Sea, mortal steel proves the Eternal Dao!\"",
+        "desc": "Having crossed Tiannan and all five isles of the Starry Sea, united all three primordial relics, honored Li Feiyu's oath, and fulfilled your deepest companion bonds, your Dao Heart shines without flaw. As the Golden Ascension Bridge spans Heaven, Nangong Wan steps beside you in white robes, Silver Moon leads the way, and Zi Ling & Yuan Yao raise cups from Star City — a mortal's journey perfected into eternity!"
+      },
+      "starry_sovereign": {
+        "seal": "STARRY SEA ENDING · MIAOYIN COMPANION",
+        "daoTitle": "Heavenly Star Azure Sovereign",
+        "headline": "Starry Sovereign · Violet Mist & Bamboo",
+        "couplet": "\"Across the Starry Sea six devil paths bow; azure blades and violet mist ascend!\"",
+        "desc": "Rising under Li Feiyu's name across the Starry Sea, you crushed Wen Tianren, outwitted Jiyin and Xuan Gu, and forged an unbreakable bond with Fairy Zi Ling. On the day your Deity Transformation cleaves the void, a million cultivators of Heavenly Star City behold azure-gold sword light piercing Heaven!"
+      }
+    }
+  }
 };

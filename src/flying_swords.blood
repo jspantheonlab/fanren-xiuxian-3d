@@ -1,0 +1,290 @@
+namespace fanren
+
+// Flying Sword Formation, Circular Great Geng Array & Gold-Devouring Beetle Swarm
+
+/// Autonomous 3D 噬金蟲群 (Gold-Devouring Beetle Swarm): orbits Han Li, darts out to chew enemy posture & restore +3% Qi!
+pub fn step_gold_beetles(mut w: World, dt: f32) {
+    if w.state != STATE_PLAYING || w.zone == ZONE_PVP_ARENA || w.boss_intro_timer > 0.0f32 { return }
+    w.beetle_tick -= dt
+    if w.beetle_tick > 0.0f32 { return }
+    let bt = w.player.beetle_tier.to_f32()
+    w.beetle_tick = clampf(1.35f32 - bt * 0.14f32, 0.55, 1.35)
+
+    // Find closest enemy within 16.5m for the golden beetle swarm to chew!
+    let best_i: i32 = -1
+    let best_d = 16.5f32
+    for i in 0..MAX_ENEMIES {
+        if w.enemies[i].alive == 0 { continue }
+        let d = v3_dist_xz(w.player.x, w.player.z, w.enemies[i].x, w.enemies[i].z)
+        if d < best_d {
+            best_d = d
+            best_i = i.to_i32()
+        }
+    }
+    if best_i >= 0 {
+        let ei = best_i.to_u64()
+        let dmg = (14.0f32 + bt * 8.0f32) * effective_atk_mult(w)
+        add_enemy_posture(mut w, ei, 14.0f32 + bt * 4.0f32)
+        w.player.qi = clampf(w.player.qi + w.player.max_qi * 0.03f32, 0.0, w.player.max_qi)
+        let ex = w.enemies[ei].x
+        let ey = w.enemies[ei].y
+        let ez = w.enemies[ei].z
+        push_combat_event(mut w, EV_BEETLE, dmg, ex, ey + 2.0f32, ez, 0)
+        spawn_burst(mut w, 8, 0, ex, ey + 1.25f32, ez, 6.2, 1.0, 0.84, 0.22, 0.22, 0.42)
+        damage_enemy_core(mut w, ei, dmg, 0.0, 0.0, DamageFlags { sync_coop: true, can_crit: false, force_crit: false, can_relic: false })
+    }
+}
+
+/// Steps all orbiting, striking, returning, riding, and formation-array Azure Bamboo Flying Swords.
+pub fn step_flying_swords(mut w: World, dt: f32) {
+    let active_count = effective_sword_count(w)
+    let px = w.player.x
+    let py = w.player.y
+    let pz = w.player.z
+    let back_x = -std.f32.sin(w.player.yaw)
+    let back_z = -std.f32.cos(w.player.yaw)
+    let right_x = std.f32.cos(w.player.yaw)
+    let right_z = -std.f32.sin(w.player.yaw)
+
+    // Update Great Geng Sword Array zone
+    if w.array.active != 0 {
+        w.array.timer -= dt
+        w.array.tick_timer -= dt
+        if w.array.tick_timer <= 0.0f32 {
+            w.array.tick_timer = 0.38f32
+            let dmg = 26.0f32 * effective_atk_mult(w)
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist_xz(w.array.x, w.array.z, w.enemies[e].x, w.enemies[e].z)
+                if d <= w.array.radius + 1.4f32 {
+                    damage_enemy(mut w, e, dmg, 0.0, 0.0)
+                }
+            }
+            if pvp_rival_targetable(w) {
+                let dr = v3_dist_xz(w.array.x, w.array.z, w.remote.x, w.remote.z)
+                if dr <= w.array.radius + 1.1f32 {
+                    queue_pvp_hit(mut w, 24.0f32, 1, w.remote.x, w.remote.z)
+                }
+            }
+            // Polar circular pillar spawn inside the circular Great Geng Sword Array!
+            let p_ang = rng_range(mut w.rng, 0.0, TAU)
+            let p_rad = w.array.radius * rng_range(mut w.rng, 0.25, 0.88)
+            let sx_p = w.array.x + std.f32.cos(p_ang) * p_rad
+            let sz_p = w.array.z + std.f32.sin(p_ang) * p_rad
+            spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, sx_p, w.array.y, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.85, 11.2, 0.44)
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CYAN, sx_p, w.array.y + 0.14f32, sz_p, 0.0, 0.0, 0.0, 0.0, 0.0, 0.45, 3.2, 0.38)
+            spawn_burst(mut w, 10, 1, sx_p, w.array.y + 2.0f32, sz_p, 7.0, 0.30, 1.0, 0.72, 0.28, 0.48)
+        }
+        if w.array.timer <= 0.0f32 {
+            w.array.active = 0
+            for i in 0..active_count {
+                if w.swords[i].state == SWORD_ARRAY {
+                    w.swords[i].state = SWORD_RETURN
+                    w.swords[i].timer = 0.0
+                }
+            }
+        }
+    }
+
+    for i in 0..active_count {
+        // Sword 0 becomes the hero's underfoot flying sword during 御劍飛行!
+        if i == 0 && w.player.flying != 0 {
+            w.swords[0].state = SWORD_RIDE
+            w.swords[0].x = px
+            w.swords[0].y = py - 0.08f32
+            w.swords[0].z = pz
+            w.swords[0].vx = std.f32.sin(w.player.yaw)
+            w.swords[0].vy = 0.0
+            w.swords[0].vz = std.f32.cos(w.player.yaw)
+            if w.tick % 2 == 0 {
+                spawn_particle(
+                    mut w, 1,
+                    px + rng_range(mut w.rng, -0.35, 0.35), py - 0.1f32, pz + rng_range(mut w.rng, -0.35, 0.35),
+                    -w.player.vx * 0.2f32, -0.3f32, -w.player.vz * 0.2f32,
+                    0.26, 0.98, 0.76, 0.28, 0.42,
+                )
+            }
+            continue
+        } else if i == 0 && w.swords[0].state == SWORD_RIDE {
+            w.swords[0].state = SWORD_ORBIT
+        }
+
+        let st = w.swords[i].state
+        if st == SWORD_ORBIT {
+            // Iconic perfectly circular Xianxia sword-wheel halo floating behind Han Li (1:1 circle, zero oval squash!)
+            let orbit_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
+            let orbit_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let ang = w.time * (if w.player.meditating != 0 { 2.2f32 } else { 1.25f32 }) + (orbit_idx.to_f32() / orbit_n.to_f32()) * TAU
+            let rad = if w.player.meditating != 0 { 2.65f32 } else { 1.46f32 }
+            let tx = if w.player.meditating != 0 {
+                px + std.f32.cos(ang) * rad
+            } else {
+                px + back_x * 1.18f32 + right_x * std.f32.cos(ang) * rad
+            }
+            let ty = if w.player.meditating != 0 {
+                py + 1.55f32 + std.f32.sin(w.time * 2.2f32 + orbit_idx.to_f32() * 0.5f32) * 0.14f32
+            } else {
+                py + 2.38f32 + std.f32.sin(ang) * rad
+            }
+            let tz = if w.player.meditating != 0 {
+                pz + std.f32.sin(ang) * rad
+            } else {
+                pz + back_z * 1.18f32 + right_z * std.f32.cos(ang) * rad
+            }
+            let follow = clampf(dt * 12.0f32, 0.0, 1.0)
+            w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
+            w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
+            w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
+            // Fan blades radially outward around the circular sword halo!
+            if w.player.meditating != 0 {
+                w.swords[i].vx = -std.f32.sin(ang) * 0.35f32
+                w.swords[i].vy = 0.94f32
+                w.swords[i].vz = std.f32.cos(ang) * 0.35f32
+            } else {
+                w.swords[i].vx = right_x * std.f32.cos(ang) * 0.85f32 + std.f32.sin(w.player.yaw) * 0.25f32
+                w.swords[i].vy = std.f32.sin(ang) * 0.85f32
+                w.swords[i].vz = right_z * std.f32.cos(ang) * 0.85f32 + std.f32.cos(w.player.yaw) * 0.25f32
+            }
+        } else if st == SWORD_STRIKE {
+            w.swords[i].timer += dt
+            let ti = w.swords[i].target_idx
+            if ti == REMOTE_TARGET_IDX && pvp_rival_targetable(w) {
+                let desired = v3_norm(vec3(w.remote.x - w.swords[i].x, (w.remote.y + 1.25f32) - w.swords[i].y, w.remote.z - w.swords[i].z))
+                let steer = clampf(dt * 12.5f32, 0.0, 1.0)
+                w.swords[i].vx = lerpf(w.swords[i].vx, desired.x * 38.0f32, steer)
+                w.swords[i].vy = lerpf(w.swords[i].vy, desired.y * 38.0f32, steer)
+                w.swords[i].vz = lerpf(w.swords[i].vz, desired.z * 38.0f32, steer)
+            } else if ti >= 0 && ti.to_u64() < MAX_ENEMIES && w.enemies[ti.to_u64()].alive != 0 {
+                let e = w.enemies[ti.to_u64()]
+                let desired = v3_norm(vec3(e.x - w.swords[i].x, (e.y + 1.3f32) - w.swords[i].y, e.z - w.swords[i].z))
+                let steer = clampf(dt * 11.5f32, 0.0, 1.0)
+                w.swords[i].vx = lerpf(w.swords[i].vx, desired.x * 36.0f32, steer)
+                w.swords[i].vy = lerpf(w.swords[i].vy, desired.y * 36.0f32, steer)
+                w.swords[i].vz = lerpf(w.swords[i].vz, desired.z * 36.0f32, steer)
+            }
+            w.swords[i].x += w.swords[i].vx * dt
+            w.swords[i].y += w.swords[i].vy * dt
+            w.swords[i].z += w.swords[i].vz * dt
+
+            // Emit glowing Sword Aura trail matching equipped cosmetic palette!
+            if w.tick % 2 == 0 {
+                let (tr, tg, tb) = aura_trail_rgb(w)
+                spawn_particle(
+                    mut w, 1, w.swords[i].x, w.swords[i].y, w.swords[i].z,
+                    -w.swords[i].vx * 0.08f32, 0.4f32, -w.swords[i].vz * 0.08f32,
+                    tr, tg, tb, 0.24, 0.28,
+                )
+            }
+
+            // Check collision with unbroken Dungeon Spirit Locks (陣眼封印) so flying swords can shatter seals from range!
+            if w.zone >= ZONE_FROST_PALACE && w.zone <= ZONE_SWORD_TOMB && w.dungeon_seals != 7u32 {
+                for si in 0..MAX_DUNGEON_SEALS {
+                    if (w.dungeon_seals & (1u32 << si.to_u32())) != 0 { continue }
+                    let (sx, sy, sz) = dungeon_seal_pos(w.zone, si)
+                    let sd = v3_dist(vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z), vec3(sx, sy + 2.4f32, sz))
+                    if sd < 3.2f32 {
+                        let _ = break_dungeon_seal(mut w, si)
+                        w.swords[i].state = SWORD_RETURN
+                        w.swords[i].timer = 0.0
+                        break
+                    }
+                }
+            }
+
+            // Check collision with any enemy
+            let hit = for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let ek = w.enemies[e].kind.to_u32()
+                let hit_r = if ek == ENEMY_DRAGON_BOSS || ek == ENEMY_BOSS_THUNDER {
+                    3.8f32
+                } else if ek == ENEMY_BOSS_FROST || ek == ENEMY_BOSS_ABYSS {
+                    2.6f32
+                } else {
+                    2.0f32
+                }
+                let d = v3_dist(
+                    vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
+                )
+                if d < hit_r {
+                    let dmg = 28.0f32 * effective_atk_mult(w)
+                    let kd = v3_norm(vec3(w.swords[i].vx, 0.0, w.swords[i].vz))
+                    let hit_yaw = std.f32.atan2(kd.x, kd.z)
+                    spawn_skill_fx(
+                        mut w, VFX_SWORD_ARC, aura_fx_col(w),
+                        w.enemies[e].x, w.enemies[e].y + 1.25f32, w.enemies[e].z,
+                        0.0, 0.0, 0.0, hit_yaw, if (w.tick % 2) == 0 { 0.75f32 } else { -0.75f32 },
+                        0.85, 2.25, 0.24,
+                    )
+                    spawn_skill_fx(
+                        mut w, VFX_SHOCK_RING, FX_COL_GOLD,
+                        w.enemies[e].x, w.enemies[e].y + 0.14f32, w.enemies[e].z,
+                        0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 2.4, 0.28,
+                    )
+                    let counter_crit = w.perfect_dodge_flash > 0.05f32
+                    damage_enemy_core(mut w, e, dmg, kd.x * 5.0f32, kd.z * 5.0f32, DamageFlags { sync_coop: true, can_crit: true, force_crit: counter_crit, can_relic: true })
+                    break true
+                }
+            } else {
+                false
+            }
+            if !hit && pvp_rival_targetable(w) {
+                let dr = v3_dist(
+                    vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z),
+                    vec3(w.remote.x, w.remote.y + 1.2f32, w.remote.z),
+                )
+                if dr < 2.25f32 {
+                    queue_pvp_hit(mut w, 26.0f32, 0, w.remote.x, w.remote.z)
+                    hit = true
+                }
+            }
+            if hit || w.swords[i].timer > 0.72f32 {
+                w.swords[i].state = SWORD_RETURN
+                w.swords[i].timer = 0.0
+            }
+        } else if st == SWORD_RETURN {
+            w.swords[i].timer += dt
+            let home = vec3(px, py + 1.8f32, pz)
+            let to_home = v3_sub(home, vec3(w.swords[i].x, w.swords[i].y, w.swords[i].z))
+            let dist = v3_len(to_home)
+            if dist < 2.2f32 || w.swords[i].timer > 1.2f32 {
+                w.swords[i].state = SWORD_ORBIT
+            } else {
+                let dir = v3_norm(to_home)
+                w.swords[i].vx = dir.x * 32.0f32
+                w.swords[i].vy = dir.y * 32.0f32
+                w.swords[i].vz = dir.z * 32.0f32
+                w.swords[i].x += w.swords[i].vx * dt
+                w.swords[i].y += w.swords[i].vy * dt
+                w.swords[i].z += w.swords[i].vz * dt
+            }
+        } else if st == SWORD_ARRAY {
+            // Circular Great Geng Sword Formation (圓形大庚劍陣): evenly spaced swords on a crisp rotating ring plunging in a smooth circular wave!
+            let arr_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
+            let arr_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let frac = arr_idx.to_f32() / arr_n.to_f32()
+            let ang = w.time * 2.15f32 + frac * TAU
+            let rad = w.array.radius * 0.86f32
+            let cycle = (w.time * 1.65f32 + frac) % 1.0f32
+            let plunge = if cycle < 0.45f32 {
+                lerpf(8.6f32, 9.4f32, cycle / 0.45f32)
+            } else if cycle < 0.72f32 {
+                let u = (cycle - 0.45f32) / 0.27f32
+                lerpf(9.4f32, 1.15f32, u * u)
+            } else {
+                lerpf(1.15f32, 8.6f32, (cycle - 0.72f32) / 0.28f32)
+            }
+            let tx = w.array.x + std.f32.cos(ang) * rad
+            let ty = w.array.y + plunge
+            let tz = w.array.z + std.f32.sin(ang) * rad
+            let follow = clampf(dt * 18.0f32, 0.0, 1.0)
+            w.swords[i].x = lerpf(w.swords[i].x, tx, follow)
+            w.swords[i].y = lerpf(w.swords[i].y, ty, follow)
+            w.swords[i].z = lerpf(w.swords[i].z, tz, follow)
+            // Point straight downward around the circular formation perimeter!
+            w.swords[i].vx = 0.0
+            w.swords[i].vy = -1.0
+            w.swords[i].vz = 0.01
+        }
+    }
+}

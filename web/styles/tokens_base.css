@@ -1,0 +1,367 @@
+/* Design Tokens, Reset, Viewport Lock & Base Controls */
+
+:root {
+  --ink: rgba(11, 18, 22, 0.78);
+  --ink-strong: rgba(8, 14, 18, 0.90);
+  --jade: #59d4b0;
+  --jade-deep: #1b7261;
+  --gold: #e8c678;
+  --gold-dim: rgba(232, 198, 120, 0.38);
+  --crimson: #cf4242;
+  --violet: #a872dc;
+  --text: #eef4f0;
+  --muted: #9db2b0;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: #081118;
+  color: var(--text);
+  font-family: "Noto Serif TC", "PingFang TC", "Songti SC", "Microsoft JhengHei", Georgia, serif;
+}
+
+#gl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+body.fps-locked #gl-canvas {
+  cursor: none;
+}
+body.touch-mode #gl-canvas {
+  cursor: default;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Overlays */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, rgba(10, 19, 28, 0.32) 0%, rgba(6, 10, 16, 0.78) 100%);
+  z-index: 30;
+  padding: 20px;
+}
+.overlay.visible {
+  display: flex;
+}
+
+.title-card {
+  max-width: 560px;
+  width: 100%;
+  padding: 28px 34px 24px;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(11, 21, 26, 0.76) 0%, rgba(12, 14, 20, 0.84) 100%);
+  border: 1px solid rgba(232, 198, 120, 0.48);
+  border-radius: 12px;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.68), inset 0 0 36px rgba(89, 212, 176, 0.09);
+  backdrop-filter: blur(8px);
+}
+
+.seal-tag {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  border: 1px solid var(--gold-dim);
+  background: rgba(240, 202, 107, 0.08);
+  padding: 5px 14px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.main-title {
+  font-size: clamp(40px, 6.2vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff5d6 0%, #f0ca6b 55%, #b98932 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 8px 28px rgba(240, 202, 107, 0.22);
+  margin-bottom: 6px;
+}
+
+.sub-title {
+  font-size: 18px;
+  letter-spacing: 0.36em;
+  color: #f3888d;
+  margin-bottom: 18px;
+}
+
+.lore-blurb {
+  font-size: 14.5px;
+  line-height: 1.8;
+  color: #d3e2df;
+  margin-bottom: 24px;
+}
+.lore-blurb strong {
+  color: var(--jade);
+  font-weight: 600;
+}
+
+.jade-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 202, 107, 0.55);
+  background: rgba(20, 34, 42, 0.85);
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+  font-family: inherit;
+}
+.jade-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(60, 232, 181, 0.28);
+  background: rgba(26, 52, 56, 0.92);
+}
+.primary-btn {
+  background: linear-gradient(135deg, #155c52 0%, #1e7f6f 52%, #1a4d5c 100%);
+  color: #fff7e2;
+  border-color: rgba(232, 198, 120, 0.82);
+  box-shadow: 0 10px 30px rgba(27, 114, 97, 0.44);
+}
+
+.title-hints {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.title-hints b {
+  color: var(--gold);
+  margin-right: 4px;
+}
+
+.end-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(240, 202, 107, 0.2);
+  border-radius: 10px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+}
+.end-stats div b {
+  display: block;
+  font-size: 20px;
+  color: var(--jade);
+  margin-top: 2px;
+}
+.end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Live HUD */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.hud-panel {
+  pointer-events: auto;
+  background: var(--ink);
+  border: 1px solid rgba(240, 202, 107, 0.30);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.42);
+}
+
+/* Embedded Character Stats (inside unified bottom skills row) */
+.char-stats-embedded {
+  width: 274px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(16, 36, 40, 0.64), rgba(9, 17, 24, 0.78));
+  border: 1px solid rgba(240, 202, 107, 0.24);
+}
+
+.char-head-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.realm-seal {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff6dc;
+  background: linear-gradient(145deg, #1b655c, #0f363c);
+  border: 1.5px solid var(--gold);
+  box-shadow: 0 0 10px rgba(89, 212, 176, 0.28);
+  flex-shrink: 0;
+}
+
+.realm-info {
+  flex: 1;
+  min-width: 0;
+}
+.realm-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.realm-en {
+  display: none;
+}
+
+.sword-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(60, 232, 181, 0.14);
+  border: 1px solid rgba(60, 232, 181, 0.42);
+  color: var(--jade);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  flex-shrink: 0;
+}
+
+.vital-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px 8px;
+}
+
+.bar-group {
+  min-width: 0;
+}
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 9.5px;
+  line-height: 1.15;
+  color: #cddbd8;
+  margin-bottom: 2px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bar-label .bar-k {
+  color: #9ec0ba;
+  flex-shrink: 0;
+}
+.bar-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+.fill-hp { background: linear-gradient(90deg, #b82936, #f05a5d); }
+.fill-qi { background: linear-gradient(90deg, #1691b8, #4ce6d4); }
+.fill-xp { background: linear-gradient(90deg, #b78628, #f7dd7c); }
+.fill-bottle { background: linear-gradient(90deg, #139652, #55f59e); }
+
+.mini-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(240, 202, 107, 0.14);
+  font-size: 10px;
+  line-height: 1.15;
+  color: var(--muted);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mini-stats b {
+  color: var(--text);
+}
+
+.breakthrough-btn {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid #ffe48a;
+  background: linear-gradient(90deg, #a66c14, #e2a93b, #a66c14);
+  color: #191206;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: pulseGold 1.4s infinite;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  white-space: nowrap;
+}
+@keyframes pulseGold {
+  0%, 100% { box-shadow: 0 0 12px rgba(240, 202, 107, 0.45); }
+  50% { box-shadow: 0 0 26px rgba(255, 224, 120, 0.92); }
+}
+

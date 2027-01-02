@@ -1,0 +1,1249 @@
+namespace fanren
+
+// Overworld Landscape, Architecture, Secret-Realm Dungeon Citadels & Spirit Herbs Render Packing
+
+pub fn pack_render_world(
+    w: World,
+    gate_y: f32,
+    mut inst_count: u64,
+    mut instances: [f32],
+    max_inst: u64,
+) {
+    if w.zone == ZONE_OVERWORLD {
+    // 1. Sculpted Autumn Qinghe Terrain & Mirror Ink-Jade Lake Water
+    push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_TERRAIN, 1.0, 1.0, 1.0, 1.0, 0.0, 0.08, FLAG_NONE)
+    push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_WATER, 1.0, 1.0, 1.0, 0.90, 0.0, 0.50, FLAG_WATER)
+
+    // 2. Song Cliff Pavilion Pagoda (清河古閣), Paifang Memorial Arch (燕雲牌坊) & Curved Footbridge (曲橋古渡)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(PAGODA_X, PAGODA_Y - 0.15f32, PAGODA_Z), 0.0, 0.0, 0.0, 1.15, 1.15, 1.15),
+        MESH_PAGODA, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, gate_y, -14.5), 0.0, 0.0, 0.0, 1.0, 1.0, 1.0),
+        MESH_ALTAR_ARCH, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(BRIDGE_X, BRIDGE_Y, BRIDGE_Z), BRIDGE_YAW, 0.0, 0.0, BRIDGE_SX, BRIDGE_SY, BRIDGE_SZ),
+        MESH_BRIDGE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.18, FLAG_NONE,
+    )
+
+    // 3. Central Taiji Spirit Gathering Altar (太極聚靈陣) subtle celadon-gold formation ring & 4 Jade-Stone Steles
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(ALTAR_X, ALTAR_Y + 0.04f32, ALTAR_Z), w.time * 0.20f32, 0.0, 0.0, 6.2, 1.0, 6.2),
+        MESH_RUNE_RING, 0.64, 0.88, 0.62, 0.24, 0.32, 0.4, FLAG_ADDITIVE,
+    )
+    for k in 0..4u64 {
+        let ang = (k.to_f32() / 4.0f32) * TAU + PI * 0.25f32
+        let px = ALTAR_X + std.f32.cos(ang) * 8.6f32
+        let pz = ALTAR_Z + std.f32.sin(ang) * 8.6f32
+        let py = terrain_height(px, pz) - 0.15f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(px, py, pz), ang, 0.0, 0.0, 0.72, 0.82, 0.72),
+            MESH_MONOLITH, 0.94, 0.90, 0.84, 1.0, 0.0, 0.22, FLAG_NONE,
+        )
+    }
+
+    // 4. Western Yanyun Blood Frontier (燕雲血色古戰場) — 6 Sealing Steles, Cinnabar Ring & 6 Tattered War Banners
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 0.05f32, BLOOD_RIDGE_Z), -w.time * 0.28f32, 0.0, 0.0, 9.8, 1.0, 9.8),
+        MESH_RUNE_RING, 0.84, 0.14, 0.12, 0.30, 0.40, 0.5, FLAG_ADDITIVE,
+    )
+    for k in 0..6u64 {
+        let ang = (k.to_f32() / 6.0f32) * TAU
+        let mx = BLOOD_RIDGE_X + std.f32.cos(ang) * 11.4f32
+        let mz = BLOOD_RIDGE_Z + std.f32.sin(ang) * 11.4f32
+        let my = terrain_height(mx, mz) - 0.2f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(mx, my, mz), ang, 0.0, 0.0, 0.92, 1.10, 0.92),
+            MESH_MONOLITH, 0.88, 0.66, 0.62, 1.0, 0.0, 0.30, FLAG_NONE,
+        )
+        let bang = ang + 0.52f32
+        let bx = BLOOD_RIDGE_X + std.f32.cos(bang) * 14.2f32
+        let bz = BLOOD_RIDGE_Z + std.f32.sin(bang) * 14.2f32
+        let by = terrain_height(bx, bz) - 0.12f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), bang + 1.1f32, 0.0, 0.0, 1.12, 1.12, 1.12),
+            MESH_WAR_BANNER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_CLOTH,
+        )
+    }
+
+    // 5. Floating Immortal Spirit Peaks (懸空仙山) & Hovering Xianxia Sky-Ark Warships (仙門戰舟, ref_00_07_0 & ref_00_12_6!)
+    for i in 0..PEAK_COUNT {
+        let pk = floating_peak(i)
+        let bob = std.f32.sin(w.time * 0.55f32 + i.to_f32() * 1.4f32) * 0.35f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(pk.x, pk.y + bob, pk.z), i.to_f32() * 0.9f32, 0.0, 0.0, pk.radius, pk.height * 0.56f32, pk.radius),
+            MESH_FLOATING_PEAK, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+        )
+    }
+    // 3 Colossal Hovering Xianxia Sky-Arks patrolling the stormy heavens above the Pagoda & Blood Battlefield!
+    let arks: [f32; 15] = [
+        -26.0, 26.5, -42.0, 0.55, 1.25,
+        -48.0, 22.0, 12.0, -0.78, 1.15,
+        28.0, 29.0, -34.0, -2.35, 1.08,
+    ]
+    for i in 0..3u64 {
+        let drift = std.f32.sin(w.time * 0.28f32 + i.to_f32() * 2.1f32)
+        let ax = arks[i * 5] + drift * 2.2f32
+        let ay = arks[i * 5 + 1] + std.f32.cos(w.time * 0.42f32 + i.to_f32()) * 0.65f32
+        let az = arks[i * 5 + 2] + std.f32.cos(w.time * 0.22f32 + i.to_f32()) * 1.6f32
+        let ayaw = arks[i * 5 + 3]
+        let asc = arks[i * 5 + 4]
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ax, ay, az), ayaw, 0.04f32 * drift, 0.0, asc, asc, asc),
+            MESH_SKY_ARK, 1.0, 1.0, 1.0, 1.0, 0.0, 0.32, FLAG_NONE,
+        )
+    }
+    // Emerald Spatial Sword-Vortex Portals (青碧劍氣空間漩渦, ref_00_01_0) hovering over the Blood Battlefield!
+    let vortices: [f32; 12] = [
+        -25.5, 5.2, -13.5, 0.4,
+        -42.0, 6.4, -14.0, -0.5,
+        -41.5, 5.8, 3.2, 1.1,
+    ]
+    for i in 0..3u64 {
+        let vx = vortices[i * 4]
+        let vy = terrain_height(vx, vortices[i * 4 + 2]) + vortices[i * 4 + 1] + std.f32.sin(w.time * 1.4f32 + i.to_f32()) * 0.35f32
+        let vz = vortices[i * 4 + 2]
+        let vyaw = vortices[i * 4 + 3]
+        let vsc = 1.45f32 + std.f32.sin(w.time * 2.2f32 + i.to_f32() * 1.7f32) * 0.14f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(vx, vy, vz), vyaw, 0.0, w.time * 0.85f32, vsc, vsc, vsc),
+            MESH_SPIRIT_VORTEX, 1.0, 1.0, 1.0, 1.0, 0.28, 0.8, FLAG_NONE,
+        )
+    }
+
+    // 6. Autumn Crimson Maples (清河紅楓) & Weathered Ink Pines (懸崖古松) with serrated leaf-cluster canopies!
+    for i in 0..MAX_TREES {
+        let t = w.trees[i]
+        let is_maple = i < 15 && (i == 0 || i == 1 || i == 2 || i == 3 || i == 5 || i == 8 || i == 10 || i == 12 || i == 13 || i == 14)
+        let mesh = if is_maple { MESH_MAPLE_TREE } else { MESH_PINE_TREE }
+        let sc = if is_maple { t.scale * 1.15f32 } else { t.scale * 1.06f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(t.x, t.y, t.z), t.yaw, 0.0, 0.0, sc, sc, sc),
+            mesh, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+    // Extra showcase Autumn Crimson Maples framing the Plaza courtyard, Pagoda terrace & Bamboo Lake bridge
+    let extra_maples: [f32; 16] = [
+        -9.5, -28.0, 1.22, 0.6,
+        9.8, -28.5, 1.26, 2.2,
+        10.2, 18.2, 1.16, 3.8,
+        -19.5, 3.5, 1.18, 5.1,
+    ]
+    for i in 0..4u64 {
+        let mx = extra_maples[i * 4]
+        let mz = extra_maples[i * 4 + 1]
+        let ms = extra_maples[i * 4 + 2]
+        let myaw = extra_maples[i * 4 + 3]
+        let my = terrain_height(mx, mz) - 0.15f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(mx, my, mz), myaw, 0.0, 0.0, ms, ms, ms),
+            MESH_MAPLE_TREE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+
+    // 6b. Wuxia Swaying Bamboo Groves (清河墨竹林) ringing the Bamboo Lake & eastern hills
+    let bamboos: [f32; 42] = [
+        15.0, -3.5, 1.15,  22.5, -5.5, 1.25,  31.5, -3.2, 1.18,
+        38.5, 3.5, 1.22,   40.5, 13.5, 1.28,  38.2, 23.0, 1.15,
+        31.5, 29.0, 1.20,  22.0, 29.5, 1.12,  13.2, 23.8, 1.16,
+        8.5, 11.2, 1.05,   11.2, -5.8, 1.10,  16.5, -18.5, 1.18,
+        -13.5, -19.0, 1.12, -16.5, 18.5, 1.08,
+    ]
+    for i in 0..14u64 {
+        let bx = bamboos[i * 3]
+        let bz = bamboos[i * 3 + 1]
+        let bs = bamboos[i * 3 + 2]
+        let by = terrain_height(bx, bz) - 0.14f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), i.to_f32() * 1.61f32, 0.0, 0.0, bs, bs, bs),
+            MESH_BAMBOO_GROVE, 1.0, 1.0, 1.0, 1.0, 0.0, 0.24, FLAG_WIND + FLAG_FOLIAGE,
+        )
+    }
+
+    // 6c. Carved Song Mossy Stone Lanterns (古道石燈籠) lining the Plaza, Mountain Road, Pagoda & Bridge
+    let lanterns: [f32; 20] = [
+        -3.6, -7.8,   3.6, -7.8,
+        -4.2, -16.2,  4.2, -16.2,
+        -3.8, -25.0,  3.8, -25.0,
+        -6.6, -31.0,  6.6, -31.0,
+        10.2, 15.8,   19.6, -1.6,
+    ]
+    for i in 0..10u64 {
+        let lx = lanterns[i * 2]
+        let lz = lanterns[i * 2 + 1]
+        let ly = terrain_height(lx, lz) - 0.06f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(lx, ly, lz), i.to_f32() * 0.52f32, 0.0, 0.0, 0.88, 0.88, 0.88),
+            MESH_STONE_LANTERN, 1.0, 1.0, 1.0, 1.0, 0.0, 0.20, FLAG_NONE,
+        )
+    }
+
+    // 6d. Cast-Iron Song Frontier Fire Braziers (烽火鐵盆) with glowing embers at key architectural thresholds
+    let braziers: [f32; 16] = [
+        -5.8, -12.6,   5.8, -12.6,
+        -4.8, -32.2,   4.8, -32.2,
+        -24.2, -1.5,  -24.2, -10.5,
+        -43.0, -1.0,  -43.0, -11.0,
+    ]
+    for i in 0..8u64 {
+        let bx = braziers[i * 2]
+        let bz = braziers[i * 2 + 1]
+        let by = terrain_height(bx, bz) - 0.05f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(bx, by, bz), i.to_f32() * 0.9f32, 0.0, 0.0, 0.92, 0.92, 0.92),
+            MESH_TORCH_BRAZIER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.16, FLAG_NONE,
+        )
+    }
+
+    // 6d-2. Living Yellow Maple Valley NPCs: 南宮婉 (Nangong Wan at Taiji Altar) & 黃楓坊市執事 (Pavilion Elder at Pagoda Steps)!
+    let ng_y = terrain_height(NPC_NANGONG_X, NPC_NANGONG_Z)
+    let ng_d = v3_dist_xz(w.player.x, w.player.z, NPC_NANGONG_X, NPC_NANGONG_Z)
+    let ng_yaw = if ng_d < 15.0f32 {
+        std.f32.atan2(w.player.x - NPC_NANGONG_X, w.player.z - NPC_NANGONG_Z)
+    } else {
+        -0.58f32
+    }
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_NANGONG_X, ng_y, NPC_NANGONG_Z), ng_yaw, 0.0, 0.0, 1.02, 1.02, 1.02),
+        MESH_NPC_NANGONG, 1.0, 1.0, 1.0, 1.0, 0.0, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.6f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_NANGONG_X, ng_y + 0.08f32, NPC_NANGONG_Z), w.time * 0.9f32, 0.0, 0.0, 1.55, 1.0, 1.55),
+        MESH_RUNE_RING, 1.0, 0.62, 0.78, 0.45, 0.65, 0.8, FLAG_ADDITIVE,
+    )
+
+    let el_y = terrain_height(NPC_ELDER_X, NPC_ELDER_Z)
+    let el_d = v3_dist_xz(w.player.x, w.player.z, NPC_ELDER_X, NPC_ELDER_Z)
+    let el_yaw = if el_d < 15.0f32 {
+        std.f32.atan2(w.player.x - NPC_ELDER_X, w.player.z - NPC_ELDER_Z)
+    } else {
+        0.48f32
+    }
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_ELDER_X, el_y, NPC_ELDER_Z), el_yaw, 0.0, 0.0, 1.06, 1.06, 1.06),
+        MESH_NPC_ELDER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.68, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.5f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_ELDER_X, el_y + 0.08f32, NPC_ELDER_Z), -w.time * 0.8f32, 0.0, 0.0, 1.55, 1.0, 1.55),
+        MESH_RUNE_RING, 1.0, 0.84, 0.36, 0.44, 0.62, 0.8, FLAG_ADDITIVE,
+    )
+
+    // 6d-2b. Sculpted 虛天鼎 (Xutian Immortal Cauldron) landmarks at Taiji Altar West & Pavilion Elder Alchemy Dais!
+    let has_cauldron = (w.player.relics & 2u32) != 0
+    let cd1_x = -6.0f32
+    let cd1_z = -3.4f32
+    let cd1_y = terrain_height(cd1_x, cd1_z)
+    let cd1_bob = if has_cauldron { 0.18f32 + std.f32.sin(w.time * 2.0f32) * 0.07f32 } else { 0.0f32 }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd1_x, cd1_y + cd1_bob, cd1_z), w.time * (if has_cauldron { 0.38f32 } else { 0.10f32 }), 0.0, 0.0, 1.08, 1.08, 1.08),
+        MESH_CAULDRON, 1.0, 1.0, 1.0, 1.0, if has_cauldron { 0.16f32 } else { 0.04f32 }, 0.68, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd1_x, cd1_y + 0.08f32, cd1_z), w.time * 0.7f32, 0.0, 0.0, 1.35, 1.0, 1.35),
+        MESH_RUNE_RING, 0.32, 0.96, 0.78, if has_cauldron { 0.62f32 } else { 0.36f32 }, 0.72, 0.8, FLAG_ADDITIVE,
+    )
+    let cd2_x = -7.6f32
+    let cd2_z = -22.0f32
+    let cd2_y = terrain_height(cd2_x, cd2_z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(cd2_x, cd2_y, cd2_z), 0.35f32, 0.0, 0.0, 1.22, 1.22, 1.22),
+        MESH_CAULDRON, 1.0, 1.0, 1.0, 1.0, 0.08, 0.64, FLAG_NONE,
+    )
+
+    // 6d-3. Active Zone Ancient Spirit Treasure Chests (16 total across Overworld, Starry Sea & Dungeons!)
+    for ci in 0..MAX_CHESTS {
+        let (czone, cx, cy, cz) = chest_zone_and_pos(ci)
+        if czone != w.zone { continue }
+        let opened = (w.chests_opened & (1u32 << ci.to_u32())) != 0
+        let bob = if opened { 0.0f32 } else { 0.06f32 + std.f32.sin(w.time * 2.4f32 + ci.to_f32()) * 0.06f32 }
+        let yaw = ci.to_f32() * 0.92f32 + 0.4f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(cx, cy + bob, cz), yaw, 0.0, 0.0, 1.08, if opened { 0.86f32 } else { 1.08f32 }, 1.08),
+            MESH_SPIRIT_CHEST,
+            if opened { 0.52f32 } else { 1.08f32 },
+            if opened { 0.52f32 } else { 1.02f32 },
+            if opened { 0.56f32 } else { 0.94f32 },
+            1.0, if opened { 0.0f32 } else { 0.16f32 }, if opened { 0.18f32 } else { 0.68f32 }, FLAG_NONE,
+        )
+        if !opened {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(cx, cy + 0.10f32, cz), w.time * 1.5f32 + ci.to_f32(), 0.0, 0.0, 1.55, 1.0, 1.55),
+                MESH_RUNE_RING, 1.0, 0.86, 0.34, 0.58, 0.85, 0.9, FLAG_ADDITIVE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(cx, cy + 0.25f32, cz), w.time * 2.0f32, 0.0, 0.0, 0.42, 6.2, 0.42),
+                MESH_SPIRIT_PILLAR, 1.0, 0.90, 0.40, 0.22, 0.75, 0.8, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+    // 6d-4. Biome 5 (Seven Mysteries Memorial Glen: 厲飛雨碑 + 曲魂傀儡) & Biome 6 (Northern Ancient Teleportation Ruins!)
+    let qh_y = terrain_height(NPC_QUHUN_VALLEY_X, NPC_QUHUN_VALLEY_Z)
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_QUHUN_VALLEY_X, qh_y, NPC_QUHUN_VALLEY_Z), 2.55f32, 0.0, 0.0, 1.12, 1.12, 1.12),
+        MESH_NPC_ELDER, 0.84, 0.76, 0.64, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.35f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_QUHUN_VALLEY_X, qh_y + 0.09f32, NPC_QUHUN_VALLEY_Z), w.time * 0.7f32, 0.0, 0.0, 1.65, 1.0, 1.65),
+        MESH_RUNE_RING, 0.96, 0.74, 0.28, 0.56, 0.75, 0.85, FLAG_ADDITIVE,
+    )
+    // Li Feiyu Memorial Sword-Monument & Maple Pavilion at Seven Mysteries Glen
+    let lf_y = terrain_height(NPC_LIFEIYU_X, NPC_LIFEIYU_Z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_LIFEIYU_X, lf_y, NPC_LIFEIYU_Z), -0.45f32, 0.0, 0.0, 1.25, 1.25, 1.25),
+        MESH_LORE_STELE, 1.08, 0.88, 0.64, 1.0, 0.14, 0.65, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_LIFEIYU_X, lf_y + 0.10f32, NPC_LIFEIYU_Z), -w.time * 0.9f32, 0.0, 0.0, 2.2, 1.0, 2.2),
+        MESH_RUNE_RING, 1.0, 0.54, 0.24, 0.52, 0.72, 0.8, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(SEVEN_MYST_X - 4.0f32, terrain_height(SEVEN_MYST_X - 4.0f32, SEVEN_MYST_Z + 5.0f32) - 0.15f32, SEVEN_MYST_Z + 5.0f32), 0.7f32, 0.0, 0.0, 1.32, 1.32, 1.32),
+        MESH_MAPLE_TREE, 1.12, 0.82, 0.68, 1.0, 0.0, 0.24, FLAG_WIND + FLAG_FOLIAGE,
+    )
+    // Biome 6: Northern Ancient Teleportation Array Ruins (6 Star-Stone Monoliths + Starry Sea Gate!)
+    let ar_y = terrain_height(ANCIENT_RUINS_X, ANCIENT_RUINS_Z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(ANCIENT_RUINS_X, ar_y + 0.08f32, ANCIENT_RUINS_Z), w.time * 0.65f32, 0.0, 0.0, 8.8, 1.0, 8.8),
+        MESH_RUNE_RING, 0.48, 0.66, 1.0, 0.62, 0.86, 0.9, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(PORTAL4_X, ar_y + 2.8f32 + std.f32.sin(w.time * 2.0f32) * 0.24f32, PORTAL4_Z), 0.35f32, 0.0, w.time * 1.1f32, 1.35, 1.35, 1.35),
+        MESH_SPIRIT_VORTEX, 0.64, 0.48, 1.18, 1.0, 0.56, 0.95, FLAG_NONE,
+    )
+    for k in 0..6u64 {
+        let a = (k.to_f32() / 6.0f32) * TAU
+        let rx = ANCIENT_RUINS_X + std.f32.cos(a) * 10.6f32
+        let rz = ANCIENT_RUINS_Z + std.f32.sin(a) * 10.6f32
+        let ry = terrain_height(rx, rz) - 0.15f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(rx, ry, rz), a, 0.0, 0.0, 0.92, 1.24, 0.92),
+            MESH_MONOLITH, 0.64, 0.72, 1.08, 1.0, 0.06, 0.40, FLAG_NONE,
+        )
+    }
+
+    // 6d-5. 7 Sky-Flight Trial Wind Rings (九霄御風靈環) arching across the 7 Floating Sky Isles!
+    for ri in 0..MAX_SKY_RINGS {
+        let (rx, ry, rz, ryaw) = sky_ring_pos(ri)
+        let cleared = (w.sky_rings_mask & (1u32 << ri.to_u32())) != 0
+        let r_sc = if cleared { 2.8f32 } else { 3.35f32 + std.f32.sin(w.time * 3.0f32 + ri.to_f32()) * 0.18f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(rx, ry, rz), ryaw, 0.0, w.time * (if cleared { 0.45f32 } else { 1.45f32 }), r_sc, r_sc, r_sc),
+            MESH_SKY_RING,
+            if cleared { 0.34f32 } else { 1.0f32 },
+            if cleared { 1.0f32 } else { 0.92f32 },
+            if cleared { 0.74f32 } else { 0.42f32 },
+            if cleared { 0.55f32 } else { 0.92f32 },
+            if cleared { 0.42f32 } else { 0.90f32 }, 0.95, FLAG_ADDITIVE,
+        )
+    }
+
+    // 6d-6. Overworld Ancient Lore Steles (0..7) & Living World Spirit Shrines (0..3)
+    for ti in 0..MAX_STELES {
+        let (tzone, tx, ty, tz) = stele_zone_and_pos(ti)
+        if tzone != w.zone { continue }
+        let read = (w.steles_read & (1u32 << ti.to_u32())) != 0
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(tx, ty - 0.06f32, tz), ti.to_f32() * 0.75f32, 0.0, 0.0, 0.92, 0.92, 0.92),
+            MESH_LORE_STELE, if read { 0.88f32 } else { 1.06f32 }, if read { 0.92f32 } else { 1.06f32 }, 1.0, 1.0, if read { 0.04f32 } else { 0.16f32 }, 0.45, FLAG_NONE,
+        )
+    }
+    for si in 0..MAX_SHRINES {
+        let (szone, sx, sy, sz) = shrine_zone_and_pos(si)
+        if szone != w.zone { continue }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(sx, sy + 0.08f32, sz), w.time * 0.9f32, 0.0, 0.0, 2.8, 0.85, 2.8),
+            MESH_LOTUS_HALO, 0.34, 1.0, 0.78, 0.62, 0.86, 0.9, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(sx, sy, sz), w.time * 0.25f32, 0.0, 0.0, 0.88, 0.88, 0.88),
+            MESH_CAULDRON, 0.76, 1.06, 0.92, 1.0, 0.18, 0.68, FLAG_NONE,
+        )
+    }
+
+    // 6e. Mossy Weathered Granite Boulder Clusters (苔岩巨石) anchoring bridge banks, lake shore & cliffs
+    let boulders: [f32; 66] = [
+        9.4, 15.0, 1.15,   13.8, 17.8, 0.95,   21.5, -1.5, 1.25,   18.2, -3.4, 1.05,
+        36.2, 16.5, 1.45,  33.8, 25.0, 1.30,   25.5, 27.5, 1.18,   34.5, 1.5, 1.35,
+        -7.2, -13.5, 1.12,  7.4, -13.2, 1.18,  -8.5, -22.5, 1.35,   8.8, -23.0, 1.40,
+        -10.8, -34.5, 1.55, 11.0, -34.8, 1.50, -11.5, 5.5, 1.05,    10.4, 4.8, 0.95,
+        -22.5, -14.0, 1.40, -25.0, 7.5, 1.32,  -45.5, -6.5, 1.60,   -34.0, -19.5, 1.45,
+        2.5, 21.0, 1.10,   -8.5, 18.0, 1.22,
+    ]
+    for i in 0..22u64 {
+        let rx = boulders[i * 3]
+        let rz = boulders[i * 3 + 1]
+        let rs = boulders[i * 3 + 2]
+        let ry = terrain_height(rx, rz) - 0.18f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(rx, ry, rz), i.to_f32() * 1.41f32, 0.0, 0.0, rs, rs * 0.88f32, rs),
+            MESH_BOULDER, 1.0, 1.0, 1.0, 1.0, 0.0, 0.14, FLAG_NONE,
+        )
+    }
+
+    // 6f. Swaying Golden Autumn Reed Clumps (風起蘆葦) along the Lake shore, Herb Glen & hills
+    let reeds: [f32; 60] = [
+        11.2, 12.2, 1.15,  13.4, 18.8, 1.25,  18.8, 24.4, 1.20,  26.2, 26.2, 1.30,
+        34.2, 24.5, 1.22,  38.2, 18.2, 1.18,  38.5, 8.8, 1.26,   35.0, 1.2, 1.15,
+        28.2, -2.2, 1.22,  21.5, -2.5, 1.18,  15.5, 0.6, 1.12,   11.6, 6.2, 1.16,
+        9.4, 21.5, 1.24,   4.8, 27.5, 1.32,   13.0, 34.5, 1.28,  2.5, 36.2, 1.20,
+        -6.5, 29.5, 1.26,  -12.5, 21.0, 1.18, -14.2, 7.5, 1.14,  -13.0, -5.5, 1.10,
+    ]
+    for i in 0..20u64 {
+        let rx = reeds[i * 3]
+        let rz = reeds[i * 3 + 1]
+        let rs = reeds[i * 3 + 2]
+        let ry = terrain_height(rx, rz) - 0.08f32
+        if ry > WATER_Y - 0.15f32 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(rx, ry, rz), i.to_f32() * 1.17f32, 0.0, 0.0, rs, rs, rs),
+                MESH_REED_CLUMP, 1.0, 1.0, 1.0, 1.0, 0.0, 0.28, FLAG_WIND,
+            )
+        }
+    }
+
+    // 6g. Low Wild Autumn Grass & Fern Patches (秋草叢) softening Plaza borders, road edges, tree bases & shore
+    let grasses: [f32; 78] = [
+        -10.2, 1.5, 1.2,  -10.6, -3.5, 1.1,  -8.2, -9.2, 1.3,   8.4, -9.4, 1.2,
+        10.5, -2.8, 1.2,   10.2, 2.8, 1.1,    7.6, 9.5, 1.3,   -7.8, 9.6, 1.2,
+        -5.0, -11.5, 1.1,   5.2, -11.2, 1.1,  -5.4, -18.5, 1.2,  5.6, -18.2, 1.2,
+        -5.2, -26.2, 1.2,   5.4, -26.4, 1.2,  -8.5, -31.5, 1.3,  8.6, -31.8, 1.3,
+        11.2, 14.2, 1.2,   12.8, 17.2, 1.2,   19.2, -0.5, 1.2,  16.2, -2.2, 1.1,
+        24.5, -4.0, 1.3,   31.0, -1.8, 1.3,   37.5, 12.0, 1.3,  29.5, 27.0, 1.3,
+        15.0, 22.0, 1.2,   -14.5, 13.5, 1.3,
+    ]
+    for i in 0..26u64 {
+        let gx = grasses[i * 3]
+        let gz = grasses[i * 3 + 1]
+        let gs = grasses[i * 3 + 2]
+        let gy = terrain_height(gx, gz) - 0.04f32
+        if gy > WATER_Y + 0.05f32 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(gx, gy, gz), i.to_f32() * 1.73f32, 0.0, 0.0, gs, gs, gs),
+                MESH_GRASS_PATCH, 1.0, 1.0, 1.0, 1.0, 0.0, 0.22, FLAG_WIND,
+            )
+        }
+    }
+
+    // 7. Drifting Song Mountain Valley Mist & Stratus Clouds (雲海流嵐)
+    for i in 0..MAX_CLOUDS {
+        let cl = w.clouds[i]
+        let cx = std.f32.cos(cl.angle) * cl.radius
+        let cz = std.f32.sin(cl.angle) * cl.radius
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(cx, cl.height, cz), -cl.angle, 0.0, 0.0, cl.scale * 1.35f32, cl.scale * 0.65f32, cl.scale * 1.25f32),
+            MESH_CLOUD, 1.0, 1.0, 1.0, 0.44, 0.04, 0.25, FLAG_TRANSLUCENT,
+        )
+    }
+
+    // 7b. Three Glowing Color-Coded Spatial Rift Dungeon Portals (三大秘境空間傳送陣) in Yellow Maple Valley!
+    let px_arr: [f32; 3] = [PORTAL1_X, PORTAL2_X, PORTAL3_X]
+    let pz_arr: [f32; 3] = [PORTAL1_Z, PORTAL2_Z, PORTAL3_Z]
+    let pr_arr: [f32; 3] = [0.35, 1.05, 1.15]
+    let pg_arr: [f32; 3] = [1.05, 0.30, 0.90]
+    let pb_arr: [f32; 3] = [1.20, 0.95, 0.32]
+    for p in 0..3u64 {
+        let ptx = px_arr[p]
+        let ptz = pz_arr[p]
+        let pty = terrain_height(ptx, ptz)
+        let bob = std.f32.sin(w.time * 2.2f32 + p.to_f32() * 2.1f32) * 0.22f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ptx, pty + 0.08f32, ptz), w.time * 1.1f32, 0.0, 0.0, 3.0, 1.0, 3.0),
+            MESH_RUNE_RING, pr_arr[p], pg_arr[p], pb_arr[p], 0.72, 0.78, 0.9, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(ptx, pty + 2.4f32 + bob, ptz), std.f32.atan2(-ptx, -ptz), 0.0, w.time * 1.15f32, 0.95, 0.95, 0.95),
+            MESH_SPIRIT_VORTEX, pr_arr[p], pg_arr[p], pb_arr[p], 1.0, 0.45, 0.9, FLAG_NONE,
+        )
+    }
+    } else if w.zone == ZONE_STARRY_SEA {
+    // ---- REALM 5: 亂星海 · 天星城 (Scattered Star Seas 5-Island Archipelago!) ----
+    push_inst(mut inst_count, mut instances, max_inst, mat4_identity(), MESH_STARRY_SEA, 1.0, 1.0, 1.0, 1.0, 0.0, 0.18, FLAG_NONE)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, WATER_Y, 0.0), 0.0, 0.0, 0.0, 6.4, 1.0, 6.4),
+        MESH_WATER, 0.36, 0.58, 1.15, 0.90, 0.06, 0.65, FLAG_WATER,
+    )
+    // Central Heavenly Star Spire Pagoda (天星聖城 · 妙音閣) + Starlight Ring + Memorial Arch
+    let sp_y = starry_sea_height(0.0, -14.0)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, sp_y - 0.15f32, -14.0), 0.0, 0.0, 0.0, 1.38, 1.48, 1.38),
+        MESH_PAGODA, 0.88, 0.82, 1.16, 1.0, 0.08, 0.36, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, starry_sea_height(0.0, 0.0) + 0.08f32, 0.0), w.time * 0.32f32, 0.0, 0.0, 10.4, 1.0, 10.4),
+        MESH_RUNE_RING, 0.82, 0.56, 1.0, 0.42, 0.72, 0.8, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, starry_sea_height(0.0, 17.5) - 0.12f32, 17.5), 0.0, 0.0, 0.0, 1.06, 1.08, 1.06),
+        MESH_ALTAR_ARCH, 0.86, 0.82, 1.14, 1.0, 0.06, 0.32, FLAG_NONE,
+    )
+    // East Ghost-Spirit Isle Pavilion & Lantern Ring + North Sea Gate Arch + South Kuixing Harbor Arch
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_GHOST_X + 6.0f32, starry_sea_height(STAR_GHOST_X + 6.0f32, STAR_GHOST_Z) - 0.15f32, STAR_GHOST_Z), HALF_PI, 0.0, 0.0, 0.86, 0.92, 0.86),
+        MESH_PAGODA, 0.56, 0.98, 0.96, 1.0, 0.06, 0.34, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_GATE_X, starry_sea_height(STAR_GATE_X, STAR_GATE_Z + 8.0f32) - 0.12f32, STAR_GATE_Z + 8.0f32), 0.0, 0.0, 0.0, 1.14, 1.22, 1.14),
+        MESH_ALTAR_ARCH, 0.60, 0.92, 1.22, 1.0, 0.08, 0.36, FLAG_NONE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_HARBOR_X, starry_sea_height(STAR_HARBOR_X, STAR_HARBOR_Z - 7.5f32) - 0.12f32, STAR_HARBOR_Z - 7.5f32), 0.0, 0.0, 0.0, 1.04, 1.06, 1.04),
+        MESH_ALTAR_ARCH, 0.94, 0.88, 0.78, 1.0, 0.04, 0.28, FLAG_NONE,
+    )
+    // West Starfall Reef Obsidian Monoliths & Crimson-Violet Banners
+    for k in 0..6u64 {
+        let a = (k.to_f32() / 6.0f32) * TAU
+        let rx = STAR_REEF_X + std.f32.cos(a) * 14.5f32
+        let rz = STAR_REEF_Z + std.f32.sin(a) * 14.5f32
+        let ry = starry_sea_height(rx, rz) - 0.12f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(rx, ry, rz), a, 0.0, 0.0, 1.08, 1.38, 1.08),
+            MESH_MONOLITH, 0.76, 0.44, 0.84, 1.0, 0.06, 0.38, FLAG_NONE,
+        )
+    }
+    // 4 Living Starry Sea NPCs: 紫靈仙子 (Zi Ling), 元瑤 (Yuan Yao), 極陰老祖 (Jiyin), 曲魂 (Qu Hun)!
+    let zl_y = starry_sea_height(NPC_ZILING_X, NPC_ZILING_Z)
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_ZILING_X, zl_y, NPC_ZILING_Z), -0.62f32, 0.0, 0.0, 1.02, 1.02, 1.02),
+        MESH_NPC_NANGONG, 0.94, 0.74, 1.18, 1.0, 0.06, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.65f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_ZILING_X, zl_y + 0.09f32, NPC_ZILING_Z), w.time * 0.95f32, 0.0, 0.0, 1.65, 1.0, 1.65),
+        MESH_RUNE_RING, 0.86, 0.48, 1.0, 0.62, 0.82, 0.88, FLAG_ADDITIVE,
+    )
+    let yy_y = starry_sea_height(NPC_YUANYAO_X, NPC_YUANYAO_Z)
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_YUANYAO_X, yy_y, NPC_YUANYAO_Z), -1.45f32, 0.0, 0.0, 1.0, 1.0, 1.0),
+        MESH_NPC_NANGONG, 0.68, 1.08, 1.12, 1.0, 0.08, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.55f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_YUANYAO_X, yy_y + 0.09f32, NPC_YUANYAO_Z), -w.time * 0.95f32, 0.0, 0.0, 1.65, 1.0, 1.65),
+        MESH_RUNE_RING, 0.34, 1.0, 0.94, 0.64, 0.84, 0.9, FLAG_ADDITIVE,
+    )
+    let jy_y = starry_sea_height(NPC_JIYIN_STAR_X, NPC_JIYIN_STAR_Z)
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_JIYIN_STAR_X, jy_y, NPC_JIYIN_STAR_Z), 1.35f32, 0.0, 0.0, 1.16, 1.16, 1.16),
+        MESH_BLOOD_CULT, 0.82, 0.92, 0.78, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
+        0.0, w.time * 0.45f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_JIYIN_STAR_X, jy_y + 0.09f32, NPC_JIYIN_STAR_Z), w.time * 1.1f32, 0.0, 0.0, 1.85, 1.0, 1.85),
+        MESH_RUNE_RING, 0.36, 0.96, 0.62, 0.56, 0.78, 0.85, FLAG_ADDITIVE,
+    )
+    let qs_y = starry_sea_height(NPC_QUHUN_STAR_X, NPC_QUHUN_STAR_Z)
+    push_inst_anim(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_QUHUN_STAR_X, qs_y, NPC_QUHUN_STAR_Z), 0.32f32, 0.0, 0.0, 1.12, 1.12, 1.12),
+        MESH_NPC_ELDER, 0.84, 0.76, 0.64, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        0.0, w.time * 0.35f32, 0.0, 0.0,
+    )
+    // Starry Sea Portals: South Return Gate to Tiannan & North Xu Tian Sea Gate -> Frost Palace!
+    let sr_y = starry_sea_height(STAR_RETURN_X, STAR_RETURN_Z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_RETURN_X, sr_y + 0.08f32, STAR_RETURN_Z), -w.time * 1.3f32, 0.0, 0.0, 3.2, 1.0, 3.2),
+        MESH_RUNE_RING, 0.24, 1.0, 0.72, 0.76, 0.85, 0.9, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_RETURN_X, sr_y + 2.4f32, STAR_RETURN_Z), 0.0, 0.0, w.time * 1.2f32, 1.05, 1.05, 1.05),
+        MESH_SPIRIT_VORTEX, 0.28, 1.0, 0.78, 1.0, 0.48, 0.9, FLAG_NONE,
+    )
+    let sf_y = starry_sea_height(STAR_FROST_PORTAL_X, STAR_FROST_PORTAL_Z)
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_FROST_PORTAL_X, sf_y + 0.08f32, STAR_FROST_PORTAL_Z), w.time * 1.4f32, 0.0, 0.0, 3.5, 1.0, 3.5),
+        MESH_RUNE_RING, 0.34, 0.94, 1.20, 0.78, 0.88, 0.92, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(STAR_FROST_PORTAL_X, sf_y + 2.6f32, STAR_FROST_PORTAL_Z), 0.0, 0.0, -w.time * 1.25f32, 1.15, 1.15, 1.15),
+        MESH_SPIRIT_VORTEX, 0.36, 0.96, 1.22, 1.0, 0.52, 0.92, FLAG_NONE,
+    )
+    // Starry Sea Chests (8..11), Steles (8..11), Shrines (4..5) & Patrolling Immortal Sky-Arks!
+    for ci in 0..MAX_CHESTS {
+        let (czone, cx, cy, cz) = chest_zone_and_pos(ci)
+        if czone != w.zone { continue }
+        let opened = (w.chests_opened & (1u32 << ci.to_u32())) != 0
+        let bob = if opened { 0.0f32 } else { 0.06f32 + std.f32.sin(w.time * 2.4f32 + ci.to_f32()) * 0.06f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(cx, cy + bob, cz), ci.to_f32() * 0.8f32, 0.0, 0.0, 1.08, if opened { 0.86f32 } else { 1.08f32 }, 1.08),
+            MESH_SPIRIT_CHEST, if opened { 0.52f32 } else { 1.08f32 }, if opened { 0.52f32 } else { 1.02f32 }, if opened { 0.56f32 } else { 0.98f32 },
+            1.0, if opened { 0.0f32 } else { 0.18f32 }, if opened { 0.18f32 } else { 0.70f32 }, FLAG_NONE,
+        )
+        if !opened {
+            push_inst(mut inst_count, mut instances, max_inst, mat4_trs(vec3(cx, cy + 0.10f32, cz), w.time * 1.5f32, 0.0, 0.0, 1.6, 1.0, 1.6), MESH_RUNE_RING, 0.84, 0.58, 1.0, 0.62, 0.85, 0.9, FLAG_ADDITIVE)
+        }
+    }
+    for ti in 0..MAX_STELES {
+        let (tzone, tx, ty, tz) = stele_zone_and_pos(ti)
+        if tzone != w.zone { continue }
+        let read = (w.steles_read & (1u32 << ti.to_u32())) != 0
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(tx, ty - 0.06f32, tz), ti.to_f32() * 0.65f32, 0.0, 0.0, 0.94, 0.94, 0.94),
+            MESH_LORE_STELE, 0.82, 0.88, 1.15, 1.0, if read { 0.05f32 } else { 0.18f32 }, 0.48, FLAG_NONE,
+        )
+    }
+    for si in 0..MAX_SHRINES {
+        let (szone, sx, sy, sz) = shrine_zone_and_pos(si)
+        if szone != w.zone { continue }
+        push_inst(mut inst_count, mut instances, max_inst, mat4_trs(vec3(sx, sy + 0.08f32, sz), w.time * 0.95f32, 0.0, 0.0, 2.9, 0.85, 2.9), MESH_LOTUS_HALO, 0.78, 0.56, 1.0, 0.64, 0.88, 0.9, FLAG_ADDITIVE)
+        push_inst(mut inst_count, mut instances, max_inst, mat4_trs(vec3(sx, sy, sz), w.time * 0.25f32, 0.0, 0.0, 0.90, 0.90, 0.90), MESH_CAULDRON, 0.86, 0.82, 1.12, 1.0, 0.18, 0.68, FLAG_NONE)
+    }
+    for k in 0..3u64 {
+        let ang = w.time * 0.08f32 + k.to_f32() * (TAU / 3.0f32)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(std.f32.cos(ang) * 48.0f32, 26.0f32 + k.to_f32() * 3.0f32, std.f32.sin(ang) * 48.0f32), -ang, 0.03, 0.0, 1.20, 1.20, 1.20),
+            MESH_SKY_ARK, 0.88, 0.86, 1.12, 1.0, 0.05, 0.34, FLAG_NONE,
+        )
+    }
+    for i in 0..MAX_CLOUDS {
+        let cl = w.clouds[i]
+        let r_cl = 52.0f32 + (i % 3).to_f32() * 20.0f32
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(std.f32.cos(cl.angle) * r_cl, 24.0f32 + (i % 3).to_f32() * 6.0f32, std.f32.sin(cl.angle) * r_cl), -cl.angle, 0.0, 0.0, cl.scale * 1.7f32, cl.scale * 0.65f32, cl.scale * 1.55f32),
+            MESH_CLOUD, 0.72, 0.76, 1.08, 0.42, 0.06, 0.28, FLAG_TRANSLUCENT,
+        )
+    }
+    } else {
+    // ---- BESPOKE MULTI-STAGE SECRET-REALM DUNGEONS (Zones 1..3) & PVP ARENA (Zone 4) ----
+    let (ar_r, ar_g, ar_b) = if w.zone == ZONE_FROST_PALACE {
+        (0.86f32, 0.98f32, 1.12f32)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        (0.96f32, 0.88f32, 0.92f32)
+    } else if w.zone == ZONE_PVP_ARENA {
+        (1.02f32, 0.98f32, 0.88f32)
+    } else {
+        (1.02f32, 0.98f32, 0.88f32)
+    }
+    let arena_mesh = if w.zone == ZONE_PVP_ARENA {
+        MESH_DUNGEON_ARENA
+    } else if w.zone == ZONE_FROST_PALACE {
+        MESH_DUNGEON_FROST
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        MESH_DUNGEON_ABYSS
+    } else {
+        MESH_DUNGEON_TOMB
+    }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_identity(), arena_mesh, ar_r, ar_g, ar_b, 1.0, 0.0, 0.22, FLAG_NONE,
+    )
+
+    // Luminous central formation circle + Enlarged Dungeon East/West Wing Sanctuaries & Northern Boss Dais Seal!
+    let (rr, rg, rb) = if w.zone == ZONE_FROST_PALACE {
+        (0.28f32, 0.90f32, 1.0f32)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        (0.96f32, 0.20f32, 0.36f32)
+    } else if w.zone == ZONE_PVP_ARENA {
+        (0.96f32, 0.84f32, 0.34f32)
+    } else {
+        (1.0f32, 0.86f32, 0.30f32)
+    }
+    let center_ring_r = if w.zone == ZONE_PVP_ARENA { 12.2f32 } else { 17.5f32 }
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y + 0.06f32, 0.0), w.time * 0.35f32, 0.0, 0.0, center_ring_r, 1.0, center_ring_r),
+        MESH_RUNE_RING, rr, rg, rb, 0.38, 0.58, 0.7, FLAG_ADDITIVE,
+    )
+    if w.zone != ZONE_PVP_ARENA {
+        // Elevated Northern Sovereign Boss Dais Celestial Seal at (0, 5.46, -44)
+        let ny = zone_surface_height(w.zone, BOSS_DAIS_X, BOSS_DAIS_Z)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(BOSS_DAIS_X, ny + 0.08f32, BOSS_DAIS_Z), -w.time * 0.48f32, 0.0, 0.0, 10.6, 1.0, 10.6),
+            MESH_RUNE_RING, rr, rg, rb, 0.46, 0.68, 0.8, FLAG_ADDITIVE,
+        )
+        // Interactive East & West Wing Spirit Sanctuaries at (±42, 4.30, 0) — heal HP & regen 2.2x Qi!
+        for s in 0..2u64 {
+            let wx = if s == 0 { -WING_SANCT_X } else { WING_SANCT_X }
+            let wy = zone_surface_height(w.zone, wx, WING_SANCT_Z)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(wx, wy + 0.08f32, WING_SANCT_Z), w.time * 0.72f32, 0.0, 0.0, 8.6, 1.0, 8.6),
+                MESH_RUNE_RING, 0.32, 0.96, 0.84, 0.48, 0.72, 0.8, FLAG_ADDITIVE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(wx, wy + 0.14f32, WING_SANCT_Z), -w.time * 0.55f32, 0.0, 0.0, 4.6, 0.9, 4.6),
+                MESH_LOTUS_HALO, rr, rg, rb, 0.40, 0.65, 0.8, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+    // Zone-unique monumental 3D dungeon architecture across the enlarged 124m citadel!
+    if w.zone == ZONE_FROST_PALACE {
+        // Zone 1: 虛天冰殿 — Grand Northern Glacial Pagoda, East/West Frost Pavilions, 4 Ice-Jade Paifang Gates,
+        // 2 Curved Jade Bridges, 12 Crystal Monoliths, 12 Ice-Fire Dao Braziers, Frosted Pines & 10 Glacial Crags!
+        let np_y = zone_surface_height(w.zone, 0.0, -51.5)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, np_y - 0.15f32, -51.5), 0.0, 0.0, 0.0, 1.38, 1.44, 1.38),
+            MESH_PAGODA, 0.68, 0.96, 1.26, 1.0, 0.06, 0.38, FLAG_NONE,
+        )
+        // East & West Elevated Frost Wing Side Pavilions
+        for s in 0..2u64 {
+            let side = if s == 0 { -1.0f32 } else { 1.0f32 }
+            let py = zone_surface_height(w.zone, side * 53.5f32, 0.0)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 53.5f32, py - 0.15f32, 0.0), side * HALF_PI, 0.0, 0.0, 0.78, 0.84, 0.78),
+                MESH_PAGODA, 0.64, 0.95, 1.24, 1.0, 0.05, 0.34, FLAG_NONE,
+            )
+            // East & West Wing Paifang Arches framing the elevated wing causeways
+            let ay = zone_surface_height(w.zone, side * 26.5f32, 0.0)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 26.5f32, ay - 0.12f32, 0.0), HALF_PI, 0.0, 0.0, 1.02, 1.06, 1.02),
+                MESH_ALTAR_ARCH, 0.66, 0.94, 1.22, 1.0, 0.04, 0.30, FLAG_NONE,
+            )
+            // Curved Frost-Jade Ceremonial Bridges across the NE & NW scenic promenades
+            let by = zone_surface_height(w.zone, side * 27.0f32, -27.0)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 27.0f32, by - 0.10f32, -27.0), side * 0.785f32, 0.0, 0.0, 1.35, 1.15, 1.15),
+                MESH_BRIDGE, 0.68, 0.96, 1.24, 1.0, 0.04, 0.28, FLAG_NONE,
+            )
+        }
+        // North Boss-Dais & South Arrival Paifang Memorial Arches
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, zone_surface_height(w.zone, 0.0, -23.5) - 0.12f32, -23.5), 0.0, 0.0, 0.0, 1.08, 1.12, 1.08),
+            MESH_ALTAR_ARCH, 0.68, 0.95, 1.24, 1.0, 0.05, 0.32, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, zone_surface_height(w.zone, 0.0, 26.0) - 0.12f32, 26.0), 0.0, 0.0, 0.0, 1.04, 1.06, 1.04),
+            MESH_ALTAR_ARCH, 0.66, 0.94, 1.22, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        // 12 Outer Crystal Frost Monoliths, 12 Ice-Fire Dao Braziers & Frosted Winter Pines!
+        for k in 0..12u64 {
+            let a = (k.to_f32() / 12.0f32) * TAU + 0.2618f32
+            let mx = std.f32.cos(a) * 51.5f32
+            let mz = std.f32.sin(a) * 51.5f32
+            let my = zone_surface_height(w.zone, mx, mz)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(mx, my - 0.12f32, mz), a, 0.0, 0.0, 1.08, 1.48, 1.08),
+                MESH_MONOLITH, 0.56, 0.90, 1.24, 1.0, 0.06, 0.44, FLAG_NONE,
+            )
+            // Alternating Ice-Blue & Fire-Gold Braziers flanking the avenues cleanly (off N/S center axis!)
+            let br = if k < 6 { 18.5f32 } else { 36.5f32 }
+            let ba = ((k % 6).to_f32() / 6.0f32) * TAU + (if k < 6 { 0.0f32 } else { 0.26f32 })
+            let bx = std.f32.cos(ba) * br
+            let bz = std.f32.sin(ba) * br
+            let b_y = zone_surface_height(w.zone, bx, bz)
+            let is_ice = (k % 2) == 0
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(bx, b_y - 0.04f32, bz), ba, 0.0, 0.0, 1.15, 1.15, 1.15),
+                MESH_TORCH_BRAZIER,
+                if is_ice { 0.45f32 } else { 1.18f32 },
+                if is_ice { 0.96f32 } else { 0.80f32 },
+                if is_ice { 1.26f32 } else { 0.48f32 },
+                1.0, 0.0, 0.34, FLAG_NONE,
+            )
+            // Frosted Pine Trees & Glacial Boulders dotting the outer snowy promenade
+            if k < 8 {
+                let pa = (k.to_f32() / 8.0f32) * TAU + 0.3927f32
+                let px_t = std.f32.cos(pa) * 44.5f32
+                let pz_t = std.f32.sin(pa) * 44.5f32
+                let py_t = zone_surface_height(w.zone, px_t, pz_t)
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(px_t, py_t - 0.15f32, pz_t), pa, 0.0, 0.0, 1.18, 1.28, 1.18),
+                    MESH_PINE_TREE, 0.62, 0.94, 1.18, 1.0, 0.0, 0.22, FLAG_WIND + FLAG_FOLIAGE,
+                )
+                let rx_b = std.f32.cos(pa + 0.16f32) * 55.0f32
+                let rz_b = std.f32.sin(pa + 0.16f32) * 55.0f32
+                let ry_b = zone_surface_height(w.zone, rx_b, rz_b)
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(rx_b, ry_b - 0.18f32, rz_b), pa, 0.0, 0.0, 2.2, 1.9, 2.0),
+                    MESH_BOULDER, 0.58, 0.92, 1.24, 1.0, 0.04, 0.42, FLAG_NONE,
+                )
+            }
+        }
+        // 10 Surrounding Glacial Floating Crags ringing the enlarged citadel over a vast frozen mirror sea!
+        for i in 0..10u64 {
+            let a = (i.to_f32() / 10.0f32) * TAU + 0.18f32
+            let pr = 86.0f32 + (i % 3).to_f32() * 9.0f32
+            let bob = std.f32.sin(w.time * 0.55f32 + i.to_f32()) * 0.52f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * pr, 11.0f32 + (i % 4).to_f32() * 4.2f32 + bob, std.f32.sin(a) * pr), a, 0.0, 0.0, 10.5, 12.0, 10.5),
+                MESH_FLOATING_PEAK, 0.64, 0.92, 1.22, 1.0, 0.0, 0.28, FLAG_NONE,
+            )
+        }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, -9.5, 0.0), 0.0, 0.0, 0.0, 4.6, 1.0, 4.6),
+            MESH_WATER, 0.55, 0.92, 1.22, 0.88, 0.05, 0.60, FLAG_WATER,
+        )
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        // Zone 2: 墜魔古淵 — Monumental Northern Abyssal Rift Altar, Twin Obsidian Paifangs, 12 Sealing Monoliths,
+        // 16 Crimson War Banners, 12 Hellfire Braziers, 8 Swirling Spatial Tears, 4 Colossal Dark Sky-Arks & 8 Crags!
+        let na_y = zone_surface_height(w.zone, 0.0, -49.0)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, na_y - 0.15f32, -49.0), 0.0, 0.0, 0.0, 1.28, 1.38, 1.28),
+            MESH_ALTAR_ARCH, 0.86, 0.44, 0.54, 1.0, 0.06, 0.36, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, zone_surface_height(w.zone, 0.0, 26.0) - 0.12f32, 26.0), 0.0, 0.0, 0.0, 1.06, 1.12, 1.06),
+            MESH_ALTAR_ARCH, 0.82, 0.46, 0.54, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        // Colossal Abyssal Spatial Rift looming directly above the Northern Boss Dais!
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, na_y + 10.5f32 + std.f32.sin(w.time * 1.3f32) * 0.45f32, -52.5), 0.0, 0.0, w.time * 0.95f32, 3.4, 3.4, 3.4),
+            MESH_SPIRIT_VORTEX, 1.22, 0.28, 1.08, 1.0, 0.55, 0.95, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, na_y + 10.5f32, -52.2), 0.0, HALF_PI, -w.time * 1.4f32, 9.2, 1.0, 9.2),
+            MESH_RUNE_RING, 0.96, 0.22, 0.52, 0.58, 0.85, 0.9, FLAG_ADDITIVE,
+        )
+        // 12 Demon-Sealing Monoliths, 16 War Banners, 12 Hellfire Braziers & Obsidian Crags across the 124m abyss!
+        for k in 0..12u64 {
+            let a = (k.to_f32() / 12.0f32) * TAU + 0.2618f32
+            let mx = std.f32.cos(a) * 49.5f32
+            let mz = std.f32.sin(a) * 49.5f32
+            let my = zone_surface_height(w.zone, mx, mz)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(mx, my - 0.12f32, mz), a, 0.0, 0.0, 1.18, 1.56, 1.18),
+                MESH_MONOLITH, 0.85, 0.44, 0.54, 1.0, 0.05, 0.42, FLAG_NONE,
+            )
+            let ba = a + 0.18f32
+            let bnx = std.f32.cos(ba) * 54.5f32
+            let bnz = std.f32.sin(ba) * 54.5f32
+            let bny = zone_surface_height(w.zone, bnx, bnz)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(bnx, bny - 0.08f32, bnz), ba + 1.2f32, 0.0, 0.0, 1.42, 1.42, 1.42),
+                MESH_WAR_BANNER, 1.12, 0.68, 0.82, 1.0, 0.0, 0.30, FLAG_CLOTH,
+            )
+            let br = if k < 6 { 18.5f32 } else { 34.5f32 }
+            let bra = ((k % 6).to_f32() / 6.0f32) * TAU + (if k < 6 { 0.0f32 } else { 0.26f32 })
+            let btx = std.f32.cos(bra) * br
+            let btz = std.f32.sin(bra) * br
+            let bty = zone_surface_height(w.zone, btx, btz)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(btx, bty - 0.04f32, btz), bra, 0.0, 0.0, 1.18, 1.18, 1.18),
+                MESH_TORCH_BRAZIER, 1.14, 0.62, 0.70, 1.0, 0.0, 0.26, FLAG_NONE,
+            )
+            if k < 8 {
+                let ca = (k.to_f32() / 8.0f32) * TAU + 0.3927f32
+                let cx_b = std.f32.cos(ca) * 43.0f32
+                let cz_b = std.f32.sin(ca) * 43.0f32
+                let cy_b = zone_surface_height(w.zone, cx_b, cz_b)
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(cx_b, cy_b - 0.20f32, cz_b), ca, 0.0, 0.0, 2.6, 2.3, 2.2),
+                    MESH_BOULDER, 0.62, 0.34, 0.42, 1.0, 0.0, 0.22, FLAG_NONE,
+                )
+            }
+        }
+        // 4 Avenue War Banners lining the Northern Boss Dais approach!
+        for k in 0..4u64 {
+            let sx = if k % 2 == 0 { -8.8f32 } else { 8.8f32 }
+            let sz = if k < 2 { -18.0f32 } else { -31.0f32 }
+            let sy = zone_surface_height(w.zone, sx, sz)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(sx, sy - 0.08f32, sz), 0.35f32 * (if k % 2 == 0 { 1.0f32 } else { -1.0f32 }), 0.0, 0.0, 1.32, 1.32, 1.32),
+                MESH_WAR_BANNER, 1.14, 0.66, 0.80, 1.0, 0.0, 0.30, FLAG_CLOTH,
+            )
+        }
+        // 8 Iconic Fallen Demon Abyss Spatial Tears (空間裂縫) hovering around the 56m rim!
+        for k in 0..8u64 {
+            let a = (k.to_f32() / 8.0f32) * TAU + 0.3927f32
+            let vx = std.f32.cos(a) * 56.0f32
+            let vz = std.f32.sin(a) * 56.0f32
+            let vy = 10.5f32 + (k % 3).to_f32() * 3.2f32 + std.f32.sin(w.time * 1.5f32 + k.to_f32()) * 0.48f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(vx, vy, vz), a + HALF_PI, 0.0, w.time * 1.05f32, 2.05, 2.05, 2.05),
+                MESH_SPIRIT_VORTEX, 1.18, 0.34, 1.08, 1.0, 0.42, 0.9, FLAG_NONE,
+            )
+        }
+        // 4 Colossal Dark Sky-Ark Warships looming overhead + 8 Dark Floating Crags!
+        for k in 0..4u64 {
+            let side = if k % 2 == 0 { -1.0f32 } else { 1.0f32 }
+            let z_ark = if k < 2 { -44.0f32 } else { 10.0f32 }
+            let x_ark = side * (if k < 2 { 42.0f32 } else { 54.0f32 })
+            let y_ark = (if k < 2 { 27.5f32 } else { 23.0f32 }) + std.f32.sin(w.time * 0.48f32 + k.to_f32()) * 0.85f32
+            let sc_a = if k < 2 { 1.48f32 } else { 1.24f32 }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(x_ark, y_ark, z_ark), side * (if k < 2 { 0.65f32 } else { 1.35f32 }), 0.03f32, 0.0, sc_a, sc_a, sc_a),
+                MESH_SKY_ARK, 0.92, 0.56, 0.62, 1.0, 0.0, 0.36, FLAG_NONE,
+            )
+        }
+        for i in 0..8u64 {
+            let a = (i.to_f32() / 8.0f32) * TAU + 0.24f32
+            let pr = 88.0f32 + (i % 2).to_f32() * 12.0f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * pr, 12.0f32 + (i % 3).to_f32() * 5.0f32, std.f32.sin(a) * pr), a, 0.0, 0.0, 11.0, 13.0, 11.0),
+                MESH_FLOATING_PEAK, 0.72, 0.42, 0.48, 1.0, 0.0, 0.24, FLAG_NONE,
+            )
+        }
+    } else if w.zone == ZONE_PVP_ARENA {
+        // Zone 4: 天南論劍台 (Tiannan Sword-Duel Arena) — tight 33m symmetric competitive duel sanctuary!
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(-24.5, DUNGEON_FLOOR_Y - 0.1f32, 0.0), HALF_PI, 0.0, 0.0, 0.98, 1.02, 0.98),
+            MESH_ALTAR_ARCH, 1.05, 0.96, 0.82, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(24.5, DUNGEON_FLOOR_Y - 0.1f32, 0.0), HALF_PI, 0.0, 0.0, 0.98, 1.02, 0.98),
+            MESH_ALTAR_ARCH, 1.05, 0.96, 0.82, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        // Outer counter-rotating duel boundary formation ring
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y + 0.07f32, 0.0), -w.time * 0.42f32, 0.0, 0.0, 20.5, 1.0, 20.5),
+            MESH_RUNE_RING, 0.98, 0.42, 0.28, 0.32, 0.46, 0.6, FLAG_ADDITIVE,
+        )
+        // 8 Staggered gilded monoliths, sect war banners & bronze fire braziers (clear of N/S axes!)
+        for k in 0..8u64 {
+            let a = (k.to_f32() / 8.0f32) * TAU + 0.3927f32
+            let mx = std.f32.cos(a) * 25.8f32
+            let mz = std.f32.sin(a) * 25.8f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(mx, DUNGEON_FLOOR_Y - 0.1f32, mz), a, 0.0, 0.0, 0.92, 1.24, 0.92),
+                MESH_MONOLITH, 1.04, 0.94, 0.78, 1.0, 0.03, 0.34, FLAG_NONE,
+            )
+            let ba = a + 0.20f32
+            let is_north = std.f32.sin(ba) < 0.0f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(ba) * 28.4f32, DUNGEON_FLOOR_Y - 0.08f32, std.f32.sin(ba) * 28.4f32), ba + 1.15f32, 0.0, 0.0, 1.22, 1.22, 1.22),
+                MESH_WAR_BANNER,
+                if is_north { 1.12f32 } else { 0.62f32 },
+                if is_north { 0.56f32 } else { 1.02f32 },
+                if is_north { 0.52f32 } else { 0.94f32 },
+                1.0, 0.0, 0.28, FLAG_CLOTH,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * 18.2f32, DUNGEON_FLOOR_Y - 0.04f32, std.f32.sin(a) * 18.2f32), a, 0.0, 0.0, 1.02, 1.02, 1.02),
+                MESH_TORCH_BRAZIER, 1.08, 0.92, 0.68, 1.0, 0.0, 0.26, FLAG_NONE,
+            )
+        }
+        // 6 Distant Floating Immortal Peaks & 2 Hovering Sect Sky-Ark Spectators on East & West!
+        for i in 0..6u64 {
+            let a = (i.to_f32() / 6.0f32) * TAU + 0.22f32
+            let bob = std.f32.sin(w.time * 0.5f32 + i.to_f32() * 1.1f32) * 0.42f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(std.f32.cos(a) * 54.0f32, 11.0f32 + (i % 3).to_f32() * 4.0f32 + bob, std.f32.sin(a) * 54.0f32), a, 0.0, 0.0, 8.8, 9.8, 8.8),
+                MESH_FLOATING_PEAK, 1.02, 0.96, 0.86, 1.0, 0.0, 0.24, FLAG_NONE,
+            )
+        }
+        for k in 0..2u64 {
+            let side = if k == 0 { -1.0f32 } else { 1.0f32 }
+            let drift = std.f32.sin(w.time * 0.35f32 + side * 1.5f32)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 34.0f32, 23.0f32 + drift * 0.7f32, 0.0), side * HALF_PI, 0.03f32 * drift, 0.0, 1.18, 1.18, 1.18),
+                MESH_SKY_ARK, 1.04, 0.96, 0.86, 1.0, 0.0, 0.32, FLAG_NONE,
+            )
+        }
+    } else {
+        // Zone 3: 九霄劍塚 — Golden Sovereign Pagoda + Colossal Primordial Sky-Sword, 24 Giant Planted Ancient Swords,
+        // Twin Golden Paifang Sword Gates, 2 Hovering Wing Sword-Wheel Mandalas, Autumn Maples & 8 Landable Sword Peaks!
+        let np_y = zone_surface_height(w.zone, 0.0, -51.5)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, np_y - 0.15f32, -51.5), 0.0, 0.0, 0.0, 1.42, 1.48, 1.42),
+            MESH_PAGODA, 1.08, 0.96, 0.78, 1.0, 0.05, 0.34, FLAG_NONE,
+        )
+        // Colossal Primordial Ancient Giant Sword planted majestically behind the Northern Sword Pagoda!
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, np_y + 15.5f32, -62.0), 0.0, HALF_PI, 0.0, 7.6, 7.6, 8.8),
+            MESH_FLYING_SWORD, 1.08, 0.96, 0.66, 1.0, 0.24, 0.85, FLAG_NONE,
+        )
+        // Twin Golden Paifang Sword Gates framing North Boss Dais & South Arrival Avenue
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, zone_surface_height(w.zone, 0.0, -23.0) - 0.12f32, -23.0), 0.0, 0.0, 0.0, 1.08, 1.14, 1.08),
+            MESH_ALTAR_ARCH, 1.08, 0.95, 0.76, 1.0, 0.05, 0.32, FLAG_NONE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, zone_surface_height(w.zone, 0.0, 26.0) - 0.12f32, 26.0), 0.0, 0.0, 0.0, 1.04, 1.08, 1.04),
+            MESH_ALTAR_ARCH, 1.06, 0.94, 0.76, 1.0, 0.04, 0.30, FLAG_NONE,
+        )
+        // 16 Towering Ancient Giant Flying Swords ringing the 53m Sword Tomb perimeter (clear of S-axis!)
+        for k in 0..16u64 {
+            let a = (k.to_f32() / 16.0f32) * TAU + 0.1963f32
+            let sx = std.f32.cos(a) * 53.0f32
+            let sz = std.f32.sin(a) * 53.0f32
+            let sy = zone_surface_height(w.zone, sx, sz)
+            let tilt = 0.20f32 * (if k % 2 == 0 { 1.0f32 } else { -1.0f32 })
+            let sc = if k % 3 == 0 { 6.0f32 } else if k % 2 == 0 { 4.8f32 } else { 3.9f32 }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(sx, sy + sc * 0.70f32, sz), a + HALF_PI, HALF_PI + tilt, 0.0, sc, sc, sc),
+                MESH_FLYING_SWORD, 1.06, 0.95, 0.68, 1.0, 0.14, 0.78, FLAG_NONE,
+            )
+        }
+        // 8 Flanking Ceremonial Giant Swords + Golden Braziers lining the grand pilgrimage sword avenue!
+        for k in 0..8u64 {
+            let side = if k % 2 == 0 { -1.0f32 } else { 1.0f32 }
+            let row = (k / 2).to_f32()
+            let sx = side * (9.5f32 + (k % 2).to_f32() * 0.4f32)
+            let sz = 16.0f32 - row * 16.5f32
+            let sy = zone_surface_height(w.zone, sx, sz)
+            let sc = 3.2f32 + (row * 0.42f32)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(sx, sy + sc * 0.68f32, sz), side * 0.5f32, HALF_PI + side * 0.18f32, 0.0, sc, sc, sc),
+                MESH_FLYING_SWORD, 0.96, 0.98, 0.84, 1.0, 0.16, 0.78, FLAG_NONE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * 6.8f32, sy - 0.04f32, sz + 3.2f32), 0.0, 0.0, 0.0, 1.10, 1.10, 1.10),
+                MESH_TORCH_BRAZIER, 1.10, 0.92, 0.64, 1.0, 0.0, 0.28, FLAG_NONE,
+            )
+        }
+        // 2 Hovering Celestial Sword-Wheel Mandalas + Golden Maple Groves crowning the East & West Wings!
+        for s in 0..2u64 {
+            let side = if s == 0 { -1.0f32 } else { 1.0f32 }
+            let wy = zone_surface_height(w.zone, side * WING_SANCT_X, 0.0)
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(side * WING_SANCT_X, wy + 7.2f32 + std.f32.sin(w.time * 1.1f32 + side) * 0.4f32, 0.0), side * HALF_PI, 0.0, w.time * 0.85f32 * side, 2.8, 2.8, 2.8),
+                MESH_SWORD_WHEEL, 1.06, 0.94, 0.66, 1.0, 0.36, 0.9, FLAG_NONE,
+            )
+            for m in 0..2u64 {
+                let mz = if m == 0 { -13.5f32 } else { 13.5f32 }
+                let my = zone_surface_height(w.zone, side * 46.0f32, mz)
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(side * 46.0f32, my - 0.15f32, mz), side + m.to_f32(), 0.0, 0.0, 1.24, 1.24, 1.24),
+                    MESH_MAPLE_TREE, 1.08, 0.92, 0.68, 1.0, 0.0, 0.18, FLAG_WIND + FLAG_FOLIAGE,
+                )
+            }
+        }
+        // Counter-rotating outer golden-jade Sword Tomb Bagua ring
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(0.0, DUNGEON_FLOOR_Y + 0.09f32, 0.0), -w.time * 0.55f32, 0.0, 0.0, 22.8, 1.0, 22.8),
+            MESH_RUNE_RING, 0.42, 0.96, 0.84, 0.30, 0.52, 0.6, FLAG_ADDITIVE,
+        )
+        // 8 Landable Floating Immortal Sword Peaks encircling the Sword Tomb (each crowned with a giant ancient sword!)
+        for i in 0..8u64 {
+            let a = (i.to_f32() / 8.0f32) * TAU + 0.3927f32
+            let pr = if i % 2 == 0 { 52.0f32 } else { 62.0f32 }
+            let px = std.f32.cos(a) * pr
+            let pz = std.f32.sin(a) * pr
+            let py = 15.5f32 + (i % 3).to_f32() * 3.8f32
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(px, py, pz), i.to_f32() * 1.1f32, 0.0, 0.0, 7.6, 8.6, 7.6),
+                MESH_FLOATING_PEAK, 0.98, 0.92, 0.84, 1.0, 0.0, 0.25, FLAG_NONE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(px, py + 3.2f32, pz), a, HALF_PI + 0.12f32, 0.0, 4.2, 4.2, 4.2),
+                MESH_FLYING_SWORD, 1.08, 0.94, 0.62, 1.0, 0.22, 0.82, FLAG_NONE,
+            )
+        }
+    }
+
+    // Drifting clouds surrounding the floating dungeon citadel (expanded radius for 124m PvE realms!)
+    let cloud_base_r = if w.zone == ZONE_PVP_ARENA { 38.0f32 } else { 68.0f32 }
+    for i in 0..MAX_CLOUDS {
+        let cl = w.clouds[i]
+        let r_cl = cloud_base_r + (i % 3).to_f32() * 16.0f32
+        let h_cl = if i % 2 == 0 { -6.5f32 } else { 23.0f32 + (i % 3).to_f32() * 5.0f32 }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(std.f32.cos(cl.angle) * r_cl, h_cl, std.f32.sin(cl.angle) * r_cl), -cl.angle, 0.0, 0.0, cl.scale * 1.85f32, cl.scale * 0.72f32, cl.scale * 1.65f32),
+            MESH_CLOUD, ar_r, ar_g, ar_b, 0.46, 0.05, 0.25, FLAG_TRANSLUCENT,
+        )
+    }
+
+    // Breakable Dungeon Spirit Locks (3 陣眼封印 Pillars), Dungeon Chests & Frost Palace Jiyin Encounter!
+    if w.zone >= ZONE_FROST_PALACE && w.zone <= ZONE_SWORD_TOMB {
+        for si in 0..MAX_DUNGEON_SEALS {
+            let broken = (w.dungeon_seals & (1u32 << si.to_u32())) != 0
+            let (sx, sy, sz) = dungeon_seal_pos(w.zone, si)
+            if !broken {
+                let bob = std.f32.sin(w.time * 2.8f32 + si.to_f32() * 1.9f32) * 0.22f32
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(sx, sy + bob, sz), w.time * 0.9f32 + si.to_f32(), 0.0, 0.0, 1.18, 1.24, 1.18),
+                    MESH_SPIRIT_SEAL, rr, rg, rb, 1.0, 0.42, 0.92, FLAG_NONE,
+                )
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(sx, sy + 0.14f32, sz), -w.time * 2.2f32, 0.0, 0.0, 3.2, 1.0, 3.2),
+                    MESH_RUNE_RING, rr, rg, rb, 0.72, 0.92, 0.95, FLAG_ADDITIVE,
+                )
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(sx, sy + 1.8f32, sz), w.time * 1.6f32, 0.0, 0.0, 0.52, 11.5, 0.52),
+                    MESH_SPIRIT_PILLAR, rr, rg, rb, 0.30, 0.85, 0.9, FLAG_ADDITIVE,
+                )
+            } else {
+                push_inst(
+                    mut inst_count, mut instances, max_inst,
+                    mat4_trs(vec3(sx, sy + 0.12f32, sz), w.time * 0.5f32, 0.0, 0.0, 2.6, 1.0, 2.6),
+                    MESH_RUNE_RING, 0.28, 1.0, 0.72, 0.34, 0.55, 0.7, FLAG_ADDITIVE,
+                )
+            }
+        }
+        // Dungeon Spirit Treasure Chest (indices 12..14)
+        for ci in 12..15u64 {
+            let (czone, cx, cy, cz) = chest_zone_and_pos(ci)
+            if czone != w.zone { continue }
+            let opened = (w.chests_opened & (1u32 << ci.to_u32())) != 0
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(cx, cy + (if opened { 0.0f32 } else { 0.08f32 }), cz), 0.6f32, 0.0, 0.0, 1.08, if opened { 0.86f32 } else { 1.08f32 }, 1.08),
+                MESH_SPIRIT_CHEST, if opened { 0.52f32 } else { 1.08f32 }, if opened { 0.52f32 } else { 1.02f32 }, if opened { 0.56f32 } else { 0.96f32 },
+                1.0, if opened { 0.0f32 } else { 0.18f32 }, if opened { 0.18f32 } else { 0.70f32 }, FLAG_NONE,
+            )
+            if !opened {
+                push_inst(mut inst_count, mut instances, max_inst, mat4_trs(vec3(cx, cy + 0.10f32, cz), w.time * 1.6f32, 0.0, 0.0, 1.6, 1.0, 1.6), MESH_RUNE_RING, 1.0, 0.86, 0.34, 0.62, 0.88, 0.9, FLAG_ADDITIVE)
+            }
+        }
+        // Frost Palace South Entrance: Jiyin Patriarch lurking to offer the Xu Tian Truce vs Ambush choice!
+        if w.zone == ZONE_FROST_PALACE && w.boss_rush_active == 0 {
+            let jfy = zone_surface_height(w.zone, NPC_JIYIN_FROST_X, NPC_JIYIN_FROST_Z)
+            push_inst_anim(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(NPC_JIYIN_FROST_X, jfy, NPC_JIYIN_FROST_Z), 0.75f32, 0.0, 0.0, 1.15, 1.15, 1.15),
+                MESH_BLOOD_CULT, 0.82, 0.94, 0.82, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
+                0.0, w.time * 0.45f32, 0.0, 0.0,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(NPC_JIYIN_FROST_X, jfy + 0.10f32, NPC_JIYIN_FROST_Z), w.time * 1.1f32, 0.0, 0.0, 1.75, 1.0, 1.75),
+                MESH_RUNE_RING, 0.36, 0.96, 0.62, 0.54, 0.78, 0.85, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+    // Glowing Emerald-Jade Return Portal (歸返黃楓谷傳送陣) at south-east rim of PvE dungeons (hidden in PvP Arena!)
+    if w.zone != ZONE_PVP_ARENA {
+        let ex_boost = if w.dungeon_wave == 4 { 1.38f32 } else { 0.88f32 }
+        let ex_y = zone_surface_height(w.zone, EXIT_PORTAL_X, EXIT_PORTAL_Z)
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(EXIT_PORTAL_X, ex_y + 0.08f32, EXIT_PORTAL_Z), -w.time * 1.4f32, 0.0, 0.0, 3.0f32 * ex_boost, 1.0, 3.0f32 * ex_boost),
+            MESH_RUNE_RING, 0.24, 1.0, 0.72, 0.78, 0.85, 0.9, FLAG_ADDITIVE,
+        )
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(EXIT_PORTAL_X, ex_y + 2.3f32 + std.f32.sin(w.time * 2.4f32) * 0.22f32, EXIT_PORTAL_Z), 0.0, 0.0, w.time * 1.25f32, 0.95f32 * ex_boost, 0.95f32 * ex_boost, 0.95f32 * ex_boost),
+            MESH_SPIRIT_VORTEX, 0.28, 1.0, 0.78, 1.0, 0.48, 0.9, FLAG_NONE,
+        )
+    }
+    }
+
+    // 8. Millennium Spirit Herbs (千年灵草) with glowing floating spirit rings!
+    for i in 0..MAX_HERBS {
+        if w.herbs[i].active == 0 { continue }
+        let hb = w.herbs[i]
+        let bob = std.f32.sin(hb.phase) * 0.18f32
+        let sc = if hb.matured != 0 { 1.38f32 } else { 1.05f32 }
+        let mesh = match hb.kind {
+            2 => MESH_GOLDEN_FRUIT, // 天靈果
+            1 => MESH_VIOLET_FLOWER, // 紫猴花
+            _ => MESH_SPIRIT_HERB, // 玉髓芝
+        }
+        push_inst(
+            mut inst_count, mut instances, max_inst,
+            mat4_trs(vec3(hb.x, hb.y + 0.10f32 + bob, hb.z), hb.phase * 0.5f32, 0.0, 0.0, sc, sc, sc),
+            mesh, 1.0, 1.0, 1.0, 1.0, if hb.matured != 0 { 0.22f32 } else { 0.0f32 }, 0.45, FLAG_NONE,
+        )
+        if hb.matured != 0 {
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(hb.x, hb.y + 0.08f32, hb.z), -hb.phase, 0.0, 0.0, 1.45, 1.0, 1.45),
+                MESH_RUNE_RING, 0.24, 1.0, 0.62, 0.80, 1.0, 0.5, FLAG_ADDITIVE,
+            )
+        }
+    }
+
+}

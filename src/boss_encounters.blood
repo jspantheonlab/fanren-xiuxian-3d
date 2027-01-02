@@ -1,0 +1,356 @@
+namespace fanren
+
+// ============================================================================
+// Modular Sovereign Boss Encounter & Telegraph Director
+// ============================================================================
+// Governs Phase 1 -> Phase 2 Awakenings (55% HP), signature Sovereign arena
+// hazards, parryable vs. unblockable strike telegraphs, and HUD telegraph output.
+
+/// Checks Phase 2 Sovereign Awakening (55% HP) and triggers signature zone AoE mechanics.
+pub fn check_boss_phase2_and_aoe(mut w: World, idx: u64, kind: u32, dt: f32) {
+    let e = w.enemies[idx]
+    let prof = boss_profile(kind)
+    let px = w.player.x
+    let pz = w.player.z
+
+    // Dramatic Phase 2 Awakening at profile enrage threshold (55% HP)!
+    if w.boss_phase < 2 && e.hp <= e.max_hp * prof.enrage_ratio {
+        w.boss_phase = 2
+        w.boss_special_cd = 0.85f32
+        w.sfx_mask |= SFX_BOSS_ROAR
+        w.sfx_mask2 |= SFX2_BOSS_INTRO
+        w.cam.shake = 0.88f32
+        w.impact_flash = 0.65f32
+        set_notice(mut w, NOTICE_BOSS_PHASE2, prof.ui_id)
+        push_combat_event(mut w, EV_PHASE2, 2.0, e.x, e.y + 3.2f32, e.z, prof.ui_id)
+        let gy = zone_surface_height(w.zone, e.x, e.z)
+        spawn_skill_fx(mut w, VFX_SHOCK_RING, prof.fx_col, e.x, gy + 0.18f32, e.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 17.5, 0.98)
+        spawn_skill_fx(mut w, VFX_PILLAR, prof.fx_col, e.x, gy, e.z, 0.0, 0.0, 0.0, 0.0, 0.0, 2.3, 22.0, 1.05)
+        spawn_burst(mut w, 36, 1, e.x, e.y + 2.0f32, e.z, 13.0, 1.0, 0.44, 0.28, 0.44, 0.92)
+    }
+
+    w.boss_special_cd -= dt
+    if w.boss_special_cd > 0.0f32 { return }
+    let p2 = w.boss_phase >= 2
+    w.boss_special_cd = if p2 { prof.special_cd_p2 } else { prof.special_cd_p1 }
+
+    if kind == ENEMY_BOSS_FROST || kind == ENEMY_BOSS_JIYIN {
+        if p2 {
+            // Phase 2 Glacial Prison: Frost Nova around Xuan Gu + 4 cardinal Ice Spikes boxing Han Li!
+            spawn_danger_zone(mut w, DZ_FROST_NOVA, e.x, e.z, 7.4, 1.32, 30.0)
+            for k in 0..4u64 {
+                let a = w.time + k.to_f32() * (TAU / 4.0f32)
+                spawn_danger_zone(
+                    mut w, DZ_FROST_NOVA,
+                    px + std.f32.cos(a) * 4.4f32,
+                    pz + std.f32.sin(a) * 4.4f32,
+                    3.8, 1.22f32 + k.to_f32() * 0.12f32, 26.0,
+                )
+            }
+        } else {
+            spawn_danger_zone(mut w, DZ_FROST_NOVA, px, pz, 4.6, 1.25, 24.0)
+        }
+    } else if kind == ENEMY_BOSS_ABYSS {
+        if p2 {
+            // Phase 2 Abyssal Meteor Rain + Blood-Flame Ring
+            for k in 0..4u64 {
+                let ox = if k == 0 { 0.0f32 } else { rng_range(mut w.rng, -8.0, 8.0) }
+                let oz = if k == 0 { 0.0f32 } else { rng_range(mut w.rng, -8.0, 8.0) }
+                spawn_danger_zone(mut w, DZ_METEOR, px + ox, pz + oz, 4.6, 1.05f32 + k.to_f32() * 0.18f32, 32.0)
+            }
+            spawn_danger_zone(mut w, DZ_METEOR, e.x, e.z, 6.8, 1.38, 28.0)
+        } else {
+            spawn_danger_zone(mut w, DZ_METEOR, px, pz, 4.4, 1.20, 26.0)
+            spawn_danger_zone(mut w, DZ_METEOR, px + rng_range(mut w.rng, -5.5, 5.5), pz + rng_range(mut w.rng, -5.5, 5.5), 4.0, 1.48, 24.0)
+        }
+    } else {
+        // Primordial Thunder Dragon / Ink-Blood Dragon: Dive-Beam Thunder / Blood-Flame line sweep!
+        let dz_kind = if kind == ENEMY_BOSS_THUNDER { DZ_THUNDER_SLAM } else { DZ_METEOR }
+        if p2 {
+            let dir = v3_norm(vec3(px - e.x, 0.0, pz - e.z))
+            for k in 0..3u64 {
+                let step = (k.to_f32() - 1.0f32) * 5.6f32
+                spawn_danger_zone(mut w, dz_kind, px + dir.x * step, pz + dir.z * step, 4.8, 1.05f32 + k.to_f32() * 0.22f32, 34.0)
+            }
+            if kind == ENEMY_BOSS_THUNDER {
+                // Cross-lightning flank zones in Phase 2
+                spawn_danger_zone(mut w, DZ_THUNDER_SLAM, px - dir.z * 5.2f32, pz + dir.x * 5.2f32, 4.0, 1.36, 28.0)
+                spawn_danger_zone(mut w, DZ_THUNDER_SLAM, px + dir.z * 5.2f32, pz - dir.x * 5.2f32, 4.0, 1.36, 28.0)
+            }
+        } else {
+            spawn_danger_zone(mut w, dz_kind, px, pz, 4.8, 1.25, 28.0)
+        }
+    }
+}
+
+/// Determines whether the Sovereign's next wind-up strike is a Crimson Unblockable or Gold-Jade Parryable attack.
+priv fn choose_boss_unblockable(w: World, kind: u32) -> u8 {
+    let prof = boss_profile(kind)
+    let cadence = if w.boss_phase >= 2 { prof.unblockable_every_p2 } else { prof.unblockable_every_p1 }
+    if cadence > 0 && ((w.tick / 17u32) % cadence) == 0 {
+        1u8
+    } else {
+        0u8
+    }
+}
+
+/// Steps serpentine flying Sovereign Dragon Bosses (Ink-Blood Dragon / Primordial Thunder Dragon).
+pub fn step_boss_dragon(
+    mut w: World,
+    i: u64,
+    kind: u32,
+    dt: f32,
+    atk_wind: f32,
+    atk_cd_full: f32,
+    dx: f32,
+    dy: f32,
+    dz: f32,
+    dist_xz: f32,
+) {
+    let px = w.player.x
+    let pz = w.player.z
+    let is_thunder = kind == ENEMY_BOSS_THUNDER
+
+    // Announce Overworld Boss + trigger 2.15s AAA Boss Reveal Cinematic when player first approaches Blood Ridge!
+    if !is_thunder && dist_xz < 25.0f32 && w.boss_announced == 0 {
+        w.boss_announced = 1
+        w.sfx_mask |= SFX_BOSS_ROAR
+        set_notice(mut w, NOTICE_BOSS_AWAKEN, 0)
+        if (w.boss_intro_seen & 2u32) == 0 {
+            w.boss_intro_seen |= 2u32
+            w.boss_intro_timer = 2.15f32
+            w.boss_intro_kind = 1
+            w.sfx_mask2 |= SFX2_BOSS_INTRO
+        }
+    }
+
+    // Majestic high-soaring serpentine dragon flight
+    let engaged = is_thunder || dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
+    let base_cx = if is_thunder { 0.0f32 } else { BLOOD_RIDGE_X - 4.0f32 }
+    let base_cz = if is_thunder { -12.0f32 } else { BLOOD_RIDGE_Z }
+    let base_y = if is_thunder { zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z) + 7.6f32 } else { BLOOD_RIDGE_Y + 7.6f32 }
+    let orbit_cx = if engaged { lerpf(base_cx, px, 0.35f32) } else { base_cx }
+    let orbit_cz = if engaged { lerpf(base_cz, pz, 0.35f32) } else { base_cz }
+    let orbit_r = if is_thunder { 22.0f32 } else if engaged { 12.5f32 } else { 8.5f32 }
+    let p2_spd = if w.boss_phase >= 2 { 1.18f32 } else { 1.0f32 }
+    let ang = w.enemies[i].phase * (if is_thunder { 0.82f32 } else { 0.68f32 }) * p2_spd
+    let tx = orbit_cx + std.f32.cos(ang) * orbit_r
+    let tz = orbit_cz + std.f32.sin(ang) * orbit_r
+    let ty = base_y + std.f32.sin(w.enemies[i].phase * 1.55f32) * 2.2f32
+
+    let follow = clampf(dt * 2.6f32, 0.0, 1.0)
+    let nx = lerpf(w.enemies[i].x, tx, follow)
+    let ny = lerpf(w.enemies[i].y, ty, follow)
+    let nz = lerpf(w.enemies[i].z, tz, follow)
+    let mvx = nx - w.enemies[i].x
+    let mvz = nz - w.enemies[i].z
+    if w.enemies[i].atk_state == ATK_WINDUP && dist_xz > 0.1f32 {
+        w.enemies[i].yaw = std.f32.atan2(dx, dz)
+    } else if mvx * mvx + mvz * mvz > 0.0001f32 {
+        w.enemies[i].yaw = std.f32.atan2(mvx, mvz)
+    }
+    w.enemies[i].x = nx
+    w.enemies[i].y = ny
+    w.enemies[i].z = nz
+
+    if engaged && w.state == STATE_PLAYING {
+        check_boss_phase2_and_aoe(mut w, i, kind, dt)
+        if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+            w.enemies[i].atk_state = ATK_WINDUP
+            w.enemies[i].atk_cd = atk_wind
+            w.enemy_unblockable[i] = choose_boss_unblockable(w, kind)
+        } else if w.enemies[i].atk_state == ATK_WINDUP {
+            let unb = w.enemy_unblockable[i] != 0
+            if w.tick % 3 == 0 {
+                let pr = 1.0f32
+                let pg = if unb { 0.18f32 } else if is_thunder { 0.88f32 } else { 0.72f32 }
+                let pb = if unb { 0.22f32 } else if is_thunder { 0.36f32 } else { 0.28f32 }
+                spawn_particle(
+                    mut w, 0,
+                    w.enemies[i].x + std.f32.sin(w.enemies[i].yaw) * 1.4f32,
+                    w.enemies[i].y,
+                    w.enemies[i].z + std.f32.cos(w.enemies[i].yaw) * 1.4f32,
+                    0.0, 1.35, 0.0,
+                    pr, pg, pb, 0.42, 0.28,
+                )
+            }
+            if w.enemies[i].atk_cd <= 0.0f32 {
+                w.enemies[i].atk_state = ATK_FOLLOW
+                w.enemies[i].atk_cd = atk_cd_full
+                let to_p = v3_norm(vec3(dx, dy, dz))
+                let p2_extra: u64 = if w.boss_phase >= 2 { 2 } else { 0 }
+                let shots: u64 = (if is_thunder { 5 } else { 3 }) + p2_extra
+                let half_s = (shots - 1).to_f32() * 0.5f32
+                for k in 0..shots {
+                    let spread = (k.to_f32() - half_s) * 0.18f32
+                    let cs = std.f32.cos(spread)
+                    let sn = std.f32.sin(spread)
+                    let spd = if is_thunder { 18.5f32 } else { 16.5f32 }
+                    let vx = (to_p.x * cs - to_p.z * sn) * spd
+                    let vz = (to_p.x * sn + to_p.z * cs) * spd
+                    let vy = to_p.y * spd
+                    let dmg = if is_thunder { 28.0f32 } else { 24.0f32 }
+                    spawn_enemy_proj(mut w, 1, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, vx, vy, vz, dmg, 0.72)
+                }
+                if is_thunder || w.enemy_unblockable[i] != 0 {
+                    let bx = px + rng_range(mut w.rng, -5.5, 5.5)
+                    let bz = pz + rng_range(mut w.rng, -5.5, 5.5)
+                    spawn_bolt(mut w, 0, bx, zone_surface_height(w.zone, bx, bz), bz, 30.0, 0.45)
+                    if v3_dist_xz(px, pz, bx, bz) < 2.6f32 {
+                        damage_player_from(mut w, 22.0, i.to_i32(), w.enemy_unblockable[i] != 0)
+                    }
+                    w.sfx_mask |= SFX_THUNDER
+                }
+                w.sfx_mask |= SFX_BOSS_ROAR
+                spawn_burst(
+                    mut w, 14, 0, w.enemies[i].x, w.enemies[i].y, w.enemies[i].z, 8.0,
+                    1.0, if is_thunder { 0.82f32 } else { 0.22f32 }, if is_thunder { 0.32f32 } else { 0.14f32 }, 0.44, 0.55,
+                )
+            }
+        }
+    }
+}
+
+/// Steps humanoid Sovereign Dungeon Bosses (Xu Tian Frost Sovereign / Fallen Devil Sovereign).
+pub fn step_boss_humanoid(
+    mut w: World,
+    i: u64,
+    kind: u32,
+    dt: f32,
+    atk_wind: f32,
+    atk_cd_full: f32,
+    dx: f32,
+    dy: f32,
+    dz: f32,
+    dist_xz: f32,
+) {
+    let is_frost = kind == ENEMY_BOSS_FROST || kind == ENEMY_BOSS_JIYIN
+    let is_open_rival = (w.zone == ZONE_OVERWORLD || w.zone == ZONE_STARRY_SEA) && (kind == ENEMY_BOSS_WEN || kind == ENEMY_BOSS_JIYIN)
+    let engaged = !is_open_rival || dist_xz < 28.0f32 || w.enemies[i].hp < w.enemies[i].max_hp
+    let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
+    let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
+    w.enemies[i].yaw = std.f32.atan2(dir_x, dir_z)
+
+    if !engaged {
+        let p_ang = w.enemies[i].phase * 0.6f32
+        let tx = w.enemies[i].home_x + std.f32.cos(p_ang) * 4.0f32
+        let tz = w.enemies[i].home_z + std.f32.sin(p_ang) * 4.0f32
+        w.enemies[i].x = lerpf(w.enemies[i].x, tx, clampf(dt * 2.0f32, 0.0, 1.0))
+        w.enemies[i].z = lerpf(w.enemies[i].z, tz, clampf(dt * 2.0f32, 0.0, 1.0))
+        let bg0 = zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z)
+        w.enemies[i].y = lerpf(w.enemies[i].y, bg0 + (if is_frost { 1.4f32 } else { 0.35f32 }), clampf(dt * 6.0f32, 0.0, 1.0))
+        return
+    }
+
+    let orbit_sign = if is_frost { 1.0f32 } else { -1.0f32 }
+    let cast_slow = if w.enemies[i].atk_state == ATK_WINDUP { 0.28f32 } else { 1.0f32 }
+    let p2_agility = if w.boss_phase >= 2 { 1.22f32 } else { 1.0f32 }
+    let desired_rad = (if dist_xz > 13.5f32 { 5.4f32 } else if dist_xz < 7.0f32 { -3.8f32 } else { 0.0f32 }) * cast_slow * p2_agility
+    let strafe = 4.6f32 * orbit_sign * cast_slow * p2_agility
+    w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_rad - dir_z * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
+    w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_rad + dir_x * strafe, clampf(dt * 4.2f32, 0.0, 1.0))
+    w.enemies[i].x += w.enemies[i].vx * dt
+    w.enemies[i].z += w.enemies[i].vz * dt
+    let bspd = std.f32.sqrt(w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz)
+    w.enemies[i].walk_phase += dt * (1.2f32 + bspd * 1.45f32)
+    let br = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
+    let b_max = zone_playable_radius(w.zone) - 4.5f32
+    if br > b_max {
+        let s = b_max / br
+        w.enemies[i].x *= s
+        w.enemies[i].z *= s
+    }
+    let hover = (if is_frost { 1.85f32 } else { 0.55f32 }) + std.f32.sin(w.enemies[i].phase * 2.4f32) * 0.32f32
+    let bg = zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z)
+    w.enemies[i].y = lerpf(w.enemies[i].y, bg + hover, clampf(dt * 7.0f32, 0.0, 1.0))
+
+    if w.state == STATE_PLAYING {
+        check_boss_phase2_and_aoe(mut w, i, kind, dt)
+        if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+            w.enemies[i].atk_state = ATK_WINDUP
+            w.enemies[i].atk_cd = atk_wind
+            w.enemy_unblockable[i] = choose_boss_unblockable(w, kind)
+        } else if w.enemies[i].atk_state == ATK_WINDUP {
+            let unb = w.enemy_unblockable[i] != 0
+            if w.tick % 3 == 0 {
+                let pr = if unb { 1.0f32 } else if is_frost { 0.36f32 } else { 1.0f32 }
+                let pg = if unb { 0.16f32 } else if is_frost { 0.94f32 } else { 0.76f32 }
+                let pb = if unb { 0.22f32 } else if is_frost { 1.0f32 } else { 0.30f32 }
+                spawn_particle(
+                    mut w, 1,
+                    w.enemies[i].x + dir_x * 0.7f32,
+                    w.enemies[i].y + 1.85f32,
+                    w.enemies[i].z + dir_z * 0.7f32,
+                    0.0, 1.4, 0.0,
+                    pr, pg, pb, 0.36, 0.28,
+                )
+            }
+            if w.enemies[i].atk_cd <= 0.0f32 {
+                w.enemies[i].atk_state = ATK_FOLLOW
+                w.enemies[i].atk_cd = atk_cd_full
+                let aim = v3_norm(vec3(dx, dy, dz))
+                let p2_extra: u64 = if w.boss_phase >= 2 { 2 } else { 0 }
+                let shots: u64 = (if is_frost { 5 } else { 7 }) + p2_extra
+                let half_s = (shots - 1).to_f32() * 0.5f32
+                for k in 0..shots {
+                    let spread = (k.to_f32() - half_s) * (if is_frost { 0.21f32 } else { 0.26f32 })
+                    let cs = std.f32.cos(spread)
+                    let sn = std.f32.sin(spread)
+                    let spd = if is_frost { 14.5f32 } else { 15.5f32 }
+                    spawn_enemy_proj(
+                        mut w, 1, w.enemies[i].x, w.enemies[i].y + 1.5f32, w.enemies[i].z,
+                        (aim.x * cs - aim.z * sn) * spd, aim.y * spd, (aim.x * sn + aim.z * cs) * spd,
+                        if is_frost { 19.0f32 } else { 23.0f32 }, 0.55,
+                    )
+                }
+                // Close-range shockwave punish if player hugs boss during unblockable strike
+                if w.enemy_unblockable[i] != 0 && dist_xz < 4.5f32 {
+                    damage_player_from(mut w, 24.0f32, i.to_i32(), true)
+                }
+                w.sfx_mask |= SFX_BOSS_ROAR
+                spawn_burst(
+                    mut w, 14, 0, w.enemies[i].x, w.enemies[i].y + 1.6f32, w.enemies[i].z, 7.2,
+                    if is_frost { 0.34f32 } else { 0.96f32 },
+                    if is_frost { 0.90f32 } else { 0.16f32 },
+                    if is_frost { 1.0f32 } else { 0.28f32 },
+                    0.34, 0.55,
+                )
+            }
+        }
+    }
+}
+
+/// Computes HUD telegraph summary `(telegraph_kind, telegraph_prog, active_danger_count, pattern_id)`.
+pub fn compute_boss_telegraph_hud(w: World, boss_active: bool) -> (u32, f32, u32, u32) {
+    let dz_count: u32 = 0
+    let max_dz_prog: f32 = 0.0
+    for i in 0..MAX_DANGER_ZONES {
+        if w.danger_zones[i].active != 0 {
+            dz_count += 1
+            let dur = if w.danger_zones[i].duration > 0.05f32 { w.danger_zones[i].duration } else { 0.05f32 }
+            let prog = clampf(1.0f32 - w.danger_zones[i].timer / dur, 0.0, 1.0)
+            if prog > max_dz_prog {
+                max_dz_prog = prog
+            }
+        }
+    }
+    if !boss_active {
+        return (if dz_count > 0 { TELEGRAPH_AOE } else { TELEGRAPH_NONE }, max_dz_prog, dz_count, BOSS_PAT_IDLE)
+    }
+    let boss = w.enemies[15]
+    let bk = boss.kind.to_u32()
+    let prof = boss_profile(bk)
+
+    if w.enemy_stagger[15] > 0.05f32 {
+        return (TELEGRAPH_STAGGER, clampf(w.enemy_stagger[15] / 4.2f32, 0.0, 1.0), dz_count, BOSS_PAT_IDLE)
+    }
+    if boss.atk_state == ATK_WINDUP {
+        let prog = clampf(1.0f32 - boss.atk_cd / prof.windup_sec, 0.0, 1.0)
+        let tkind = if w.enemy_unblockable[15] != 0 { TELEGRAPH_UNBLOCKABLE } else { TELEGRAPH_PARRYABLE }
+        return (tkind, prog, dz_count, BOSS_PAT_VOLLEY)
+    }
+    if dz_count > 0 {
+        return (TELEGRAPH_AOE, max_dz_prog, dz_count, prof.signature_pattern)
+    }
+    (TELEGRAPH_NONE, 0.0f32, 0u32, BOSS_PAT_IDLE)
+}

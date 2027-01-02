@@ -1,0 +1,633 @@
+/* Cultivation Pavilion, Alchemy, Forge, Relics & NPC Dialogue */
+
+/* ==== Milestone 1: 3D Combat Overlay, Pavilion, Relics, Quick Pills & Boss Phase 2 ==== */
+.combat-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.title-save-pill {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(89, 212, 176, 0.55);
+  background: rgba(16, 52, 48, 0.72);
+  color: #b7ffea;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.relic-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.relic-ico {
+  width: 19px;
+  height: 19px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  background: rgba(16, 26, 34, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0.36;
+  filter: grayscale(0.9);
+  transition: all 0.2s ease;
+}
+.relic-ico.unlocked {
+  opacity: 1;
+  filter: none;
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(44, 86, 82, 0.92), rgba(26, 40, 56, 0.94));
+  box-shadow: 0 0 12px rgba(240, 202, 107, 0.45);
+}
+.buff-chip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.buff-fury {
+  background: rgba(154, 30, 38, 0.85);
+  border: 1px solid rgba(255, 138, 92, 0.75);
+  color: #ffe8d2;
+  box-shadow: 0 0 10px rgba(255, 92, 64, 0.42);
+}
+.buff-ward {
+  background: rgba(32, 76, 128, 0.86);
+  border: 1px solid rgba(114, 214, 255, 0.75);
+  color: #ddf5ff;
+}
+
+.boss-phase-tag {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff6dd;
+  background: linear-gradient(90deg, #b61c34, #e55b26);
+  border: 1px solid rgba(255, 224, 132, 0.85);
+  box-shadow: 0 0 12px rgba(255, 76, 62, 0.65);
+  animation: bossEnragePulse 1.1s ease-in-out infinite;
+}
+@keyframes bossEnragePulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.06); filter: brightness(1.22); }
+}
+.boss-panel.phase2 {
+  border-color: rgba(255, 96, 68, 0.88);
+  box-shadow: 0 0 24px rgba(240, 56, 48, 0.48);
+}
+.boss-panel.phase2 .boss-fill {
+  background: linear-gradient(90deg, #7e0d24, #e8263e, #ff9638);
+}
+
+.tool-btn-pavilion {
+  border-color: rgba(242, 198, 94, 0.56);
+  background: linear-gradient(135deg, rgba(64, 46, 22, 0.84), rgba(18, 28, 34, 0.90));
+  color: #fff1cc;
+}
+.tool-btn-pavilion:hover {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(240, 202, 107, 0.38);
+}
+
+/* Pavilion Modal */
+.pavilion-modal {
+  width: min(820px, 95vw);
+  max-height: min(92vh, calc(100dvh - 18px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 14px 18px !important;
+}
+.pav-res-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  background: rgba(12, 26, 32, 0.82);
+  border: 1px solid rgba(240, 202, 107, 0.28);
+  font-size: 12.5px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: #d8ece6;
+}
+.pav-res-bar b { color: var(--gold); margin-left: 3px; }
+.pav-cauldron-note {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(34, 96, 82, 0.72);
+  border: 1px solid var(--jade);
+  color: #c2ffea;
+  font-size: 11px;
+  font-weight: 600;
+}
+.pav-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.pav-tab {
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 202, 107, 0.26);
+  background: rgba(14, 24, 32, 0.82);
+  color: #bfd4cf;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.pav-tab.active {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(28, 76, 68, 0.90), rgba(18, 34, 42, 0.94));
+  color: #fff6dc;
+}
+.pav-row .vrm-meta span {
+  max-width: 340px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.pav-row .vrm-meta em {
+  font-style: normal;
+  color: var(--gold);
+  font-weight: 600;
+}
+.relic-card {
+  opacity: 0.68;
+}
+.relic-card.unlocked {
+  opacity: 1;
+  border-color: rgba(240, 202, 107, 0.68);
+  background: linear-gradient(135deg, rgba(28, 66, 62, 0.42), rgba(22, 32, 42, 0.65));
+}
+.pav-save-footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(240, 202, 107, 0.20);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.pav-combat-stats {
+  display: flex;
+  gap: 12px;
+  color: #bfd4cf;
+}
+.pav-combat-stats b { color: var(--jade); }
+.pav-save-btns { display: flex; gap: 6px; }
+
+/* Quick Alchemy Pill Dock (integrated into .bottom-command-bar on desktop/landscape) */
+.pill-dock {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  pointer-events: auto;
+}
+.pill-slot {
+  position: relative;
+  width: 48px;
+  min-height: 82px;
+  border-radius: 9px;
+  border: 1px solid rgba(240, 202, 107, 0.28);
+  background: linear-gradient(180deg, rgba(22, 38, 44, 0.88), rgba(10, 18, 26, 0.94));
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.pill-slot:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold);
+}
+.pill-slot.empty {
+  opacity: 0.46;
+}
+.pl-key {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  font-size: 9px;
+  color: var(--gold);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.pl-ico { font-size: 18px; line-height: 1; margin-top: 6px; }
+.pl-name { font-size: 10px; color: #cfe2dc; margin-top: 4px; }
+.pl-cnt {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--jade);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+@media (max-width: 1020px) and (min-width: 641px) {
+  .pill-slot { width: 44px; min-height: 0; height: 58px; }
+  .pl-ico { font-size: 16px; margin-top: 3px; }
+  .pl-name { font-size: 9px; margin-top: 2px; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .pill-dock { gap: 3px; }
+  .pill-slot { width: 34px; min-height: 0; height: 36px; border-radius: 7px; }
+  .pl-key { display: none; }
+  .pl-ico { font-size: 13px; margin-top: 4px; }
+  .pl-name { font-size: 8px; margin-top: 1px; }
+  .pl-cnt { top: 1px; right: 2px; font-size: 8.5px; }
+}
+
+/* ==== Milestone 2: NPC Dialogue, Interact Prompt, Sky/Weather & Sword Aura Cosmetics ==== */
+.buff-silver {
+  background: rgba(24, 52, 78, 0.88);
+  border: 1px solid rgba(168, 224, 255, 0.78);
+  color: #e4f8ff;
+  box-shadow: 0 0 10px rgba(140, 218, 255, 0.42);
+}
+.dot-chest::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: #ffd954;
+  margin-right: 3px;
+  vertical-align: middle;
+}
+.sky-mood-pill {
+  margin-top: 5px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(240, 202, 107, 0.22);
+  font-size: 10.5px;
+  color: #dcebe6;
+  text-align: center;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.pav-tabs-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.style-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  margin: 6px 0 7px;
+}
+.sky-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sky-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 202, 107, 0.28);
+  background: rgba(14, 24, 32, 0.84);
+  color: #c8dcd7;
+  font-size: 11.5px;
+  cursor: pointer;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.sky-chip.active, .sky-chip:hover {
+  border-color: var(--jade);
+  background: rgba(24, 82, 74, 0.82);
+  color: #fff6dc;
+}
+.aura-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.aura-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(240, 202, 107, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dcebe6;
+  text-align: left;
+  cursor: pointer;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.aura-card b { display: block; font-size: 12px; color: var(--gold); }
+.aura-card small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.aura-card.locked { opacity: 0.48; cursor: not-allowed; }
+.aura-card.active {
+  border-color: var(--jade);
+  background: linear-gradient(135deg, rgba(24, 78, 72, 0.65), rgba(16, 30, 40, 0.85));
+  box-shadow: 0 0 12px rgba(60, 232, 181, 0.34);
+}
+.aura-card.active small { color: var(--jade); font-weight: 700; }
+.aura-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+}
+.aura-dot-0 { background: radial-gradient(circle, #8affd8, #19a67d); box-shadow: 0 0 10px #3ce8b5; }
+.aura-dot-1 { background: radial-gradient(circle, #fff096, #d4961a); box-shadow: 0 0 10px #f0ca6b; }
+.aura-dot-2 { background: radial-gradient(circle, #a8f4ff, #2686c8); box-shadow: 0 0 10px #4ee8ff; }
+.aura-dot-3 { background: radial-gradient(circle, #ff9684, #b81a28); box-shadow: 0 0 10px #ff4b58; }
+
+.pav-explore-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(12, 24, 30, 0.78);
+  border: 1px solid rgba(240, 202, 107, 0.22);
+  font-size: 11.5px;
+  color: #cfe0dc;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.pav-explore-bar b { color: var(--jade); }
+
+/* Floating Interact Prompt Pill ([G] / Tap) — auto-stacked in .bottom-hud-wrap on desktop */
+.interact-prompt {
+  padding: 7px 17px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(245, 212, 118, 0.85);
+  background: linear-gradient(135deg, rgba(18, 48, 46, 0.94), rgba(10, 22, 30, 0.94));
+  color: #fff6dc;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), 0 0 16px rgba(240, 202, 107, 0.36);
+  font-family: inherit;
+  white-space: nowrap;
+}
+.interact-prompt:hover {
+  border-color: var(--jade);
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.6), 0 0 20px rgba(60, 232, 181, 0.55);
+}
+
+/* Nangong Wan Dialogue Modal */
+.nangong-modal {
+  width: min(490px, 92vw);
+}
+.npc-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.npc-seal {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 15px;
+  color: #fff5ea;
+  background: linear-gradient(135deg, #a82848, #581834);
+  border: 1.5px solid rgba(245, 206, 128, 0.82);
+  box-shadow: 0 0 14px rgba(226, 84, 124, 0.45);
+}
+.npc-name { font-size: 16px; font-weight: 800; color: var(--gold); letter-spacing: 0.08em; }
+.npc-title { font-size: 11.5px; color: #d6b8c4; font-family: ui-sans-serif, system-ui, sans-serif; }
+.npc-quote {
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: #eef6f2;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 3px solid rgba(232, 120, 152, 0.78);
+  padding: 10px 12px;
+  border-radius: 0 8px 8px 0;
+  margin-bottom: 12px;
+}
+.npc-quest-box {
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(14, 28, 34, 0.86);
+  border: 1px solid rgba(240, 202, 107, 0.28);
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.npc-req { color: #d8ece6; margin-bottom: 4px; }
+.npc-reward { color: var(--gold); font-weight: 600; }
+.npc-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+@media (max-width: 640px) {
+  .sky-mood-pill { display: none; }
+  .pav-tabs-4 { grid-template-columns: repeat(2, 1fr); }
+  .aura-grid { grid-template-columns: 1fr; }
+  .interact-prompt {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(246px + env(safe-area-inset-bottom, 0px));
+    z-index: 22;
+    font-size: 11.5px;
+    padding: 6px 13px;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.buff-wings {
+  cursor: pointer;
+  pointer-events: auto;
+  font-family: inherit;
+  border: 1px solid rgba(230, 192, 92, 0.44);
+  background: rgba(16, 28, 34, 0.82);
+  color: #a8d4c8;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.buff-wings.active {
+  border-color: rgba(255, 218, 114, 0.90);
+  background: linear-gradient(135deg, rgba(16, 78, 86, 0.94), rgba(112, 66, 26, 0.90));
+  color: #fff8dc;
+  box-shadow: 0 0 14px rgba(255, 210, 96, 0.42), inset 0 0 10px rgba(64, 218, 224, 0.30);
+}
+.buff-wings:hover {
+  transform: translateY(-1px);
+  border-color: #fff2b2;
+}
+
+/* ============================================================================
+   Milestone 2: Bloodshot Path-Traced Title Backdrop & Fullscreen Cinema Player
+   ============================================================================ */
+.title-cinema-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  filter: saturate(1.06) brightness(0.88);
+  transition: opacity 0.85s ease;
+}
+.title-cinema-bg.ready {
+  opacity: 0.56;
+}
+
+.cinema-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #05080d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+}
+.cinema-overlay.hidden {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.cinema-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #05080d;
+}
+.cinema-letterbox-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 24px 18px;
+  background: linear-gradient(180deg, rgba(4, 7, 12, 0.84) 0%, rgba(4, 7, 12, 0) 100%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+.cinema-tag {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--gold);
+  border: 1px solid rgba(240, 202, 107, 0.48);
+  background: rgba(12, 22, 30, 0.65);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.cinema-letterbox-bot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 28px calc(22px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(0deg, rgba(4, 7, 12, 0.92) 0%, rgba(4, 7, 12, 0.56) 62%, rgba(4, 7, 12, 0) 100%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.cinema-caption {
+  max-width: 640px;
+}
+.cinema-title {
+  font-size: clamp(22px, 3.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff6dc 0%, #f0ca6b 65%, #c48c32 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 6px 24px rgba(240, 202, 107, 0.28);
+  margin-bottom: 4px;
+}
+.cinema-sub {
+  font-size: clamp(12.5px, 1.5vw, 15px);
+  letter-spacing: 0.10em;
+  color: #d6ebe4;
+}
+.cinema-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 190px;
+}
+.cinema-progress-wrap {
+  width: 210px;
+  max-width: 44vw;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.cinema-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--jade), var(--gold));
+  transition: width 0.08s linear;
+}
+.cinema-skip-btn {
+  padding: 8px 18px;
+  font-size: 13px;
+  background: rgba(16, 30, 38, 0.88);
+}
+
+@media (max-width: 640px) {
+  .cinema-letterbox-bot {
+    padding: 18px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+  }
+  .cinema-controls {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .cinema-progress-wrap {
+    flex: 1;
+    max-width: none;
+  }
+  .cinema-skip-btn {
+    padding: 7px 14px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+

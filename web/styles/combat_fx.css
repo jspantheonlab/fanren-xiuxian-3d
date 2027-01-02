@@ -1,0 +1,804 @@
+/* AAA Action Combat FX, Style Rank, Boss Intro & Forge Runes */
+
+/* =====================================================================
+ * AAA FLAGSHIP OVERHAUL — Frameless Live-3D Title, Boss Cinematics,
+ * Action Style Rank Stamp, Posture Bars, Schools, Boss Rush & NG+
+ * ===================================================================== */
+
+/* 1. Frameless Live-3D AAA Title Overlay (seamless fade into 3D world!) */
+.overlay.title-frameless {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(28px, 5vw, 56px) clamp(28px, 6vw, 72px) clamp(28px, 5vh, 52px);
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.overlay.title-frameless.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.title-hero-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(96deg, rgba(6, 11, 16, 0.80) 0%, rgba(7, 13, 20, 0.44) 38%, rgba(7, 13, 20, 0.06) 66%, transparent 100%),
+    linear-gradient(0deg, rgba(5, 9, 14, 0.72) 0%, rgba(5, 9, 14, 0.14) 28%, transparent 55%);
+  z-index: 0;
+}
+.title-hero-stage {
+  position: relative;
+  z-index: 2;
+  max-width: 590px;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.title-hero-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+.title-seal-vertical {
+  writing-mode: vertical-rl;
+  padding: 10px 7px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 222, 142, 0.78);
+  background: linear-gradient(180deg, rgba(168, 32, 36, 0.92), rgba(112, 18, 22, 0.94));
+  color: #fff6e0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 0 10px rgba(255, 214, 128, 0.24);
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+.title-hero-headings .seal-tag {
+  margin-bottom: 8px;
+  background: rgba(12, 22, 30, 0.56);
+  backdrop-filter: blur(4px);
+}
+.title-hero-headings .main-title {
+  font-size: clamp(44px, 6.2vw, 72px);
+  line-height: 1.06;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.65));
+}
+.title-hero-headings .sub-title {
+  font-size: 17px;
+  letter-spacing: 0.34em;
+  color: #f8b492;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  margin-bottom: 12px;
+}
+.title-hero-headings .lore-blurb {
+  margin-bottom: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #e4efec;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+.title-hero-stage .title-save-pill {
+  align-self: flex-start;
+  margin: 0;
+}
+.title-hero-stage .title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 10px;
+  margin-top: 4px;
+}
+.title-hero-stage .title-hints {
+  margin-top: 6px;
+  justify-content: flex-start;
+  gap: 6px 14px;
+  color: #ccdcd8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* 2. Boss Reveal 2.15s Cinematic Letterbox + Calligraphic Banner */
+.boss-intro-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.bi-bar {
+  width: 100%;
+  height: 11vh;
+  min-height: 54px;
+  max-height: 98px;
+  background: linear-gradient(180deg, rgba(4, 7, 11, 0.96), rgba(6, 10, 16, 0.92));
+  border-color: rgba(232, 198, 120, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 28px;
+}
+.bi-bar-top { border-bottom: 1px solid rgba(232, 198, 120, 0.34); }
+.bi-bar-bot { border-top: 1px solid rgba(232, 198, 120, 0.34); }
+.bi-stage {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 42px;
+  background: linear-gradient(90deg, transparent, rgba(8, 12, 18, 0.78) 18%, rgba(8, 12, 18, 0.82) 82%, transparent);
+  animation: bi-sweep 0.55s cubic-bezier(0.18, 0.9, 0.25, 1) both;
+}
+@keyframes bi-sweep {
+  from { opacity: 0; transform: translateY(16px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bi-seal {
+  width: 58px;
+  height: 58px;
+  border-radius: 8px;
+  border: 2px solid #f4cf7a;
+  background: linear-gradient(145deg, #a61e26, #520c14);
+  color: #fff4da;
+  font-size: 21px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.08em;
+  box-shadow: 0 0 24px rgba(226, 48, 56, 0.55);
+  flex-shrink: 0;
+}
+.bi-sub {
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  color: #f4b092;
+  margin-bottom: 4px;
+}
+.bi-title {
+  font-size: clamp(28px, 4.4vw, 48px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  background: linear-gradient(180deg, #fff6df 0%, #f5cd70 55%, #c9862c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.85));
+}
+.bi-en {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  color: rgba(232, 214, 178, 0.78);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  margin-top: 3px;
+}
+.bi-skip-btn {
+  pointer-events: auto;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 198, 120, 0.45);
+  background: rgba(18, 28, 36, 0.85);
+  color: #e8d8b2;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.bi-skip-btn:hover { border-color: var(--gold); color: #fff; }
+
+/* 3. Boss Posture / Stagger Bar & Boss Rush Live Timer Pill */
+.boss-posture-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.boss-posture-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(8, 14, 20, 0.76);
+  border: 1px solid rgba(240, 202, 107, 0.30);
+  overflow: hidden;
+}
+.boss-posture-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d89b28, #ffd95e 65%, #fff4b8);
+  box-shadow: 0 0 10px rgba(255, 212, 84, 0.65);
+  transition: width 0.08s linear;
+}
+.boss-panel.staggered .boss-posture-fill {
+  background: linear-gradient(90deg, #ff3e3e, #ffb43a, #fff6b8);
+  animation: stagger-pulse 0.35s infinite alternate;
+}
+@keyframes stagger-pulse {
+  from { opacity: 0.72; }
+  to   { opacity: 1.0; }
+}
+.boss-posture-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f6d57a;
+  letter-spacing: 0.10em;
+  white-space: nowrap;
+}
+.boss-panel.staggered .boss-posture-lbl {
+  color: #ff6e54;
+}
+
+.boss-rush-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(46, 16, 22, 0.90), rgba(14, 18, 28, 0.90));
+  border: 1px solid rgba(255, 192, 92, 0.68);
+  color: #fff3d6;
+  font-size: 12.5px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55), 0 0 16px rgba(242, 92, 56, 0.32);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.br-seal {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #c42828, #7e1418);
+  border: 1px solid rgba(255, 218, 134, 0.72);
+  color: #fff5db;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.10em;
+  font-family: "Noto Serif TC", serif;
+}
+.boss-rush-pill b {
+  font-variant-numeric: tabular-nums;
+  color: #ffd966;
+  font-size: 13.5px;
+}
+.br-best {
+  color: #9de8cf;
+  font-size: 11px;
+}
+
+/* 4. Action Style Rank Calligraphic Stamp (凡 -> 靈 -> 仙 -> 尊 -> 道) */
+.style-rank-panel {
+  position: fixed;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-54%);
+  z-index: 16;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(10, 18, 24, 0.78), rgba(10, 18, 24, 0.36) 85%, transparent);
+  border-left: 2px solid rgba(232, 198, 120, 0.55);
+  backdrop-filter: blur(4px);
+}
+.sr-seal-ring {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sr-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.sr-ring-bg {
+  fill: rgba(12, 20, 28, 0.76);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 3.5;
+}
+.sr-ring-fill {
+  fill: none;
+  stroke: var(--sr-accent, #59d4b0);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.10s linear, stroke 0.25s ease;
+  filter: drop-shadow(0 0 6px var(--sr-accent, #59d4b0));
+}
+.sr-kanji {
+  position: relative;
+  z-index: 1;
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--sr-accent, #eef6f0);
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 14px var(--sr-accent, transparent);
+}
+.style-rank-panel.rank-0 { --sr-accent: #b8ccc8; }
+.style-rank-panel.rank-1 { --sr-accent: #5eeac0; }
+.style-rank-panel.rank-2 { --sr-accent: #68d8ff; }
+.style-rank-panel.rank-3 { --sr-accent: #ffd35c; }
+.style-rank-panel.rank-4 { --sr-accent: #ff6e54; }
+.sr-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sr-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #fff6e0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+.sr-bonus {
+  font-size: 11px;
+  color: var(--sr-accent, #9de8cf);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.sr-combo-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 3px;
+}
+.sr-combo-dots i {
+  width: 14px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+.sr-combo-dots i.lit {
+  background: #ffd966;
+  box-shadow: 0 0 8px rgba(255, 217, 102, 0.85);
+}
+
+/* 5. First-Combat Non-Intrusive Micro-Tutorial Strip */
+.combat-tutorial {
+  position: fixed;
+  left: 18px;
+  top: 86px;
+  z-index: 16;
+  pointer-events: auto;
+  width: 222px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(10, 18, 26, 0.78), rgba(8, 14, 20, 0.56));
+  border: 1px solid rgba(232, 198, 120, 0.30);
+  backdrop-filter: blur(6px);
+  font-size: 11.5px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+  margin-bottom: 2px;
+}
+.ct-close {
+  background: none;
+  border: none;
+  color: #9bb4b0;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 3px;
+}
+.ct-close:hover { color: #fff; }
+.ct-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #dceae6;
+  transition: opacity 0.25s ease, color 0.25s ease;
+}
+.ct-item b { color: #ffe49c; margin-right: 3px; }
+.ct-chk {
+  font-style: normal;
+  color: rgba(232, 198, 120, 0.7);
+  font-weight: 800;
+  width: 13px;
+  text-align: center;
+}
+.ct-item.done {
+  opacity: 0.55;
+  color: #6ef0c2;
+  text-decoration: line-through;
+}
+.ct-item.done .ct-chk {
+  color: #5eeac0;
+}
+
+/* 6. Cultivation Schools Cards, Pavilion 5-Tab Grid, Boss Rush & NG+ Badges */
+.pav-tabs-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+.school-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.school-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(240, 202, 107, 0.24);
+  background: rgba(14, 24, 32, 0.78);
+  color: #e4f0ec;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.16s ease, transform 0.12s ease, box-shadow 0.2s ease;
+}
+.school-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(240, 202, 107, 0.65);
+}
+.school-card.active {
+  border-color: var(--jade);
+  background: linear-gradient(135deg, rgba(22, 68, 64, 0.72), rgba(14, 26, 36, 0.88));
+  box-shadow: 0 0 18px rgba(89, 212, 176, 0.26);
+}
+.school-seal {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff8e6;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255, 224, 140, 0.78);
+}
+.school-seal-0 { background: linear-gradient(145deg, #167a64, #0d3c36); box-shadow: 0 0 12px rgba(64, 224, 176, 0.42); }
+.school-seal-1 { background: linear-gradient(145deg, #c68616, #5a3408); box-shadow: 0 0 12px rgba(255, 208, 72, 0.44); }
+.school-seal-2 { background: linear-gradient(145deg, #1d76a8, #0e3252); box-shadow: 0 0 12px rgba(86, 214, 255, 0.44); }
+.school-body { flex: 1; }
+.school-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.school-head b { font-size: 13.5px; color: var(--gold); }
+.school-body p {
+  font-size: 11.5px;
+  line-height: 1.52;
+  color: #c8dcd7;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.school-body p b { color: #7ef2cd; }
+
+.school-mini-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(24, 72, 66, 0.76);
+  border: 1px solid rgba(89, 212, 176, 0.45);
+  color: #88f6d2;
+}
+.ng-plus-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  background: linear-gradient(135deg, #b82230, #781020);
+  border: 1px solid #ffd966;
+  color: #fff2be;
+  letter-spacing: 0.06em;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.dungeon-bossrush {
+  border-color: rgba(255, 192, 86, 0.56) !important;
+  background: linear-gradient(135deg, rgba(64, 24, 22, 0.54), rgba(18, 22, 32, 0.78)) !important;
+}
+.dungeon-ngplus {
+  border-color: rgba(180, 126, 255, 0.48) !important;
+  background: linear-gradient(135deg, rgba(44, 20, 62, 0.52), rgba(16, 20, 32, 0.78)) !important;
+}
+.vrm-btn-gold {
+  background: linear-gradient(135deg, #c27e1a, #8c4a0c) !important;
+  border-color: #ffe082 !important;
+  color: #fff9e6 !important;
+}
+.ngplus-btn {
+  background: linear-gradient(135deg, #6e2492, #3c1458) !important;
+  border-color: rgba(232, 186, 255, 0.80) !important;
+  color: #fff4ff !important;
+}
+
+/* 7. Parry & Execution Action Seals (Desktop Dock + Mobile Pad) */
+.sk-parry-slot {
+  border-color: rgba(246, 214, 122, 0.48) !important;
+}
+.sk-parry-slot.parry-active {
+  box-shadow: 0 0 18px rgba(255, 220, 102, 0.78), inset 0 0 12px rgba(255, 232, 140, 0.45) !important;
+  border-color: #fff0a8 !important;
+}
+.sk-exec-slot {
+  border-color: #ff6e54 !important;
+  background: linear-gradient(180deg, rgba(164, 26, 30, 0.92), rgba(74, 10, 16, 0.96)) !important;
+  box-shadow: 0 0 22px rgba(255, 86, 62, 0.78), inset 0 0 14px rgba(255, 210, 96, 0.34) !important;
+  animation: exec-pulse 0.55s infinite alternate;
+}
+@keyframes exec-pulse {
+  from { transform: scale(1); }
+  to   { transform: scale(1.06); }
+}
+.sk-exec-glyph {
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffe484;
+  line-height: 1;
+  text-shadow: 0 0 10px rgba(255, 200, 72, 0.9);
+}
+.m-act-parry {
+  border-color: rgba(255, 217, 102, 0.72) !important;
+  background: linear-gradient(135deg, rgba(58, 46, 16, 0.88), rgba(18, 22, 30, 0.90)) !important;
+}
+.m-act-lock.locked {
+  border-color: #5eeac0 !important;
+  box-shadow: 0 0 14px rgba(94, 234, 192, 0.55);
+}
+.m-act-exec {
+  border-color: #ff7a5c !important;
+  background: linear-gradient(135deg, rgba(168, 26, 32, 0.94), rgba(88, 14, 18, 0.94)) !important;
+  box-shadow: 0 0 18px rgba(255, 86, 64, 0.75);
+  animation: exec-pulse 0.5s infinite alternate;
+}
+.m-exec-kanji {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffe684;
+  line-height: 1;
+}
+
+/* Cleanly hide HUD & combat overlay during 2.15s AAA Boss Reveal Letterbox Cinematic! */
+body.boss-intro-cinematic #hud,
+body.boss-intro-cinematic #combat-overlay {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.28s ease;
+}
+
+/* Keep whispers cleanly tucked away when modals are open */
+body.modal-open .story-whisper {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.vrm-modal, .map-modal, .chronicle-modal {
+  z-index: 26;
+}
+
+/* Golden Breakthrough Celebration Pulse on Realm Seal when leveling up every stage */
+@keyframes realm-up-glow {
+  0%   { transform: scale(1); filter: brightness(1); }
+  25%  { transform: scale(1.20); filter: brightness(1.65) drop-shadow(0 0 16px rgba(255, 224, 102, 0.95)); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+.ink-realm-cluster.realm-up-pop {
+  animation: realm-up-glow 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* =====================================================================
+ *  ⚒ 煉器閣 (DEEP ARTIFACT FORGE — 8 法寶 + 3 靈材 + 4 器靈銘文淬火)
+ *  + [8] 虛天鼎 / [9] 元磁神光 Skill Slot Accents
+ * ===================================================================== */
+.sk-cauldron-slot {
+  background: linear-gradient(155deg, rgba(255, 214, 102, 0.78) 0%, rgba(214, 140, 44, 0.42) 55%, rgba(246, 206, 118, 0.65) 100%) !important;
+}
+.sk-magnet-slot {
+  background: linear-gradient(155deg, rgba(112, 228, 255, 0.78) 0%, rgba(92, 232, 198, 0.40) 55%, rgba(240, 204, 112, 0.62) 100%) !important;
+}
+
+.forge-mat-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 5px 11px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(20, 38, 44, 0.88), rgba(36, 28, 18, 0.86));
+  border: 1px solid rgba(240, 202, 107, 0.36);
+  font-size: 11.5px;
+  color: #dceee8;
+}
+.forge-mat-bar b {
+  color: #ffe384;
+  font-weight: 800;
+  margin-left: 3px;
+}
+.forge-cnt-chip {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(240, 162, 62, 0.16);
+  border: 1px solid rgba(240, 184, 78, 0.45);
+  color: #ffd680;
+  font-size: 11px;
+}
+
+.forge-refine-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.forge-refine-lbl {
+  font-size: 11.5px;
+  color: #b8d8d0;
+  letter-spacing: 0.06em;
+}
+.forge-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(89, 212, 176, 0.42);
+  background: rgba(14, 34, 38, 0.86);
+  color: #d8f8ee;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.forge-ref-btn small {
+  color: rgba(232, 198, 120, 0.82);
+  font-size: 10px;
+  font-weight: 500;
+}
+.forge-ref-btn:hover {
+  transform: translateY(-1px);
+  border-color: #f0ca6b;
+  background: rgba(26, 56, 58, 0.94);
+}
+.forge-ref-core {
+  border-color: rgba(236, 152, 248, 0.48);
+  background: rgba(34, 18, 44, 0.84);
+}
+
+.forge-section-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f0ca6b;
+  margin: 4px 0 5px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(232, 198, 120, 0.20);
+}
+
+.forge-grid-8 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.forge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: linear-gradient(155deg, rgba(12, 24, 30, 0.88), rgba(8, 15, 22, 0.94));
+  border: 1px solid rgba(232, 198, 120, 0.24);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.forge-card-new {
+  border-color: rgba(240, 202, 107, 0.42);
+  background: linear-gradient(155deg, rgba(22, 34, 36, 0.90), rgba(11, 18, 26, 0.96));
+}
+.forge-card:hover {
+  border-color: rgba(246, 214, 122, 0.72);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+.forge-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.forge-card-top b {
+  font-size: 12.5px;
+  color: #f8f2de;
+}
+.forge-grade {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.06em;
+}
+.forge-grade.grade-0 { background: rgba(140, 166, 164, 0.22); color: #bed6d4; border: 1px solid rgba(140, 166, 164, 0.35); }
+.forge-grade.grade-1 { background: rgba(74, 210, 164, 0.20); color: #84f5ce; border: 1px solid rgba(74, 210, 164, 0.48); }
+.forge-grade.grade-2 { background: rgba(68, 196, 248, 0.20); color: #86e6ff; border: 1px solid rgba(68, 196, 248, 0.50); }
+.forge-grade.grade-3 { background: rgba(182, 122, 255, 0.22); color: #dfb6ff; border: 1px solid rgba(182, 122, 255, 0.54); }
+.forge-grade.grade-4 { background: rgba(245, 196, 74, 0.24); color: #ffe284; border: 1px solid rgba(245, 196, 74, 0.65); }
+.forge-grade.grade-5 { background: linear-gradient(90deg, rgba(236, 74, 64, 0.34), rgba(255, 206, 86, 0.34)); color: #fff2b2; border: 1px solid #ffd468; box-shadow: 0 0 8px rgba(255, 200, 72, 0.42); }
+.forge-card-top .d-badge { margin-left: auto; font-size: 10px; }
+.forge-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.42;
+  color: rgba(210, 228, 224, 0.84);
+}
+.forge-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 3px;
+}
+.forge-card-foot em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: #f0ca6b;
+}
+.forge-go-btn {
+  padding: 4px 12px !important;
+  font-size: 11.5px !important;
+}
+
+.rune-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.rune-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 198, 120, 0.24);
+  background: rgba(10, 20, 26, 0.86);
+  color: #e4f2ee;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.rune-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(246, 214, 122, 0.72);
+}
+.rune-card.unlocked {
+  border-color: rgba(89, 212, 176, 0.45);
+}
+.rune-card.active {
+  border-color: #f6d67a;
+  background: linear-gradient(145deg, rgba(42, 34, 18, 0.92), rgba(16, 40, 38, 0.92));
+  box-shadow: 0 0 14px rgba(246, 214, 122, 0.34);
+}
+.rune-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.rune-head b { font-size: 12px; color: #fff0c2; }
+.rune-card small { font-size: 10.5px; color: rgba(206, 228, 222, 0.84); line-height: 1.38; }
+

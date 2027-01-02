@@ -1,0 +1,365 @@
+namespace fanren
+
+// Shared Render Buffer Packers, Atmosphere Palette & Frame Orchestrator
+
+pub fn push_inst_anim(
+    mut count: u64,
+    mut buf: [f32],
+    max_inst: u64,
+    mat: Mat4,
+    mesh_id: u32,
+    tr: f32,
+    tg: f32,
+    tb: f32,
+    ta: f32,
+    emissive: f32,
+    rim: f32,
+    flags: f32,
+    anim_speed: f32,
+    anim_phase: f32,
+    anim_attack: f32,
+    anim_aux: f32,
+) {
+    if count >= max_inst { return }
+    let base = count * INST_FLOATS
+    for k in 0..16u64 {
+        buf[base + k] = mat.m[k]
+    }
+    buf[base + 16] = tr
+    buf[base + 17] = tg
+    buf[base + 18] = tb
+    buf[base + 19] = ta
+    buf[base + 20] = mesh_id.to_f32()
+    buf[base + 21] = emissive
+    buf[base + 22] = rim
+    buf[base + 23] = flags
+    buf[base + 24] = anim_speed
+    buf[base + 25] = anim_phase
+    buf[base + 26] = anim_attack
+    buf[base + 27] = anim_aux
+    count += 1
+}
+
+pub fn push_inst(
+    mut count: u64,
+    mut buf: [f32],
+    max_inst: u64,
+    mat: Mat4,
+    mesh_id: u32,
+    tr: f32,
+    tg: f32,
+    tb: f32,
+    ta: f32,
+    emissive: f32,
+    rim: f32,
+    flags: f32,
+) {
+    push_inst_anim(mut count, mut buf, max_inst, mat, mesh_id, tr, tg, tb, ta, emissive, rim, flags, 0.0, 0.0, 0.0, 0.0)
+}
+
+pub fn push_light(
+    mut count: u64,
+    mut buf: [f32],
+    max_l: u64,
+    x: f32,
+    y: f32,
+    z: f32,
+    radius: f32,
+    r: f32,
+    g: f32,
+    b: f32,
+    intensity: f32,
+) {
+    if count >= max_l { return }
+    let base = count * LIGHT_FLOATS
+    buf[base] = x
+    buf[base + 1] = y
+    buf[base + 2] = z
+    buf[base + 3] = radius
+    buf[base + 4] = r
+    buf[base + 5] = g
+    buf[base + 6] = b
+    buf[base + 7] = intensity
+    count += 1
+}
+
+/// Computes theatrical 《凡人修仙傳》 atmosphere (brooding storm-obsidian sky & molten-amber horizon
+/// making glowing emerald 青竹蜂雲劍陣, battlefield fires, Sky-Arks & cyan sword streaks pop dramatically!).
+pub fn atmosphere_colors(w: World) -> (Vec3, Vec3, Vec3, Vec3, Vec3, f32) {
+    let trib_t = if w.trib.active != 0 { 1.0f32 } else { w.trib.flash }
+
+    let (zenith, horizon, fog, sun_col, sun_dir, blood_moon) = if w.zone == ZONE_FROST_PALACE {
+        // Zone 1: 虛天冰殿 — Glacial sapphire zenith, crystalline ice-cyan horizon, aurora mist
+        (
+            vec3(0.024, 0.068, 0.165),
+            vec3(0.22, 0.54, 0.72),
+            vec3(0.12, 0.24, 0.34),
+            vec3(0.78, 0.94, 1.0),
+            v3_norm(vec3(0.55, 0.42, -0.72)),
+            0.05f32,
+        )
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        // Zone 2: 墜魔古淵 — Abyssal obsidian-violet zenith, crimson-magenta eclipse horizon & Blood Moon!
+        (
+            vec3(0.055, 0.018, 0.085),
+            vec3(0.54, 0.14, 0.22),
+            vec3(0.20, 0.08, 0.13),
+            vec3(1.0, 0.46, 0.34),
+            v3_norm(vec3(-0.62, 0.34, -0.70)),
+            1.0f32,
+        )
+    } else if w.zone == ZONE_SWORD_TOMB {
+        // Zone 3: 九霄劍塚 — Imperial storm-violet zenith, radiant thunder-gold cloud-sea horizon!
+        (
+            vec3(0.048, 0.038, 0.145),
+            vec3(0.64, 0.46, 0.24),
+            vec3(0.22, 0.18, 0.25),
+            vec3(1.0, 0.88, 0.52),
+            v3_norm(vec3(0.60, 0.46, -0.65)),
+            0.35f32,
+        )
+    } else if w.zone == ZONE_STARRY_SEA {
+        // Zone 5: 亂星海 · 天星城 — Deep starlight indigo zenith, twilight violet-teal ocean horizon!
+        (
+            vec3(0.018, 0.026, 0.115),
+            vec3(0.24, 0.34, 0.64),
+            vec3(0.11, 0.16, 0.30),
+            vec3(0.84, 0.88, 1.0),
+            v3_norm(vec3(0.50, 0.48, -0.72)),
+            0.18f32,
+        )
+    } else if w.zone == ZONE_PVP_ARENA {
+        // Zone 4: 天南論劍台 — Imperial indigo-jade zenith, molten gold-sunset cloud-sea horizon!
+        (
+            vec3(0.032, 0.056, 0.138),
+            vec3(0.76, 0.50, 0.24),
+            vec3(0.24, 0.20, 0.22),
+            vec3(1.0, 0.88, 0.58),
+            v3_norm(vec3(0.68, 0.36, -0.64)),
+            0.15f32,
+        )
+    } else {
+        let blood_prox = 1.0f32 - smoothstep(14.0, 42.0, v3_dist_xz(w.player.x, w.player.z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z))
+        let day_p = effective_day_phase(w)
+
+        // 4 Iconic Xianxia Overworld Sky Palettes: 晨曦 Dawn (0.12), 晴空 Noon (0.38), 楓霞 Maple Dusk (0.62), 霜月 Moonlit Night (0.88)
+        let dawn_z = vec3(0.08, 0.14, 0.28)
+        let dawn_h = vec3(0.86, 0.50, 0.36)
+        let dawn_f = vec3(0.38, 0.28, 0.26)
+        let dawn_s = vec3(1.0, 0.80, 0.58)
+        let dawn_d = v3_norm(vec3(-0.74, 0.28, -0.60))
+
+        let noon_z = vec3(0.09, 0.24, 0.44)
+        let noon_h = vec3(0.54, 0.72, 0.78)
+        let noon_f = vec3(0.34, 0.46, 0.50)
+        let noon_s = vec3(1.0, 0.96, 0.84)
+        let noon_d = v3_norm(vec3(0.24, 0.82, -0.52))
+
+        let dusk_z = vec3(0.035, 0.065, 0.125)
+        let dusk_h = vec3(0.56, 0.36, 0.22)
+        let dusk_f = vec3(0.24, 0.21, 0.19)
+        let dusk_s = vec3(1.0, 0.74, 0.44)
+        let dusk_d = v3_norm(vec3(0.66, 0.34, -0.66))
+
+        let night_z = vec3(0.014, 0.028, 0.082)
+        let night_h = vec3(0.10, 0.22, 0.34)
+        let night_f = vec3(0.08, 0.13, 0.20)
+        let night_s = vec3(0.68, 0.84, 1.0)
+        let night_d = v3_norm(vec3(0.45, 0.56, -0.68))
+
+        let (z0, h0, f0, s0, sd, bm) = if day_p < 0.25f32 {
+            let u = smoothstep(0.0, 0.25, day_p)
+            (v3_lerp(night_z, dawn_z, u), v3_lerp(night_h, dawn_h, u), v3_lerp(night_f, dawn_f, u), v3_lerp(night_s, dawn_s, u), v3_norm(v3_lerp(night_d, dawn_d, u)), lerpf(0.75, 0.18, u))
+        } else if day_p < 0.50f32 {
+            let u = smoothstep(0.25, 0.50, day_p)
+            (v3_lerp(dawn_z, noon_z, u), v3_lerp(dawn_h, noon_h, u), v3_lerp(dawn_f, noon_f, u), v3_lerp(dawn_s, noon_s, u), v3_norm(v3_lerp(dawn_d, noon_d, u)), lerpf(0.18, 0.06, u))
+        } else if day_p < 0.75f32 {
+            let u = smoothstep(0.50, 0.75, day_p)
+            (v3_lerp(noon_z, dusk_z, u), v3_lerp(noon_h, dusk_h, u), v3_lerp(noon_f, dusk_f, u), v3_lerp(noon_s, dusk_s, u), v3_norm(v3_lerp(noon_d, dusk_d, u)), lerpf(0.06, 0.36, u))
+        } else {
+            let u = smoothstep(0.75, 1.0, day_p)
+            (v3_lerp(dusk_z, night_z, u), v3_lerp(dusk_h, night_h, u), v3_lerp(dusk_f, night_f, u), v3_lerp(dusk_s, night_s, u), v3_norm(v3_lerp(dusk_d, night_d, u)), lerpf(0.36, 0.80, u))
+        }
+
+        // Misty Spirit Rain overcast jade-silver veil
+        if w.weather_rain > 0.02f32 {
+            let rt = clampf(w.weather_rain, 0.0, 1.0)
+            z0 = v3_lerp(z0, vec3(0.05, 0.11, 0.16), rt * 0.72f32)
+            h0 = v3_lerp(h0, vec3(0.24, 0.38, 0.42), rt * 0.75f32)
+            f0 = v3_lerp(f0, vec3(0.16, 0.26, 0.30), rt * 0.78f32)
+            s0 = v3_lerp(s0, vec3(0.66, 0.82, 0.86), rt * 0.55f32)
+        }
+        // Western Blood Frontier crimson corruption
+        if blood_prox > 0.01f32 {
+            z0 = v3_lerp(z0, vec3(0.05, 0.03, 0.06), blood_prox * 0.88f32)
+            h0 = v3_lerp(h0, vec3(0.62, 0.22, 0.12), blood_prox * 0.85f32)
+            f0 = v3_lerp(f0, vec3(0.24, 0.11, 0.09), blood_prox * 0.82f32)
+            s0 = v3_lerp(s0, vec3(1.0, 0.50, 0.24), blood_prox * 0.72f32)
+            bm = clampf(bm + blood_prox * 0.70f32, 0.0, 1.0)
+        }
+        (z0, h0, f0, s0, sd, bm)
+    }
+
+    // Override with dramatic Violet-Indigo Heavenly Tribulation Storm during 九霄天劫
+    if trib_t > 0.01f32 {
+        let flash_boost = w.trib.flash * 0.52f32
+        zenith = v3_lerp(zenith, vec3(0.06 + flash_boost, 0.05 + flash_boost * 0.7f32, 0.18 + flash_boost), trib_t * 0.88f32)
+        horizon = v3_lerp(horizon, vec3(0.28 + flash_boost, 0.20 + flash_boost * 0.8f32, 0.44 + flash_boost), trib_t * 0.88f32)
+        fog = v3_lerp(fog, vec3(0.16, 0.12, 0.26), trib_t * 0.78f32)
+        sun_col = v3_lerp(sun_col, vec3(0.86, 0.78, 1.0), trib_t * 0.80f32)
+    }
+    // Brief 《誅仙》神劍御雷真訣 storm-sky darkening & azure-gold thunder flash!
+    if w.thunder_flash > 0.01f32 {
+        let tf = w.thunder_flash
+        let bolt_flash = smoothstep(0.55, 1.0, tf) * 0.42f32
+        zenith = v3_lerp(zenith, vec3(0.02 + bolt_flash * 0.5f32, 0.05 + bolt_flash * 0.85f32, 0.16 + bolt_flash), tf * 0.78f32)
+        horizon = v3_lerp(horizon, vec3(0.18 + bolt_flash, 0.36 + bolt_flash, 0.58 + bolt_flash), tf * 0.72f32)
+        sun_col = v3_lerp(sun_col, vec3(0.68, 0.94, 1.0), tf * 0.65f32)
+    }
+
+    (zenith, horizon, fog, sun_col, sun_dir, blood_moon)
+}
+
+
+/// Packs all camera uniforms, 3D scene instances, particles, and dynamic lights for WebGL2.
+pub fn pack_render_frame(
+    w: World,
+    aspect: f32,
+    mut header: [f32],
+    mut instances: [f32],
+    mut particles: [f32],
+    mut lights: [f32],
+) -> u32 {
+    if header.len() < HEADER_FLOATS { return 0u32 }
+    let max_inst = instances.len() / INST_FLOATS
+    let max_part = particles.len() / PARTICLE_FLOATS
+    let max_l = lights.len() / LIGHT_FLOATS
+
+    // Camera with subtle organic trauma shake
+    let sx = if w.cam.shake > 0.01f32 { std.f32.sin(w.time * 47.0f32) * w.cam.shake * 0.35f32 } else { 0.0f32 }
+    let sy = if w.cam.shake > 0.01f32 { std.f32.cos(w.time * 53.0f32) * w.cam.shake * 0.35f32 } else { 0.0f32 }
+    let eye = vec3(w.cam.cur_x + sx, w.cam.cur_y + sy, w.cam.cur_z)
+    let look = vec3(w.cam.look_x, w.cam.look_y, w.cam.look_z)
+    let view = mat4_look_at(eye, look, vec3(0.0, 1.0, 0.0))
+    let dyn_fov = clampf(1.04f32 + w.fov_kick, 0.80, 1.24)
+    let proj = mat4_perspective(dyn_fov, aspect, 0.25, 260.0)
+    let vp = mat4_mul(proj, view)
+
+    let inst_count: u64 = 0
+    let light_count: u64 = 0
+    let gate_y = terrain_height(0.0, -14.5) - 0.2f32
+
+
+    pack_render_world(w, gate_y, mut inst_count, mut instances, max_inst)
+    pack_render_entities(w, mut inst_count, mut instances, max_inst, mut light_count, mut lights, max_l)
+
+    // Dynamic World Point Lights (Han Li key/rim + Zone-specific landmark lights!)
+    let fk_x = w.player.x + std.f32.sin(w.player.yaw) * 1.6f32 + std.f32.cos(w.player.yaw) * 0.7f32
+    let fk_z = w.player.z + std.f32.cos(w.player.yaw) * 1.6f32 - std.f32.sin(w.player.yaw) * 0.7f32
+    push_light(mut light_count, mut lights, max_l, fk_x, w.player.y + 2.0f32, fk_z, 8.5, 1.0, 0.88, 0.74, 0.56)
+    let bk_x = w.player.x - std.f32.sin(w.player.yaw) * 1.3f32
+    let bk_z = w.player.z - std.f32.cos(w.player.yaw) * 1.3f32
+    let (lr_a, lg_a, lb_a) = match w.player.aura_style {
+        1 => (1.0f32, 0.86f32, 0.34f32),
+        2 => (0.32f32, 0.90f32, 1.0f32),
+        3 => (1.0f32, 0.28f32, 0.28f32),
+        _ => (0.24f32, 0.98f32, 0.68f32),
+    }
+    push_light(mut light_count, mut lights, max_l, bk_x, w.player.y + 1.9f32, bk_z, 10.5, lr_a, lg_a, lb_a, if w.array.active != 0 { 1.85f32 } else { 0.88f32 })
+    if w.zone == ZONE_OVERWORLD {
+        push_light(mut light_count, mut lights, max_l, 0.0, gate_y + 2.4f32, -13.0, 18.0, 1.0, 0.52, 0.16, 1.30)
+        push_light(mut light_count, mut lights, max_l, PAGODA_X, PAGODA_Y + 6.8f32, PAGODA_Z, 26.0, 1.0, 0.60, 0.22, 1.75)
+        push_light(mut light_count, mut lights, max_l, BRIDGE_X, BRIDGE_Y + 2.8f32, BRIDGE_Z, 18.0, 1.0, 0.58, 0.22, 1.10)
+        push_light(mut light_count, mut lights, max_l, BLOOD_RIDGE_X, BLOOD_RIDGE_Y + 3.5f32, BLOOD_RIDGE_Z, 24.0, 1.0, 0.24, 0.10, 1.95)
+    } else if w.zone == ZONE_FROST_PALACE {
+        push_light(mut light_count, mut lights, max_l, 0.0, 12.0, -48.0, 44.0, 0.30, 0.88, 1.0, 2.2)
+        push_light(mut light_count, mut lights, max_l, -WING_SANCT_X, 8.2, 0.0, 34.0, 0.26, 0.88, 1.0, 1.85)
+        push_light(mut light_count, mut lights, max_l, WING_SANCT_X, 8.2, 0.0, 34.0, 1.0, 0.64, 0.24, 1.85)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, 6.2, EXIT_PORTAL_Z, 22.0, 0.24, 1.0, 0.72, 1.55)
+    } else if w.zone == ZONE_DEMON_ABYSS {
+        push_light(mut light_count, mut lights, max_l, 0.0, 13.5, -48.0, 48.0, 1.0, 0.22, 0.38, 2.45)
+        push_light(mut light_count, mut lights, max_l, -WING_SANCT_X, 8.5, 0.0, 34.0, 0.86, 0.20, 0.98, 1.85)
+        push_light(mut light_count, mut lights, max_l, WING_SANCT_X, 8.5, 0.0, 34.0, 1.0, 0.34, 0.16, 1.85)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, 6.2, EXIT_PORTAL_Z, 22.0, 0.24, 1.0, 0.72, 1.55)
+    } else if w.zone == ZONE_STARRY_SEA {
+        push_light(mut light_count, mut lights, max_l, STAR_SPIRE_X, 9.5, STAR_SPIRE_Z - 6.0f32, 36.0, 0.84, 0.56, 1.0, 2.15)
+        push_light(mut light_count, mut lights, max_l, STAR_GHOST_X, 7.2, STAR_GHOST_Z, 30.0, 0.30, 0.96, 0.86, 1.90)
+        push_light(mut light_count, mut lights, max_l, STAR_REEF_X, 7.5, STAR_REEF_Z, 32.0, 0.96, 0.28, 0.56, 2.05)
+        push_light(mut light_count, mut lights, max_l, STAR_GATE_X, 8.8, STAR_GATE_Z, 32.0, 0.34, 0.88, 1.0, 2.00)
+    } else if w.zone == ZONE_PVP_ARENA {
+        push_light(mut light_count, mut lights, max_l, 0.0, DUNGEON_FLOOR_Y + 7.0f32, 0.0, 32.0, 1.0, 0.86, 0.44, 1.85)
+        push_light(mut light_count, mut lights, max_l, -22.0, DUNGEON_FLOOR_Y + 4.5f32, 0.0, 24.0, 1.0, 0.62, 0.24, 1.65)
+        push_light(mut light_count, mut lights, max_l, 22.0, DUNGEON_FLOOR_Y + 4.5f32, 0.0, 24.0, 1.0, 0.62, 0.24, 1.65)
+    } else {
+        push_light(mut light_count, mut lights, max_l, 0.0, 13.0, -48.0, 46.0, 1.0, 0.88, 0.42, 2.25)
+        push_light(mut light_count, mut lights, max_l, -WING_SANCT_X, 9.5, 0.0, 36.0, 0.68, 0.50, 1.0, 1.85)
+        push_light(mut light_count, mut lights, max_l, WING_SANCT_X, 9.5, 0.0, 36.0, 1.0, 0.86, 0.36, 1.85)
+        push_light(mut light_count, mut lights, max_l, EXIT_PORTAL_X, 6.2, EXIT_PORTAL_Z, 22.0, 0.24, 1.0, 0.72, 1.55)
+    }
+    if w.array.active != 0 {
+        push_light(mut light_count, mut lights, max_l, w.array.x, w.array.y + 3.0f32, w.array.z, 18.0, 1.0, 0.86, 0.34, 2.2)
+    }
+
+    // Pack active 3D Particles
+    let part_count: u64 = 0
+    for i in 0..MAX_PARTICLES {
+        if w.particles[i].active == 0 || part_count >= max_part { continue }
+        let p = w.particles[i]
+        let base = part_count * PARTICLE_FLOATS
+        particles[base] = p.x
+        particles[base + 1] = p.y
+        particles[base + 2] = p.z
+        particles[base + 3] = p.vx
+        particles[base + 4] = p.vy
+        particles[base + 5] = p.vz
+        particles[base + 6] = p.r
+        particles[base + 7] = p.g
+        particles[base + 8] = p.b
+        particles[base + 9] = p.a
+        particles[base + 10] = p.size
+        particles[base + 11] = p.kind.to_f32()
+        part_count += 1
+    }
+
+    // Pack Header Uniforms
+    let (zenith, horizon, fog, sun_col, sun_dir, blood_moon) = atmosphere_colors(w)
+    for k in 0..16u64 {
+        header[k] = vp.m[k]
+        header[16 + k] = view.m[k]
+    }
+    header[32] = eye.x
+    header[33] = eye.y
+    header[34] = eye.z
+    header[35] = sun_dir.x
+    header[36] = sun_dir.y
+    header[37] = sun_dir.z
+    header[38] = sun_col.x
+    header[39] = sun_col.y
+    header[40] = sun_col.z
+    header[41] = zenith.x
+    header[42] = zenith.y
+    header[43] = zenith.z
+    header[44] = horizon.x
+    header[45] = horizon.y
+    header[46] = horizon.z
+    header[47] = fog.x
+    header[48] = fog.y
+    header[49] = fog.z
+    header[50] = 0.0029f32 // crisp wide-vista atmospheric perspective preserving distant Pagoda, peaks & dungeons
+    header[51] = w.time
+    header[52] = if w.trib.active != 0 { 0.85f32 + w.trib.flash * 0.15f32 } else { w.trib.flash }
+    header[53] = blood_moon
+    header[54] = inst_count.to_f32()
+    header[55] = part_count.to_f32()
+    header[56] = light_count.to_f32()
+    let p_spd = std.f32.sqrt(w.player.vx * w.player.vx + w.player.vz * w.player.vz)
+    header[57] = clampf(p_spd / 10.5f32, 0.0, 1.5) // normalized horizontal speed for procedural stride/cloak motion
+    header[58] = w.player.x
+    header[59] = w.player.y
+    header[60] = w.player.z
+    header[61] = w.player.walk_phase // continuous locomotion phase for subtle vertex stride animation
+    header[62] = w.player.realm.to_f32()
+    header[63] = w.state.to_f32()
+
+    inst_count.to_u32()
+}

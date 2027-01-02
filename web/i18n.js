@@ -83,6 +83,14 @@ export const BASE_STRINGS = {
   "boss.4.sub": "九霄劍塚之巔 · 太古龍吟",
   "boss.4.name": "九霄劍龍 · 太古雷蛟",
   "boss.4.en": "PRIMORDIAL THUNDER DRAGON",
+  "boss.5.seal": "六道",
+  "boss.5.sub": "六道極聖親傳 · 紫雷魔威",
+  "boss.5.name": "六道少主 · 溫天仁",
+  "boss.5.en": "WEN TIANREN · SIX-PATHS SCION",
+  "boss.6.seal": "極陰",
+  "boss.6.sub": "亂星海魔道巨擘 · 陰火蝕骨",
+  "boss.6.name": "魔道巨擘 · 極陰老祖",
+  "boss.6.en": "JIYIN PATRIARCH · GHOST-FLAME LORD",
 
   // Pills / Forge / Runes / Materials / Relics / Auras
   "pill.0": "回春丹",
@@ -166,6 +174,8 @@ export const BASE_STRINGS = {
   "enemy.5": "玄骨寒驪",
   "enemy.6": "血焰魔君",
   "enemy.7": "太古雷蛟",
+  "enemy.8": "溫天仁",
+  "enemy.9": "極陰老祖",
   "enemy.fallback": "妖魔",
 
   // Realms
@@ -213,19 +223,23 @@ export const BASE_STRINGS = {
   "zone.2": "墜魔古淵",
   "zone.3": "九霄劍塚",
   "zone.4": "天南論劍台",
+  "zone.5": "亂星海 · 天星城",
   "zone.en.0": "Yellow Maple Valley",
   "zone.en.1": "Xu Tian Frost Palace",
   "zone.en.2": "Fallen Demon Abyss",
   "zone.en.3": "Nine-Heavens Sword Tomb",
   "zone.en.4": "Tiannan Duel Arena",
+  "zone.en.5": "Scattered Star Seas",
   "zone.full.0": "黃楓谷 · 血色禁地",
   "zone.full.1": "秘境 · 虛天冰殿",
   "zone.full.2": "秘境 · 墜魔古淵",
   "zone.full.3": "秘境 · 九霄劍塚",
   "zone.full.4": "天南論劍台",
+  "zone.full.5": "亂星海 · 天星聖城",
   "zone.tag.1": "煉氣後期",
   "zone.tag.2": "築基~結丹",
   "zone.tag.3": "結丹~元嬰",
+  "zone.tag.5": "外海群島",
   "zone.cleared": "✓ 已破境",
   "bgm.0": "雲谷清晨",
   "bgm.1": "寒殿流光",
@@ -279,6 +293,12 @@ export const BASE_STRINGS = {
   "notice.38": "🔥 熔爐靈材提煉成功！獲得【{mat}】！",
   "notice.39": "【虛天鼎】巨鼎鎮壓！範圍破勢 65%（Lv {val}）！",
   "notice.40": "【元磁神光】展開！反制飛彈並壓制群魔（Lv {val}）！",
+  "notice.42": "📜 參悟上古石碑拓文！已收錄至【仙途卷宗 [N]】！",
+  "notice.43": "✦ 聚靈古壇加持！45 秒內攻擊 +15%、氣血靈力疾速回湧！",
+  "notice.44": "❖ 秘境陣眼封印已破（{val} / 3）！魔尊護盾劇烈震盪！",
+  "notice.45": "⚡ 貫穿九霄御風靈環（{val} / 7）！風雷翅靈光暴漲！",
+  "notice.46": "✦ 傳送碑靈光閃耀 · 已瞬移抵達【{zone}】！",
+  "notice.47": "🔥 亂星海強敵【{boss}】攔路現身！準備迎戰！",
 
   // Title / System / Map
   "title.savePill": "✦ 洞府存檔：{realm} · 靈石 {stones} · 秘境 {cleared}/3",
@@ -308,6 +328,71 @@ export const BASE_STRINGS = {
   "map.lm.westLey": "西靈脈殿",
   "map.lm.eastLey": "東靈脈殿",
   "map.lm.exit": "歸返傳送陣",
+  "map.lm.seven": "七玄舊谷",
+  "map.lm.ruins": "古代傳送遺跡",
+  "map.lm.spire": "天星聖城",
+  "map.lm.ghost": "東鬼靈礁",
+  "map.lm.reef": "西落星礁",
+  "map.lm.seagate": "北虛天海門",
+  "map.lm.harbor": "魁星港",
+  "map.explore": "探索度 {pct}%",
+  "map.clickTravel": "點擊立即傳送",
+  "map.wpStrip": "快速傳送碑：",
+  "map.fltAll": "全部",
+  "map.fltWp": "傳送碑",
+  "map.fltStory": "仙緣",
+  "map.fltLoot": "秘寶",
+  "map.fltFoes": "妖魔",
+
+  // 16 Canonical World Regions & Subtitles
+  "region.0": "太極靈台",
+  "region.1": "竹湖靈池",
+  "region.2": "黃楓古閣",
+  "region.3": "血色禁嶺",
+  "region.4": "七玄舊谷",
+  "region.5": "古代傳送遺跡",
+  "region.6": "懸空仙山",
+  "region.7": "天星聖城",
+  "region.8": "東鬼靈礁",
+  "region.9": "西落星礁",
+  "region.10": "北虛天海門",
+  "region.11": "魁星港",
+  "region.12": "虛天冰殿",
+  "region.13": "墜魔古淵",
+  "region.14": "九霄劍塚",
+  "region.15": "天南論劍台",
+  "region.sub.0": "黃楓靈脈中樞 · 陰陽聚靈古壇",
+  "region.sub.1": "千年靈草谷 · 翡翠靈霧深潭",
+  "region.sub.2": "丹器閣坊市 · 結丹長老道場",
+  "region.sub.3": "西方妖煞絕境 · 太古墨蛟盤踞",
+  "region.sub.4": "厲飛雨故碑 · 凡塵仙途初憶",
+  "region.sub.5": "上古星海古陣 · 跨界空間節點",
+  "region.sub.6": "七峰雲巔 · 御風試煉靈環",
+  "region.sub.7": "亂星海核心 · 星宮與妙音閣",
+  "region.sub.8": "陰冥霧島 · 元瑤還魂古壇",
+  "region.sub.9": "逆星盟據點 · 極陰天都屍火",
+  "region.sub.10": "三百年一啟 · 通往虛天冰殿",
+  "region.sub.11": "外海古船碼頭 · 曲魂駐守",
+  "region.sub.12": "冰火雙翼古殿 · 玄骨寒驪伏筆",
+  "region.sub.13": "熔岩裂淵與墜毀古玄舟 · 血焰古魔",
+  "region.sub.14": "階梯萬劍峽 · 雲巔太古雷壇",
+  "region.sub.15": "凌空八卦石台 · P2P 雙雄論劍",
+
+  // 14 Fast-Travel Waypoint Steles
+  "wp.altar": "太極靈台碑",
+  "wp.pagoda": "黃楓古閣碑",
+  "wp.lake": "靈草竹湖碑",
+  "wp.blood": "血色禁嶺碑",
+  "wp.seven": "七玄舊谷碑",
+  "wp.ruins": "古代遺跡碑",
+  "wp.spire": "天星聖城碑",
+  "wp.ghost": "東鬼靈礁碑",
+  "wp.reef": "西落星礁碑",
+  "wp.seagate": "虛天海門碑",
+  "wp.harbor": "魁星古港碑",
+  "wp.frost": "虛天冰殿門",
+  "wp.abyss": "墜魔古淵門",
+  "wp.tomb": "九霄劍塚門",
 
   // Cinema
   "cinema.opening.tag": "BLOODSHOT PATH-TRACED · 開篇仙景",
@@ -350,15 +435,27 @@ export const BASE_STRINGS = {
   // HUD dynamic strings
   "hud.xpMax": "大圓滿 MAX",
   "hud.buffFury": "狂暴 {sec}s",
+  "hud.buffShrine": "✦ 聚靈古壇 {sec}s",
+  "hud.regionNew": "✦ 探索新區域",
+  "hud.sealsActive": "❖ 秘境陣眼封印：{done} / 3 已破",
+  "hud.sealsClear": "✦ 三座陣眼全破 · 魔尊護盾崩解！",
   "hud.interactNangong": "🌸 [G] 與【南宮婉】論道 · Talk",
   "hud.interactElder": "🏮 [G] 拜見【李化元師尊】· Master & Pavilion",
   "hud.interactChest": "🗝 [G] 開啟【古修洞府寶箱】· Jade Slip",
+  "hud.interactZiling": "💜 [G] 拜會【紫靈仙子】· Miaoyin Pavilion",
+  "hud.interactYuanyao": "🕯 [G] 與【元瑤】商議陰冥古陣 · Talk",
+  "hud.interactQuhun": "🛡 [G] 檢視本命靈傀【曲魂】· Puppet Guard",
+  "hud.interactJiyin": "☠ [G] 與【極陰老怪】對峙 · Confront",
+  "hud.interactLifeiyu": "⚔ [G] 祭奠【厲飛雨故碑】· Monument",
+  "hud.interactStele": "📜 [G] 參悟【上古石碑】· Read Lore Stele",
+  "hud.interactShrine": "✦ [G] 觸發【聚靈古壇】· Spirit Blessing",
+  "hud.interactSeal": "❖ [G] 破除【秘境陣眼封印】· Shatter Seal",
   "hud.skyRain": "靈雨",
   "hud.skyDawn": "晨曦",
   "hud.skyNoon": "晴空",
   "hud.skyDusk": "楓霞",
   "hud.skyNight": "霜月",
-  "hud.skyMood": "{mood} · 寶箱 {chests}/8",
+  "hud.skyMood": "{mood} · 寶箱 {chests}/16",
   "hud.altarLey": "✦ 東西靈脈陣眼 · 氣血靈力恢復 2.2×",
   "hud.altarTaiji": "太極聚靈陣 · 打坐修煉 2.5×",
   "hud.bossPostureExec": "✦ 破勢 [E] 處決!",
@@ -485,6 +582,8 @@ export const BASE_STRINGS = {
   "story.volKanji.2": "參",
   "story.volKanji.3": "肆",
   "story.volKanji.4": "伍",
+  "story.volKanji.5": "陸",
+  "story.volKanji.6": "柒",
   "story.slipKanji.0": "簡壹",
   "story.slipKanji.1": "簡貳",
   "story.slipKanji.2": "簡參",
@@ -498,6 +597,8 @@ export const BASE_STRINGS = {
   "story.volBadge.3": "第三卷",
   "story.volBadge.4": "第四卷",
   "story.volBadge.5": "第五卷",
+  "story.volBadge.6": "第六卷",
+  "story.volBadge.7": "第七卷",
   "story.volBadgeAscended": "飛升圓滿",
   "story.tagFallback": "仙途",
   "story.btnChoose": "道心抉擇 ▾",
@@ -544,38 +645,110 @@ export const BASE_STRINGS = {
   "story.castLockedRole": "推進仙途後解封",
   "story.castHint": "點擊已結緣人物畫軸，可展開高精立繪大圖賞析與原著判詞",
   "story.slipFoundWhisper": "拾得古修玉簡{title}！已收錄至【仙途卷宗 [N]】。",
+  "story.sqDone.lifeiyu": "「借我『厲飛雨』威名闖天下吧！」——已覺醒【初擊伏殺】：對滿血敵人首擊傷害 +25%！",
+  "story.sqDone.quhun": "本命靈傀曲魂血煉完成！已覺醒【煞軀代劫】：每 60 秒自動替韓立擋下一次致命傷！",
+  "story.sqDone.ziling": "紫靈贈予妙音貴賓玉牌！已覺醒【妙音商路】：坊市煉丹與法寶鍛造靈石消耗永久 -25%！",
+  "story.sqDone.yuanyao": "元瑤贈予陰冥淬火秘術！已覺醒【陰冥鬼火】：全攻擊對敵人與魔尊破勢 +18%！",
+  "story.sqDone.jiyinTruce": "極陰老怪冷笑拋來一枚寒玉屍符——已覺醒【極陰屍符】：秘境受擊減傷 15%！",
+  "story.bondMax.nangong": "南宮婉與韓立於太極靈台共誓靈界重逢——【掩月紅線】羈絆已臻圓滿 Lv 3！",
+  "story.bondMax.ziling": "紫靈於天星城舉盞相送，約定靈界再敘前緣——【妙音傾城】羈絆已臻圓滿 Lv 3！",
+  "chron.sqDone": "✓ 已完成",
+  "chron.sqActive": "進行中",
+  "chron.sqTravel": "✦ 前往指引",
+  "chron.bondVisit": "✦ 前往尋訪",
+  "chron.stelesHdr": "📜 十二座上古石碑拓文 · Ancient Lore Steles",
+  "chron.steleLockedTitle": "未拓古碑 · #{n}",
+  "chron.steleLockedBody": "前往【{loc}】尋訪石碑並按 [G] 參悟後收錄此碑銘文。",
 
-  // Dynamic Story Objectives
-  "obj.dungeonDone": "秘境魔尊已伏誅！前往東南歸返陣返回黃楓谷推進劇情",
+  // Dynamic Story Objectives (7-Volume Saga)
+  "obj.dungeonDone": "秘境魔尊已伏誅！前往東南歸返陣或開 [M] 輿圖推進劇情",
+  "obj.dungeonSeals": "先破三座陣眼封印 ({broken}/3) 削弱魔尊護盾 · 第 {wave}/3 波",
   "obj.dungeonBoss": "直面秘境首領【{boss}】，奪取上古傳世法寶！",
   "obj.dungeonWave": "蕩平秘境第 {wave}/3 波妖潮，直逼北方魔尊高台",
-  "obj.ascended": "化神飛升大圓滿！可自由御劍遨遊、開啟全數古修玉簡或重溫五卷劇情",
+  "obj.ascended": "化神飛升大圓滿！可自由御劍遨遊兩界、集齊 16 枚古修玉簡或重溫七卷史詩",
   "obj.v1.nangong": "赴靈台 [G] 訪南宮婉，採藥斬妖",
   "obj.v1.break": "修為圓滿！按 [B] 破境衝擊築基",
   "obj.v1.boss": "赴西方血禁斬【墨蛟王】或破境築基",
-  "obj.v1.return": "歸返靈台與南宮婉共議虛天殿",
-  "obj.v2.enter": "入東北【虛天冰殿】奪乾藍冰焰",
-  "obj.v2.next": "銀月已蘇醒，啟程探訪墜魔古淵",
-  "obj.v3.enter": "入西南【墜魔古淵】奪虛天鼎",
-  "obj.v3.next": "虛天鼎鎮魔，北赴古閣探劍塚",
-  "obj.v4.enter": "入西北【九霄劍塚】奪辟邪神雷珠",
-  "obj.v4.next": "三寶齊聚！返靈台立靈界之約",
-  "obj.v5.break": "按 [B] 渡九霄天劫，化神飛升！",
-  "obj.v5.meditate": "太極靈台打坐 [C] 突破化神飛升",
+  "obj.v1.return": "歸返靈台與南宮婉共議天南變局",
+  "obj.v2.gate": "赴北方【古代傳送遺跡】或開 [M] 遠渡亂星海",
+  "obj.v2.arrived": "已抵亂星海！踏入天星聖城開啟新篇",
+  "obj.v3.toStarry": "開 [M] 傳送或經北方古陣赴【亂星海】",
+  "obj.v3.ziling": "赴天星聖城中心 [G] 拜會【紫靈仙子】",
+  "obj.v3.wen": "擊退六道少主【溫天仁】解救妙音門",
+  "obj.v3.gate": "北赴【虛天海門】踏入虛天冰殿",
+  "obj.v4.enter": "入【虛天冰殿】破三座陣眼、奪乾藍冰焰",
+  "obj.v4.next": "銀月已蘇醒，啟程探訪墜魔古淵",
+  "obj.v5.enter": "入西南【墜魔古淵】破魔印、奪虛天鼎",
+  "obj.v5.next": "虛天鼎鎮魔，北赴古閣拜見李化元",
+  "obj.v6.enter": "入西北【九霄劍塚】奪辟邪神雷珠",
+  "obj.v6.next": "三寶齊聚！返靈台立靈界之約",
+  "obj.v7.break": "按 [B] 渡九霄天劫，化神飛升！",
+  "obj.v7.meditate": "太極靈台打坐 [C] 突破化神飛升",
 
-  // Contextual NPC Conversations
+  // Contextual NPC Conversations (All 7 Interactable NPCs)
   "npc.elder.title": "李化元師尊 · {vol}指點",
   "npc.elder.v1": "韓立，血色禁地兇險異常。採得的千年靈草切莫浪費，來我丹器閣煉成【回春丹】與【築基丹】，再鍛造你的青竹蜂雲劍，方有把握硬撼墨蛟王！",
-  "npc.elder.v2": "東北方的虛天古陣已現寒光！聽聞玄骨老魔殘魂盤踞殿內，此獠擅使乾藍冰焰，切記備足丹藥與金光護體，不可掉以輕心。",
-  "npc.elder.v3": "連玄骨都被你斬於劍下，還喚醒了上古器靈銀月！西南「墜魔古淵」魔氣沖天，若能取回虛天鼎，你的煉丹之術便能成倍暴漲！",
-  "npc.elder.v4": "虛天鼎鎮魔、風雷雙翼大成，連為師都要刮目相看！西北「九霄劍塚」的辟邪神雷珠可抵消半數飛升天劫，務必收入囊中！",
-  "npc.elder.v5": "三寶齊聚、青竹大成！為師一生修仙，最得意之事便是收了你這個謹慎又狠辣的弟子。放手衝擊化神飛升吧，黃楓谷永遠是你的根！",
+  "npc.elder.v2": "魔道六宗兵臨越國，黃楓谷已難獨善其身！北方『古代傳送遺跡』藏著通往【亂星海】的古陣——快去探尋出路，為師會為你斷後！",
+  "npc.elder.v3": "想不到你已成功橫渡亂星海、結識妙音門紫靈！外海魔道極陰與六道極聖心狠手辣，務必多備丹藥與法寶，步步為營。",
+  "npc.elder.v4": "虛天冰殿三百年一啟，玄骨寒驪盤踞殿內！切記先破三座『陣眼封印』削弱冰煞護盾，再奪乾藍冰焰！",
+  "npc.elder.v5": "連玄骨都被你斬於劍下，還喚醒了上古器靈銀月！西南「墜魔古淵」魔氣沖天，若能取回虛天鼎，你的煉丹之術便能成倍暴漲！",
+  "npc.elder.v6": "虛天鼎鎮魔、風雷雙翼大成，連為師都要刮目相看！西北「九霄劍塚」的辟邪神雷珠可抵消半數飛升天劫，務必收入囊中！",
+  "npc.elder.v7": "三寶齊聚、兩界揚名！為師一生修仙，最得意之事便是收了你這個謹慎又狠辣的弟子。放手衝擊化神飛升吧，黃楓谷永遠是你的根！",
   "npc.elder.actPavTag": "坊",
   "npc.elder.actPavLbl": "進入丹器坊市",
   "npc.elder.actPavSub": "煉丹・鍛寶・切換劍意與天象",
+  "npc.elder.actStarTag": "海",
+  "npc.elder.actStarLbl": "借古陣直渡【亂星海】",
+  "npc.elder.actStarSub": "跨界傳送至天星聖城五島群島",
   "npc.elder.actCloseTag": "辭",
   "npc.elder.actCloseLbl": "謹記師尊教誨",
   "npc.elder.actCloseSub": "退出對話返回黃楓谷",
+  "npc.nangong.bondTag": "誓",
+  "npc.nangong.bondLbl": "共立靈界重逢之誓（羈絆圓滿）",
+  "npc.nangong.bondSub": "南宮婉羈絆升至 Lv 3 · 靈石 +50 · 築基丹 ×1",
+  "npc.ziling.title": "紫靈仙子 · 亂星海妙音閣",
+  "npc.ziling.q0": "韓兄遠涉重洋蒞臨天星城，真令妙音門蓬蓽生輝！近來逆星盟與極陰島步步緊逼，若韓兄願與妙音門結盟互助，紫靈願奉上貴賓商路玉牌！",
+  "npc.ziling.q1": "妙音商路已為韓兄敞開！只是六道極聖門下少主『溫天仁』此刻正在城外虎視眈眈，不知韓兄可願一戰挫其銳氣？",
+  "npc.ziling.q2": "溫天仁敗遁而去，天星城上下皆敬韓兄劍威！無論日後韓兄身在天南抑或飛升靈界，妙音閣永遠為君留一盞清茶。",
+  "npc.ziling.sqTag": "盟",
+  "npc.ziling.sqLbl": "締結《妙音仙緣》商盟密約",
+  "npc.ziling.sqSub": "永久解鎖【妙音商路】：坊市煉丹鍛寶靈石 -25% · 靈石 +55",
+  "npc.ziling.wenTag": "戰",
+  "npc.ziling.wenLbl": "⚔ 迎戰六道少主【溫天仁】",
+  "npc.ziling.wenSub": "召喚亂星海宿敵溫天仁於星城決戰（推進第三卷主線！）",
+  "npc.ziling.bondTag": "盞",
+  "npc.ziling.bondLbl": "與紫靈傾心共敘星海前程（羈絆圓滿）",
+  "npc.ziling.bondSub": "紫靈羈絆升至 Lv 3 · 靈石 +60 · 築基丹 ×1",
+  "npc.ziling.pavLbl": "借用妙音閣丹器坊市",
+  "npc.ziling.pavSub": "開啟洞府坊市（已結盟享 75 折靈石優惠）",
+  "npc.yuanyao.title": "元瑤 · 東鬼靈礁陰冥壇",
+  "npc.yuanyao.q0": "韓道友來得正好！這座鬼靈古陣陰寒反噬劇烈，唯有借道友純陽金雷竹劍氣一震，方能穩住陣基。事成後，元瑤願傳你『陰冥淬火』破勢秘訣！",
+  "npc.yuanyao.q1": "多虧韓道友相助，陰冥古陣已徹底穩固！日後若有幸同闖虛天或飛升靈界，元瑤定當再報大恩。",
+  "npc.yuanyao.sqTag": "火",
+  "npc.yuanyao.sqLbl": "以金雷竹劍氣穩固《鬼靈陰冥》古陣",
+  "npc.yuanyao.sqSub": "永久解鎖【陰冥鬼火】：全攻擊破勢 +18% · 靈石 +50 · 狂暴丹 ×1",
+  "npc.quhun.title": "曲魂 · 本命血煉靈傀",
+  "npc.quhun.q0": "（玄鐵靈傀單膝跪地，丹田煞丹隱隱赤紅，正等待主人以《大衍決》神識重鑄血煉護主禁制。）",
+  "npc.quhun.q1": "（曲魂靜立護衛左右，煞丹流轉不息。每當致命殺招臨身，必以鐵軀為韓立代受死劫！）",
+  "npc.quhun.sqTag": "傀",
+  "npc.quhun.sqLbl": "以《大衍決》重鑄《血煉曲魂》替劫禁制",
+  "npc.quhun.sqSub": "永久解鎖【煞軀代劫】：每 60s 擋下一次致命傷 · 靈石 +40",
+  "npc.lifeiyu.title": "厲飛雨故碑 · 七玄舊谷",
+  "npc.lifeiyu.q0": "（碑前斑駁長刀寒光猶存，石上刻著「七玄門厲飛雨」。耳畔彷彿重現當年山村摯友的豪爽叮嚀——『拿我厲飛雨的名字去闖蕩修仙界吧！』）",
+  "npc.lifeiyu.q1": "（清風拂過七玄舊碑。借『厲飛雨』之名行走天南與亂星海，那份凡人一往無前的伏殺銳氣已徹底融入劍心。）",
+  "npc.lifeiyu.sqTag": "刀",
+  "npc.lifeiyu.sqLbl": "祭酒立誓 · 繼承《假名厲飛雨》遺志",
+  "npc.lifeiyu.sqSub": "永久解鎖【初擊伏殺】：對滿血敵人首擊 +25% 傷害與 +10% 暴擊",
+  "npc.jiyin.title": "極陰老怪 · 西落星礁對峙",
+  "npc.jiyin.q0": "桀桀桀……這不是妙音門請來的天南小子嗎？虛天殿開放在即，識相的便乖乖與老夫暫結盟約替我探路，否則休怪『天都屍火』不留全屍！",
+  "npc.jiyin.q1": "哼！算你小子有幾分手段，老夫暫且記下這筆帳。虛天冰殿之中，咱們各憑本事！",
+  "npc.jiyin.truceTag": "謀",
+  "npc.jiyin.truceLbl": "「虛與委蛇 · 暫結盟約換取寒玉屍符」",
+  "npc.jiyin.truceSub": "謹慎 +2 · 解鎖【極陰屍符】秘境減傷 15% · 靈石 +45",
+  "npc.jiyin.fightTag": "誅",
+  "npc.jiyin.fightLbl": "⚔ 「魔頭休狂！以辟邪金雷當場翻臉決戰！」",
+  "npc.jiyin.fightSub": "召喚元嬰強敵【極陰老祖】開戰 · 斬殺得劍心 +2、極陰屍符與厚禮！",
+  "npc.jiyin.rematchLbl": "⚔ 再次向【極陰老祖】發起決戰！",
   "npc.nangong.title": "南宮婉 · 掩月仙緣 ({stage}/3)",
   "npc.nangong.s0.q": "韓師弟，血色禁地煞氣愈發濃烈。我於太極靈台候你多時，這份掩月宗靈石、藥材與回春丹你且收下，切莫獨自涉險。",
   "npc.nangong.s0.tag": "緣",
@@ -598,10 +771,130 @@ export const BASE_STRINGS = {
   "npc.nangong.closeTag": "辭",
   "npc.nangong.closeLbl": "告辭道友",
   "npc.nangong.closeSub": "返回太極靈台繼續修行",
+
+  // Resources (shared with Save Slots UI)
+  "res.stones": "靈石",
+
+  // AAA Settings Modal & Tabs
+  "settings.titleBtn": "⚙ 設定 · Settings",
+  "settings.drawerBtn": "系統設定 [O]",
+  "settings.heading": "系統設定 · AAA 引擎設定",
+  "settings.sub": "畫質渲染管線 · 空間 3D 音效 · 鍵位手把改鍵 · 模組與內容包",
+  "settings.resetAll": "全部恢復預設",
+  "settings.done": "完成並返回",
+  "settings.tab.graphics": "畫質渲染",
+  "settings.tab.audio": "3D 音效",
+  "settings.tab.controls": "鍵位與手把",
+  "settings.tab.access": "無障礙輔助",
+  "settings.tab.modules": "模組與內容包",
+  "settings.gfx.quality": "畫質檔位",
+  "settings.gfx.scale": "渲染解析度縮放",
+  "settings.gfx.shadows": "即時日光陰影",
+  "settings.gfx.shadowRes": "陰影解析度",
+  "settings.gfx.outlines": "動漫水墨描邊",
+  "settings.gfx.bloom": "HDR 劍氣輝光 (Bloom)",
+  "settings.gfx.film": "膠片色彩風格",
+  "settings.gfx.perf": "FPS 效能監控面板",
+  "settings.perf.compact": "精簡顯示",
+  "settings.perf.detailed": "完整監控",
+  "settings.perf.hidden": "隱藏",
+  "settings.aud.mute": "全局靜音",
+  "settings.aud.spatial": "3D 空間 HRTF 音場",
+  "settings.aud.master": "主音量 Master",
+  "settings.aud.bgm": "配樂音量 BGM",
+  "settings.aud.sfx": "戰鬥音效 SFX",
+  "settings.aud.amb": "山谷環境音 Ambience",
+  "settings.ctrl.gpWait": "手把狀態：未偵測（插入 Xbox / PlayStation 手把即自動啟用）",
+  "settings.ctrl.gpConnected": "手把已連線：{name}",
+  "settings.ctrl.gpEnable": "啟用手把",
+  "settings.ctrl.mouseSens": "滑鼠視角靈敏度",
+  "settings.ctrl.touchSens": "觸控視角靈敏度",
+  "settings.ctrl.invertY": "反轉垂直視角 (Invert Y)",
+  "settings.ctrl.rebindHint": "點擊任意鍵位後按下新按鍵改鍵",
+  "settings.ctrl.resetKeys": "恢復預設鍵位",
+  "settings.ctrl.pressKey": "請按新鍵…",
+  "settings.acc.uiScale": "介面字體縮放",
+  "settings.acc.dmgNum": "顯示 3D 浮動傷害數字",
+  "settings.acc.reducedShake": "減輕鏡頭震動",
+  "settings.acc.hcTele": "高對比破綻／紅光警示",
+  "settings.mod.subsystems": "核心子系統",
+  "settings.mod.zones": "場景與秘境",
+  "settings.mod.bosses": "魔尊首領",
+  "settings.mod.artifacts": "法寶條目",
+  "settings.mod.recipes": "煉丹煉器",
+  "settings.mod.rigs": "VRM 角色",
+  "settings.mod.packs": "動態擴展包",
+  "settings.mod.packTitle": "動態載入內容包 / Mod Manifest (JSON)",
+  "settings.mod.sample": "填入範例 Pack",
+  "settings.mod.load": "載入並註冊內容包",
+  "settings.mod.loadedOk": "✦ 已註冊內容包：{name}",
+  "settings.mod.noPacks": "尚未載入任何自訂內容包（可透過上方 JSON 或 window.FanrenModAPI 動態註冊）",
+  "settings.mod.unload": "卸載",
+
+  // Rebindable Keybind Labels
+  "keybind.forward": "前進",
+  "keybind.back": "後退",
+  "keybind.left": "左移",
+  "keybind.right": "右移",
+  "keybind.jump": "跳躍 / 升空",
+  "keybind.descend": "御劍下降",
+  "keybind.dash": "雷遁閃避",
+  "keybind.heavy": "大庚重劍斬",
+  "keybind.parry": "禦劍彈反",
+  "keybind.execute": "七十二劍處決",
+  "keybind.lockToggle": "鎖定敵酋",
+  "keybind.skillArray": "大庚劍陣",
+  "keybind.skillThunder": "辟邪神雷",
+  "keybind.skillBottle": "掌天瓶靈液",
+  "keybind.skillShield": "金光護體",
+  "keybind.skillCauldron": "虛天鼎鎮壓",
+  "keybind.skillMagnet": "元磁神光",
+  "keybind.flight": "御劍飛行",
+  "keybind.wings": "展開風雷翅",
+  "keybind.meditate": "打坐修煉",
+  "keybind.breakthrough": "破境渡劫",
+  "keybind.interact": "互動 / 對話",
+  "keybind.map": "山海輿圖",
+  "keybind.pavilion": "洞府坊市",
+  "keybind.chronicle": "仙途卷宗",
+  "keybind.settings": "系統設定",
+
+  // AAA Multi-Slot Save Manager
+  "saves.titleBtn": "💾 存檔管理 · Saves",
+  "saves.drawerBtn": "多槽存檔管理",
+  "saves.heading": "仙途玉簡 · 多槽存檔管理",
+  "saves.sub": "支援 3 個獨立修仙存檔槽 + 自動存檔，以及 JSON 備份匯出／匯入",
+  "saves.done": "關閉",
+  "saves.slot.auto": "自動存檔 · Auto-Save",
+  "saves.slot.named": "修仙玉簡槽 {num}",
+  "saves.activeBadge": "使用中",
+  "saves.playtime": "修行時長",
+  "saves.empty": "空玉簡（尚無修行紀錄）",
+  "saves.btn.save": "覆寫保存",
+  "saves.btn.load": "讀取",
+  "saves.btn.export": "匯出 JSON",
+  "saves.btn.import": "匯入 JSON",
+  "saves.btn.delete": "刪除",
+  "saves.savedOk": "✦ 已保存至 {slot}！",
+  "saves.exportedOk": "✦ 已下載 JSON 存檔備份！",
+  "saves.importedOk": "✦ 已成功匯入存檔玉簡！",
+  "saves.deletedOk": "已清除該存檔槽位。",
+
+  // Boss Encounter & Telegraph Director
+  "tele.parry": "破綻金閃 · 按 [{key}] 禦劍彈反！",
+  "tele.unblockable": "危 · 不可格擋！按 [{key}] 雷遁閃避！",
+  "tele.aoeDefault": "魔尊絕陣",
+  "tele.aoe": "{pattern} 蓄勢降臨 · 按 [{key}] 脫離危區！",
+  "tele.stagger": "✦ 魔尊破勢崩解 · 按 [{key}] 七十二劍誅魔處決！",
+  "bossPat.2": "乾藍寒獄陣",
+  "bossPat.3": "魔淵血焰墜",
+  "bossPat.4": "九霄天雷劫",
+  "bossPat.5": "墨血毒爆",
 };
 
 let currentLocale = "zh-TW";
 const loadedPacks = new Map();
+const runtimePackOverrides = new Map(); // localeCode -> { key: string }
 const listeners = new Set();
 let storyApplier = null;
 const domBaseline = new Map();
@@ -664,11 +957,25 @@ function interpolate(str, vars) {
 }
 
 export function t(key, vars = null) {
+  const rt = runtimePackOverrides.get(currentLocale);
+  if (rt && rt[key] !== undefined) return interpolate(rt[key], vars);
   const pack = loadedPacks.get(currentLocale);
   let val = pack?.strings?.[key];
+  if (val === undefined) val = pack?.dom?.[key];
   if (val === undefined) val = BASE_STRINGS[key];
   if (val === undefined) val = key;
   return interpolate(val, vars);
+}
+
+export function applyLocalePack(localeMap, _packId = "custom") {
+  if (!localeMap || typeof localeMap !== "object") return;
+  for (const [locCode, dict] of Object.entries(localeMap)) {
+    const norm = normalizeLocale(locCode) || locCode;
+    if (!dict || typeof dict !== "object") continue;
+    if (!runtimePackOverrides.has(norm)) runtimePackOverrides.set(norm, {});
+    Object.assign(runtimePackOverrides.get(norm), dict);
+  }
+  applyDomTranslations();
 }
 
 function captureDomBaseline() {
@@ -702,6 +1009,8 @@ export function applyDomTranslations() {
   captureDomBaseline();
   const pack = loadedPacks.get(currentLocale);
   const domMap = pack?.dom || null;
+  const strMap = pack?.strings || null;
+  const rtMap = runtimePackOverrides.get(currentLocale) || null;
   const meta = getLocaleMeta(currentLocale);
 
   document.documentElement.lang = meta.htmlLang;
@@ -710,7 +1019,13 @@ export function applyDomTranslations() {
 
   document.querySelectorAll("[data-i18n]").forEach((el) => {
     const key = el.getAttribute("data-i18n");
-    const val = (domMap && domMap[key] !== undefined) ? domMap[key] : domBaseline.get(`text:${key}`);
+    const val = (rtMap && rtMap[key] !== undefined)
+      ? rtMap[key]
+      : (domMap && domMap[key] !== undefined)
+      ? domMap[key]
+      : (strMap && strMap[key] !== undefined)
+      ? strMap[key]
+      : domBaseline.get(`text:${key}`);
     if (val !== undefined) el.textContent = val;
   });
   document.querySelectorAll("[data-i18n-html]").forEach((el) => {

@@ -1,0 +1,276 @@
+namespace fanren
+
+// Player 3D Locomotion, Wind-Thunder Wings Flight, Arena Collision & AAA Camera Director
+
+pub fn step_player_locomotion(
+    mut w: World,
+    dt: f32,
+    buttons: u32,
+    pressed: u32,
+    mx: f32,
+    mz: f32,
+    mlen: f32,
+    fwd_x: f32,
+    fwd_z: f32,
+) {
+    // Player 3D Locomotion (Ground vs Sword / Wind-Thunder Wings Flight, boosted by 疾風銘文 & 九霄御風 Sky Trial!)
+    let gale_move_m = if w.player.forge_rune == FORGE_RUNE_GALE { 1.15f32 } else { 1.0f32 }
+    let sky_perk_m = if (w.story_perks & PERK_SKY_TRIAL) != 0 { 1.15f32 } else { 1.0f32 }
+    if w.player.flying != 0 {
+        let has_wings = w.player.wings_active != 0
+        let wt = w.player.wings_tier.to_f32()
+        let wing_mult = if has_wings { 1.42f32 + wt * 0.08f32 } else { 1.0f32 }
+        let fly_spd = (17.5f32 + w.player.realm.to_f32() * 0.95f32) * wing_mult * gale_move_m * sky_perk_m
+        if w.player.dash_timer <= 0.0f32 {
+            w.player.vx = lerpf(w.player.vx, mx * fly_spd, clampf(dt * (if has_wings { 8.5f32 } else { 6.5f32 }), 0.0, 1.0))
+            w.player.vz = lerpf(w.player.vz, mz * fly_spd, clampf(dt * (if has_wings { 8.5f32 } else { 6.5f32 }), 0.0, 1.0))
+        }
+        let climb_spd = if has_wings { 15.5f32 } else { 12.0f32 }
+        let target_vy = 0.0f32
+        if (buttons & IN_JUMP) != 0 { target_vy += climb_spd }
+        if (buttons & IN_DESCEND) != 0 { target_vy -= climb_spd }
+        // Gentle aerial hover cushion so takeoff with 風雷翅 immediately soars cleanly ~2.4m above ground!
+        if (buttons & IN_DESCEND) == 0 && (buttons & IN_JUMP) == 0 {
+            let cur_floor = zone_ground_height(w.zone, w.player.x, w.player.y, w.player.z)
+            let hover_y = cur_floor + (if has_wings { 2.45f32 } else { 1.75f32 })
+            if w.player.y < hover_y {
+                target_vy += clampf((hover_y - w.player.y) * 4.5f32, 0.0, 9.0)
+            }
+        }
+        w.player.vy = lerpf(w.player.vy, target_vy, clampf(dt * 6.5f32, 0.0, 1.0))
+        let qi_drain = (if has_wings { clampf(1.10f32 - wt * 0.09f32, 0.55, 1.10) } else { 2.2f32 }) * (if (w.story_perks & PERK_SKY_TRIAL) != 0 { 0.80f32 } else { 1.0f32 })
+        w.player.qi = clampf(w.player.qi - dt * qi_drain, 0.0, w.player.max_qi)
+        if has_wings && (w.tick % 4) == 0 {
+            let side = if (w.tick % 8) == 0 { 1.0f32 } else { -1.0f32 }
+            let rx = std.f32.cos(w.player.yaw) * 0.92f32 * side
+            let rz = -std.f32.sin(w.player.yaw) * 0.92f32 * side
+            let is_gold = (w.tick % 8) == 0
+            spawn_particle(
+                mut w, 1,
+                w.player.x + rx, w.player.y + 1.40f32, w.player.z + rz,
+                -w.player.vx * 0.14f32, 0.55f32, -w.player.vz * 0.14f32,
+                if is_gold { 1.0f32 } else { 0.28f32 },
+                if is_gold { 0.86f32 } else { 0.94f32 },
+                if is_gold { 0.30f32 } else { 1.0f32 },
+                0.22, 0.42,
+            )
+        }
+        if w.player.qi <= 0.2f32 {
+            w.player.flying = 0
+        }
+    } else {
+        let move_spd = (10.5f32 + w.player.realm.to_f32() * 0.45f32) * gale_move_m
+        if w.player.dash_timer <= 0.0f32 {
+            w.player.vx = lerpf(w.player.vx, mx * move_spd, clampf(dt * 12.0f32, 0.0, 1.0))
+            w.player.vz = lerpf(w.player.vz, mz * move_spd, clampf(dt * 12.0f32, 0.0, 1.0))
+        }
+        if (pressed & IN_JUMP) != 0 {
+            if w.player.grounded != 0 {
+                w.player.vy = 11.2f32
+                w.player.grounded = 0
+            } else if w.player.qi > 8.0f32 {
+                // Double-jump in midair seamlessly activates 風雷翼飛 / 御劍飛行!
+                w.player.flying = 1
+                w.player.meditating = 0
+                w.player.vy = if w.player.wings_active != 0 { 11.5f32 } else { 7.2f32 }
+                w.sfx_mask |= if w.player.wings_active != 0 { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
+                if w.player.wings_active != 0 {
+                    spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.7, 4.2, 0.42)
+                    spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.6f32, w.player.z, 7.6, 1.0, 0.84, 0.30, 0.26, 0.46)
+                    spawn_burst(mut w, 12, 1, w.player.x, w.player.y + 0.9f32, w.player.z, 6.8, 0.28, 0.96, 1.0, 0.24, 0.44)
+                } else {
+                    spawn_burst(mut w, 12, 1, w.player.x, w.player.y, w.player.z, 6.0, 0.25, 0.98, 0.78, 0.25, 0.42)
+                }
+            }
+        } else if w.player.wings_active != 0 && w.player.grounded == 0 && w.player.vy < 1.2f32 && (buttons & IN_JUMP) != 0 && w.player.qi > 8.0f32 {
+            // Holding Jump past apex with 風雷翅 unfolded catches a thunder-wind updraft straight into flight (effortless on mobile & desktop!)
+            w.player.flying = 1
+            w.player.meditating = 0
+            w.player.vy = 9.5f32
+            w.sfx_mask |= SFX_FLIGHT | SFX_THUNDER
+            spawn_skill_fx(mut w, VFX_DASH_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.8f32, w.player.z, 0.0, 0.0, 0.0, w.player.yaw, 0.0, 0.7, 3.2, 0.40)
+        }
+        w.player.vy -= 26.0f32 * dt
+    }
+
+    if mlen > 0.01f32 {
+        let desired_yaw = std.f32.atan2(mx, mz)
+        w.player.yaw = lerp_angle(w.player.yaw, desired_yaw, clampf(dt * 12.0f32, 0.0, 1.0))
+        w.player.walk_phase += dt * (if w.player.flying != 0 { 2.5f32 } else { 9.5f32 })
+    } else if w.player.flying != 0 {
+        let aim_yaw = std.f32.atan2(fwd_x, fwd_z)
+        w.player.yaw = lerp_angle(w.player.yaw, aim_yaw, clampf(dt * 8.0f32, 0.0, 1.0))
+    }
+
+    w.player.x += w.player.vx * dt
+    w.player.y += w.player.vy * dt
+    w.player.z += w.player.vz * dt
+
+    // Clamp to playable Xianxia mountain valley, Enlarged 60m Dungeon Citadel, or 33m PvP Arena
+    let play_r = zone_playable_radius(w.zone)
+    let pr = std.f32.sqrt(w.player.x * w.player.x + w.player.z * w.player.z)
+    if pr > play_r {
+        let s = play_r / pr
+        w.player.x *= s
+        w.player.z *= s
+    }
+
+    // Solid architectural collision: Overworld Song Cliff Pagoda & Paifang gate pillars (or Dungeon Northern Sanctum)
+    if w.zone == ZONE_OVERWORLD {
+        if w.player.y < PAGODA_Y + 13.5f32 {
+            let dx = w.player.x - PAGODA_X
+            let dz = w.player.z - PAGODA_Z
+            let d = std.f32.sqrt(dx * dx + dz * dz)
+            let min_r = 6.5f32
+            if d < min_r {
+                let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
+                let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
+                w.player.x = PAGODA_X + nx * min_r
+                w.player.z = PAGODA_Z + nz * min_r
+            }
+        }
+        if w.player.y < terrain_height(0.0, -14.5) + 6.5f32 {
+            let cols: [f32; 4] = [-5.7, -3.2, 3.2, 5.7]
+            for c in 0..4u64 {
+                let dx = w.player.x - cols[c]
+                let dz = w.player.z - (-14.5f32)
+                let d = std.f32.sqrt(dx * dx + dz * dz)
+                if d < 1.05f32 && d > 0.001f32 {
+                    w.player.x = cols[c] + (dx / d) * 1.05f32
+                    w.player.z = -14.5f32 + (dz / d) * 1.05f32
+                }
+            }
+        }
+    } else if w.zone == ZONE_FROST_PALACE || w.zone == ZONE_SWORD_TOMB {
+        if w.player.y < 5.40f32 + 16.0f32 {
+            let dx = w.player.x
+            let dz = w.player.z - (-51.5f32)
+            let d = std.f32.sqrt(dx * dx + dz * dz)
+            if d < 6.4f32 {
+                let nx = if d > 0.001f32 { dx / d } else { 0.0f32 }
+                let nz = if d > 0.001f32 { dz / d } else { 1.0f32 }
+                w.player.x = nx * 6.4f32
+                w.player.z = -51.5f32 + nz * 6.4f32
+            }
+        }
+    }
+
+    // Terrain + Floating Peak / Dungeon Arena surface landing & water buoyancy
+    let floor_y = zone_ground_height(w.zone, w.player.x, w.player.y, w.player.z)
+    let min_y = if (w.zone == ZONE_OVERWORLD || w.zone == ZONE_STARRY_SEA) && floor_y < WATER_Y - 0.12f32 { WATER_Y - 0.12f32 } else { floor_y }
+    if w.player.y <= min_y {
+        w.player.y = min_y
+        if w.player.vy < 0.0f32 { w.player.vy = 0.0 }
+        w.player.grounded = 1
+        if w.player.flying != 0 && (buttons & IN_DESCEND) != 0 {
+            w.player.flying = 0
+        }
+    } else {
+        w.player.grounded = 0
+    }
+    if w.player.y > 46.0f32 {
+        w.player.y = 46.0f32
+        if w.player.vy > 0.0f32 { w.player.vy = 0.0 }
+    }
+
+}
+
+pub fn step_camera_director(mut w: World, dt: f32) {
+    // ---- AAA Dynamic Camera Director: Boss Intro Sweep -> Execution Slow-Mo Orbit -> Lock-On Framing -> Seamless Title Swoop ----
+    if w.boss_intro_timer > 0.0f32 && w.enemies[15].alive != 0 {
+        let b = w.enemies[15]
+        let t = clampf(1.0f32 - w.boss_intro_timer / 2.15f32, 0.0, 1.0)
+        let sweep_ang = b.yaw + lerpf(-0.92f32, 0.65f32, t)
+        let rad = if b.kind.to_u32() == ENEMY_DRAGON_BOSS || b.kind.to_u32() == ENEMY_BOSS_THUNDER { 13.5f32 } else { 9.2f32 }
+        let bx = b.x + std.f32.sin(sweep_ang) * rad
+        let bz = b.z + std.f32.cos(sweep_ang) * rad
+        let by = b.y + lerpf(2.2f32, 3.6f32, t)
+        let cf = clampf(dt * 8.0f32, 0.0, 1.0)
+        w.cam.cur_x = lerpf(w.cam.cur_x, bx, cf)
+        w.cam.cur_y = lerpf(w.cam.cur_y, by, cf)
+        w.cam.cur_z = lerpf(w.cam.cur_z, bz, cf)
+        w.cam.look_x = lerpf(w.cam.look_x, b.x, cf)
+        w.cam.look_y = lerpf(w.cam.look_y, b.y + 1.8f32, cf)
+        w.cam.look_z = lerpf(w.cam.look_z, b.z, cf)
+        return
+    }
+    if w.exec_timer > 0.0f32 && w.exec_target >= 0 && w.exec_target.to_u64() < MAX_ENEMIES {
+        let e = w.enemies[w.exec_target.to_u64()]
+        let mx = (w.player.x + e.x) * 0.5f32
+        let my = (w.player.y + e.y) * 0.5f32 + 1.55f32
+        let mz = (w.player.z + e.z) * 0.5f32
+        let orbit = w.player.yaw + 1.15f32 + (1.05f32 - w.exec_timer) * 1.45f32
+        let ex = mx + std.f32.sin(orbit) * 6.8f32
+        let ez = mz + std.f32.cos(orbit) * 6.8f32
+        let ey = my + 1.35f32
+        let cf = clampf(dt * 12.0f32, 0.0, 1.0)
+        w.cam.cur_x = lerpf(w.cam.cur_x, ex, cf)
+        w.cam.cur_y = lerpf(w.cam.cur_y, ey, cf)
+        w.cam.cur_z = lerpf(w.cam.cur_z, ez, cf)
+        w.cam.look_x = lerpf(w.cam.look_x, mx, cf)
+        w.cam.look_y = lerpf(w.cam.look_y, my, cf)
+        w.cam.look_z = lerpf(w.cam.look_z, mz, cf)
+        return
+    }
+
+    // Soft Target Lock-On camera steering keeping Han Li & the locked enemy framed cinematically!
+    if w.lock_target >= 0 && w.lock_target.to_u64() < MAX_ENEMIES {
+        let le = w.enemies[w.lock_target.to_u64()]
+        if le.alive != 0 {
+            let ldx = le.x - w.player.x
+            let ldz = le.z - w.player.z
+            if ldx * ldx + ldz * ldz > 0.25f32 {
+                let want_cam_yaw = std.f32.atan2(-ldx, -ldz)
+                w.cam.yaw = lerp_angle(w.cam.yaw, want_cam_yaw, clampf(dt * 7.5f32, 0.0, 1.0))
+                w.cam.pitch = lerpf(w.cam.pitch, 0.20f32, clampf(dt * 4.5f32, 0.0, 1.0))
+            }
+        }
+    }
+
+    // Crisp FPS-responsive zoomed-out Xianxia camera (with smooth seamless swoop from Title!)
+    let zoom_t = smoothstep(1.35, 16.0, w.cam.dist)
+    let seat_off = if w.player.meditating != 0 { -0.44f32 * (1.0f32 - zoom_t) } else { 0.0f32 }
+    let aim_lead = lerpf(0.0f32, 1.45f32, zoom_t)
+    let up_pitch_lift = if w.cam.pitch < 0.0f32 { -std.f32.sin(w.cam.pitch) * w.cam.dist * 0.65f32 } else { 0.0f32 }
+    let ideal_look_x = w.player.x - std.f32.sin(w.cam.yaw) * aim_lead
+    let ideal_look_y = w.player.y + lerpf(1.64f32, 2.95f32, zoom_t) + seat_off + up_pitch_lift
+    let ideal_look_z = w.player.z - std.f32.cos(w.cam.yaw) * aim_lead
+
+    if w.lock_target >= 0 && w.lock_target.to_u64() < MAX_ENEMIES && w.enemies[w.lock_target.to_u64()].alive != 0 {
+        let le = w.enemies[w.lock_target.to_u64()]
+        ideal_look_x = lerpf(ideal_look_x, le.x, 0.34f32)
+        ideal_look_y = lerpf(ideal_look_y, le.y + 1.55f32, 0.28f32)
+        ideal_look_z = lerpf(ideal_look_z, le.z, 0.34f32)
+    }
+
+    let swoop_rate = if w.title_blend > 0.01f32 { lerpf(14.0f32, 4.2f32, w.title_blend) } else { 14.0f32 }
+    let pf = clampf(dt * swoop_rate, 0.0, 1.0)
+    w.cam.look_x = lerpf(w.cam.look_x, ideal_look_x, pf)
+    w.cam.look_y = lerpf(w.cam.look_y, ideal_look_y, pf)
+    w.cam.look_z = lerpf(w.cam.look_z, ideal_look_z, pf)
+
+    let horiz = std.f32.cos(w.cam.pitch) * w.cam.dist
+    let ideal_x = w.cam.look_x + std.f32.sin(w.cam.yaw) * horiz
+    let ideal_z = w.cam.look_z + std.f32.cos(w.cam.yaw) * horiz
+    let ideal_y_raw = w.cam.look_y + std.f32.sin(w.cam.pitch) * w.cam.dist + lerpf(0.02f32, 0.65f32, zoom_t)
+    if w.zone == ZONE_OVERWORLD {
+        let cpdx = ideal_x - PAGODA_X
+        let cpdz = ideal_z - PAGODA_Z
+        let cpd = std.f32.sqrt(cpdx * cpdx + cpdz * cpdz)
+        if cpd < 7.2f32 && ideal_y_raw < PAGODA_Y + 14.0f32 {
+            let nx = if cpd > 0.001f32 { cpdx / cpd } else { 0.0f32 }
+            let nz = if cpd > 0.001f32 { cpdz / cpd } else { 1.0f32 }
+            ideal_x = PAGODA_X + nx * 7.2f32
+            ideal_z = PAGODA_Z + nz * 7.2f32
+        }
+    }
+    let cam_ground = zone_surface_height(w.zone, ideal_x, ideal_z)
+    let cam_floor = cam_ground + lerpf(0.75f32, 1.65f32, zoom_t)
+    let ideal_y = if ideal_y_raw < cam_floor { cam_floor } else { ideal_y_raw }
+
+    let cam_rate = if w.title_blend > 0.01f32 { lerpf(24.0f32, 4.6f32, w.title_blend) } else { 24.0f32 }
+    let cf = clampf(dt * cam_rate, 0.0, 1.0)
+    w.cam.cur_x = lerpf(w.cam.cur_x, ideal_x, cf)
+    w.cam.cur_y = lerpf(w.cam.cur_y, ideal_y, cf)
+    w.cam.cur_z = lerpf(w.cam.cur_z, ideal_z, cf)
+}

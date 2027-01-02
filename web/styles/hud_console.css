@@ -1,0 +1,994 @@
+/* Frameless Xianxia HUD, Bagua Minimap, Full Map & Skill Console */
+
+/* ============================================================================
+   《凡人修仙傳》 水墨鎏金極簡仙俠 HUD Redesign (Ink-Wash & Brushed Gold)
+   Frameless bottom-center stacked console, custom SVG Xianxia seals, conic
+   cooldown sweeps, rotating Bagua Spirit Compass & [M] Full Scroll Map!
+   ============================================================================ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.desktop-only-flex { display: inline-flex; }
+
+/* ---- Top-Left Frameless Ink-Wash Resource Whisper ---- */
+.panel-tl-ink {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 10px;
+  background: linear-gradient(90deg, rgba(6, 11, 16, 0.62) 0%, rgba(6, 11, 16, 0.36) 72%, rgba(6, 11, 16, 0) 100%);
+  border-left: 1.5px solid rgba(232, 198, 120, 0.56);
+  pointer-events: none;
+  z-index: 16;
+}
+.ink-res-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: rgba(214, 232, 226, 0.86);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
+  white-space: nowrap;
+}
+.ink-res-svg {
+  width: 13px;
+  height: 13px;
+  color: var(--gold);
+  opacity: 0.9;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+.ink-res-k {
+  color: rgba(182, 206, 200, 0.82);
+  font-size: 10.5px;
+}
+.ink-res-item b {
+  color: #fff6dc;
+  font-weight: 700;
+  font-size: 12px;
+}
+.ink-res-dot {
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: rgba(232, 198, 120, 0.45);
+}
+
+/* ---- Top-Right Minimal SVG Ribbon + Frameless Rotating Bagua Compass ---- */
+.panel-tr {
+  top: 14px;
+  right: 16px;
+  width: auto;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.tr-ribbon {
+  position: relative;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+.tr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 198, 120, 0.30);
+  background: rgba(8, 15, 20, 0.62);
+  backdrop-filter: blur(6px);
+  color: #e4f0ec;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.38);
+  transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.tr-pill:hover {
+  transform: translateY(-1px);
+  border-color: rgba(240, 202, 107, 0.85);
+  background: rgba(16, 30, 38, 0.82);
+  color: #fff6dc;
+}
+.tr-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.tr-pill-gold .tr-svg { color: var(--gold); }
+.tr-pill-jade {
+  border-color: rgba(89, 212, 176, 0.44);
+  background: linear-gradient(135deg, rgba(14, 52, 48, 0.68), rgba(8, 18, 26, 0.72));
+}
+.tr-pill-jade .tr-svg { color: var(--jade); }
+.tr-pill-crimson {
+  border-color: rgba(234, 124, 96, 0.48);
+  background: linear-gradient(135deg, rgba(84, 22, 34, 0.72), rgba(20, 14, 24, 0.76));
+}
+.tr-pill-crimson .tr-svg { color: #ffab8c; }
+.tr-pill-crimson.connected {
+  border-color: var(--jade);
+  background: linear-gradient(135deg, rgba(18, 78, 66, 0.86), rgba(10, 28, 34, 0.88));
+  box-shadow: 0 0 14px rgba(89, 212, 176, 0.38);
+}
+.tr-pill-icon {
+  width: 29px;
+  padding: 0;
+  justify-content: center;
+  color: var(--gold);
+}
+.tr-pill-icon[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: rgba(28, 44, 48, 0.88);
+}
+.tr-key, .tr-badge {
+  font-style: normal;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--gold);
+  opacity: 0.92;
+  padding-left: 1px;
+}
+.tr-pill-jade .tr-badge { color: var(--jade); }
+
+/* Collapsible System Ink Drawer */
+.sys-drawer-wrap {
+  position: relative;
+}
+.sys-drawer {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  width: 152px;
+  padding: 6px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(9, 17, 23, 0.94), rgba(6, 11, 16, 0.96));
+  border: 1px solid rgba(232, 198, 120, 0.44);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68), inset 0 0 18px rgba(89, 212, 176, 0.06);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 30;
+}
+.sys-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #dceae5;
+  font-size: 12px;
+  font-family: inherit;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.sys-item:hover {
+  background: rgba(232, 198, 120, 0.11);
+  border-color: rgba(232, 198, 120, 0.30);
+  color: #fff6dc;
+}
+.sys-item.active {
+  color: var(--jade);
+  background: rgba(89, 212, 176, 0.12);
+}
+.sys-item-warn:hover {
+  background: rgba(207, 66, 66, 0.18);
+  border-color: rgba(236, 100, 100, 0.42);
+  color: #ffd8d8;
+}
+.sys-svg {
+  width: 15px;
+  height: 15px;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.sys-item-warn .sys-svg { color: #f08282; }
+
+/* Frameless Floating Bagua Spirit Compass */
+.compass-shell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.compass-ring-frame {
+  position: relative;
+  width: 156px;
+  height: 156px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.62));
+}
+.compass-bezel-svg {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+  z-index: 2;
+}
+#minimap {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 198, 120, 0.38);
+  background: radial-gradient(circle at 50% 48%, rgba(14, 28, 34, 0.72) 0%, rgba(6, 12, 18, 0.84) 74%, rgba(4, 8, 13, 0.92) 100%);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+#minimap:hover {
+  border-color: rgba(245, 214, 126, 0.82);
+  box-shadow: 0 0 22px rgba(232, 198, 120, 0.24);
+}
+.compass-rim-btn {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 198, 120, 0.56);
+  background: rgba(8, 16, 22, 0.88);
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.compass-rim-btn:hover {
+  transform: scale(1.1);
+  border-color: #fff2be;
+  background: rgba(22, 46, 48, 0.94);
+  color: #fff7dd;
+}
+.compass-rim-btn.locked {
+  border-color: var(--jade);
+  color: #c8fff0;
+  background: rgba(16, 62, 56, 0.92);
+}
+.compass-rim-tl { top: 4px; left: 4px; }
+.compass-rim-br { bottom: 4px; right: 4px; font-family: ui-sans-serif, system-ui, sans-serif; }
+
+/* Frameless 1-Line Objective & Sky Whisper */
+.tr-whisper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 210px;
+  padding: 2px 2px 0;
+  text-align: right;
+  pointer-events: none;
+}
+.sky-mood-whisper {
+  font-size: 10.5px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  color: rgba(232, 198, 120, 0.92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.94);
+}
+.quest-whisper {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: rgba(234, 244, 240, 0.92);
+  text-shadow: 0 1px 7px rgba(0, 0, 0, 0.95), 0 0 12px rgba(4, 9, 14, 0.78);
+  padding-right: 7px;
+  border-right: 1.5px solid rgba(89, 212, 176, 0.65);
+}
+
+/* ---- Full Xuanhuan Ink-Scroll World / Dungeon Map Modal ([M]) ---- */
+.map-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(568px, 94vw);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  padding: 18px 20px 16px;
+  z-index: 28;
+  background: linear-gradient(180deg, rgba(10, 18, 24, 0.95), rgba(7, 11, 17, 0.97));
+  border: 1px solid rgba(232, 198, 120, 0.52);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.78), inset 0 0 42px rgba(89, 212, 176, 0.06);
+}
+.map-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-right: 34px;
+  margin-bottom: 12px;
+}
+.map-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.map-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: linear-gradient(145deg, #8e2028, #58121a);
+  border: 1px solid rgba(240, 202, 107, 0.80);
+  color: #fff3d6;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.map-modal-title strong {
+  font-size: 16px;
+  color: var(--gold);
+  letter-spacing: 0.12em;
+}
+.map-modal-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.map-sm-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.fullmap-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 8px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 50%, rgba(16, 30, 36, 0.90), rgba(6, 11, 16, 0.98));
+  border: 1px solid rgba(232, 198, 120, 0.28);
+}
+#fullmap {
+  width: min(468px, 82vw, 60dvh);
+  height: min(468px, 82vw, 60dvh);
+  display: block;
+  border-radius: 8px;
+}
+.fullmap-legend {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  font-size: 11px;
+  color: #c8dcd7;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+.fm-leg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.fm-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.fm-player { background: #ffffff; box-shadow: 0 0 6px #59d4b0; }
+.fm-altar { background: #3ce8b5; }
+.fm-herb { background: #96f872; }
+.fm-chest { background: #ffd954; border-radius: 1.5px; }
+.fm-npc { background: #ff9ec4; }
+.fm-enemy { background: #ff7654; }
+.fm-boss { background: #ff2846; transform: rotate(45deg); border-radius: 1px; }
+.fm-portal { background: transparent; border: 1.8px solid #5ee8ff; }
+
+/* ---- Bottom-Center Frameless Stacked Ink-Gold Console ---- */
+.bottom-hud-wrap {
+  bottom: 12px;
+  gap: 6px;
+}
+.bottom-hud-wrap::before {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 176px;
+  background: linear-gradient(0deg, rgba(4, 8, 12, 0.72) 0%, rgba(4, 8, 12, 0.30) 52%, rgba(4, 8, 12, 0) 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.bottom-command-bar.ink-console {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  backdrop-filter: none;
+  box-shadow: none;
+  width: min(888px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}
+
+/* Tier 1: Frameless Ink-Brush Dual Vitals (HP + Qi) + Realm Seal + Swords & Relics */
+.ink-vitals-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 4px;
+  pointer-events: auto;
+}
+.ink-realm-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding-bottom: 1px;
+}
+.ink-realm-cluster .realm-seal {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: linear-gradient(155deg, #98242e 0%, #5e131b 100%);
+  border: 1px solid rgba(242, 208, 122, 0.85);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 224, 152, 0.20);
+  color: #fff5de;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+}
+.ink-realm-cluster .realm-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f6dca0;
+  letter-spacing: 0.10em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.96), 0 0 14px rgba(0, 0, 0, 0.65);
+}
+
+.ink-dual-bars {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.ink-bar-wrap {
+  min-width: 0;
+}
+.ink-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 3px;
+  padding: 0 3px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.96);
+}
+.ink-bar-k {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(214, 232, 226, 0.86);
+  font-family: inherit;
+}
+.ink-bar-v {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f5f9f7;
+}
+.ink-bar-track {
+  position: relative;
+  height: 8px;
+  background: rgba(6, 11, 16, 0.78);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  box-shadow: inset 0 -1px 0 rgba(232, 198, 120, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.ink-bar-trail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  background: linear-gradient(90deg, #b88024, #ffe28a);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ink-bar-track .bar-fill {
+  position: relative;
+  z-index: 1;
+  border-radius: 0;
+  transition: width 0.11s linear;
+}
+.ink-bar-track .fill-hp {
+  background: linear-gradient(90deg, #8b1724 0%, #cf323c 64%, #f46c5c 100%);
+  box-shadow: 0 0 10px rgba(240, 82, 82, 0.42);
+}
+.ink-bar-track .fill-qi {
+  background: linear-gradient(90deg, #106a88 0%, #2ab8a8 66%, #84f5dc 100%);
+  box-shadow: 0 0 10px rgba(76, 230, 212, 0.38);
+}
+.ink-bar-hp.low-hp .ink-bar-track {
+  animation: hpPulse 0.85s ease-in-out infinite;
+}
+.ink-bar-hp.low-hp .ink-bar-v {
+  color: #ff9494;
+}
+@keyframes hpPulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(244, 68, 68, 0.3)); }
+  50% { filter: drop-shadow(0 0 8px rgba(255, 76, 76, 0.92)); }
+}
+
+.ink-meta-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  padding-bottom: 1px;
+}
+.ink-meta-cluster .sword-badge {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 3px;
+  background: rgba(10, 30, 32, 0.72);
+  border: 1px solid rgba(89, 212, 176, 0.46);
+  color: #98f5da;
+  font-size: 11px;
+  gap: 4px;
+}
+.meta-svg {
+  width: 13px;
+  height: 13px;
+  color: var(--jade);
+}
+.ink-meta-cluster .relic-ico {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 3px;
+  background: rgba(8, 16, 22, 0.72);
+  border: 1px solid rgba(232, 198, 120, 0.22);
+  color: #88a4a2;
+  opacity: 0.42;
+  filter: none;
+}
+.ink-meta-cluster .relic-ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ink-meta-cluster .relic-ico.unlocked {
+  opacity: 1;
+  color: #ffe8a6;
+  border-color: rgba(240, 202, 107, 0.85);
+  background: linear-gradient(145deg, rgba(28, 72, 68, 0.90), rgba(14, 24, 34, 0.94));
+  box-shadow: 0 0 12px rgba(240, 202, 107, 0.45);
+}
+
+/* Tier 2: Grouped Chamfered Ink-Jade Seals + Circular Pill Medallions */
+.ink-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+.ink-action-row .skill-dock {
+  gap: 7px;
+  align-items: center;
+}
+.ink-sep {
+  width: 1px;
+  height: 44px;
+  margin: 0 1px;
+  align-self: center;
+  background: linear-gradient(180deg, transparent, rgba(232, 198, 120, 0.48), transparent);
+}
+
+/* Chamfered Octagonal Ink-Jade Seal with Razor-Sharp Metallic Gold Bevel Edge */
+.ink-action-row .skill-slot {
+  position: relative;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  background: linear-gradient(155deg, rgba(238, 206, 128, 0.62) 0%, rgba(89, 212, 176, 0.28) 52%, rgba(232, 198, 120, 0.48) 100%);
+  color: #e9f6f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, filter 0.18s ease, background 0.2s ease;
+}
+.ink-action-row .skill-slot::before {
+  content: "";
+  position: absolute;
+  inset: 1.35px;
+  z-index: 0;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  background: linear-gradient(180deg, rgba(14, 26, 33, 0.86) 0%, rgba(7, 13, 19, 0.94) 100%);
+  transition: background 0.2s ease;
+}
+.ink-action-row .skill-slot > * {
+  position: relative;
+  z-index: 2;
+}
+.ink-action-row .sk-primary {
+  width: 56px;
+  height: 60px;
+  min-height: 0;
+}
+.ink-action-row .sk-stance {
+  width: 48px;
+  height: 54px;
+  min-height: 0;
+  background: linear-gradient(155deg, rgba(196, 172, 114, 0.46) 0%, rgba(89, 212, 176, 0.22) 55%, rgba(196, 172, 114, 0.36) 100%);
+}
+.ink-action-row .skill-slot:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(155deg, #fff0ba 0%, #68e8c2 55%, #f0ca6b 100%);
+  filter: drop-shadow(0 4px 12px rgba(232, 198, 120, 0.32));
+}
+.ink-action-row .skill-slot.active-toggle {
+  background: linear-gradient(155deg, #a6ffe4 0%, #59d4b0 48%, #f0ca6b 100%);
+  filter: drop-shadow(0 0 12px rgba(89, 212, 176, 0.45));
+}
+.ink-action-row .skill-slot.active-toggle::before {
+  background: linear-gradient(180deg, rgba(18, 66, 62, 0.92) 0%, rgba(8, 28, 34, 0.96) 100%);
+}
+
+/* Canonical 風雷翅 [V] Seal: Burnished Gold × Peacock-Teal Active Flare */
+.ink-action-row .sk-wings.active {
+  background: linear-gradient(145deg, #ffe284 0%, #3ac4cc 52%, #d89838 100%);
+  filter: drop-shadow(0 0 12px rgba(242, 198, 92, 0.42));
+}
+.ink-action-row .sk-wings.active::before {
+  background: linear-gradient(180deg, rgba(14, 58, 66, 0.92) 0%, rgba(56, 36, 16, 0.94) 100%);
+}
+.ink-action-row .sk-wings:not(.active) {
+  opacity: 0.68;
+}
+.sk-mini-lv {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #ffe79c;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  z-index: 3;
+}
+
+/* Built-in [3] 掌天瓶 Emerald Spirit Liquid Level */
+.bottle-liquid-wrap {
+  position: absolute !important;
+  inset: 1.5px;
+  z-index: 1 !important;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.bottle-liquid-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 65%;
+  background: linear-gradient(0deg, rgba(18, 156, 98, 0.50) 0%, rgba(84, 240, 174, 0.22) 100%);
+  border-top: 1px solid rgba(154, 255, 214, 0.72);
+  transition: height 0.16s linear;
+}
+.sk-bottle-slot.bottle-full {
+  background: linear-gradient(155deg, #b2ffe0 0%, #3ce8b5 50%, #f0ca6b 100%);
+}
+.sk-pct {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #a6ffe0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 6px rgba(4, 12, 10, 0.95);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  z-index: 3;
+}
+
+.ink-action-row .sk-key {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: rgba(245, 212, 132, 0.95);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96);
+  letter-spacing: 0.02em;
+  z-index: 3;
+}
+.sk-svg {
+  width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  color: #eaf6f2;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.75));
+}
+.sk-stance .sk-svg {
+  width: 21px;
+  height: 21px;
+  margin-top: 5px;
+}
+.ink-action-row .sk-name {
+  font-size: 10px;
+  margin-top: 1px;
+  letter-spacing: 0.05em;
+  color: rgba(226, 240, 236, 0.94);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.sk-stance .sk-name {
+  font-size: 9.5px;
+}
+
+/* Radial Conic-Gradient Clock-Sweep Cooldown + Golden Ready Flash */
+.ink-action-row .sk-cd {
+  position: absolute;
+  inset: 1.35px;
+  z-index: 4;
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  background: conic-gradient(rgba(5, 9, 14, 0.84) calc(var(--cd-p, 1) * 360deg), rgba(5, 9, 14, 0.16) 0deg);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff6dc;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.98);
+  font-variant-numeric: tabular-nums;
+}
+.ink-action-row .sk-cd.on {
+  display: flex;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.98), 0 1px 4px rgba(0, 0, 0, 1);
+}
+.ink-action-row .skill-slot:has(.sk-cd.on) .sk-svg,
+.ink-action-row .skill-slot:has(.sk-cd.on) .sk-name {
+  opacity: 0.36;
+}
+.ink-action-row .skill-slot.just-ready {
+  animation: sealReadyFlash 0.48s ease-out;
+}
+@keyframes sealReadyFlash {
+  0% { filter: drop-shadow(0 0 18px rgba(255, 224, 128, 0.95)) brightness(1.32); }
+  100% { filter: drop-shadow(0 0 0 rgba(255, 224, 128, 0)) brightness(1); }
+}
+
+/* Circular Alchemy Pill Medallions (5 / 6 / 7) */
+.ink-action-row .pill-dock {
+  gap: 7px;
+  align-items: center;
+}
+.ink-action-row .pill-slot {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  min-height: 0;
+  overflow: visible;
+  border-radius: 50%;
+  border: 1.25px solid rgba(232, 198, 120, 0.46);
+  background: radial-gradient(circle at 50% 36%, rgba(20, 38, 44, 0.88), rgba(7, 13, 19, 0.95));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52), inset 0 0 10px rgba(232, 198, 120, 0.08);
+  padding: 0;
+  gap: 0;
+}
+.ink-action-row .pill-slot:hover {
+  transform: translateY(-2px);
+  border-color: #ffe8a2;
+  box-shadow: 0 4px 16px rgba(232, 198, 120, 0.34);
+}
+.ink-action-row .pill-slot.empty {
+  opacity: 0.42;
+}
+.pl-svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.ink-action-row .pl-name {
+  display: none;
+}
+.ink-action-row .pl-key {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  top: auto;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(7, 13, 19, 0.94);
+  border: 1px solid rgba(232, 198, 120, 0.48);
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: var(--gold);
+}
+.ink-action-row .pl-cnt {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #175c50, #0c2e30);
+  border: 1px solid rgba(110, 236, 198, 0.72);
+  color: #eafff7;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ink-action-row .pill-slot.empty .pl-cnt {
+  background: rgba(20, 28, 34, 0.92);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #8ea0a0;
+}
+
+/* Tier 3: Full-Width Golden Cultivation XP Silk Thread */
+.ink-xp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+  pointer-events: none;
+}
+.ink-xp-track {
+  flex: 1;
+  height: 3.5px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  overflow: visible;
+  position: relative;
+}
+.ink-xp-track .fill-xp {
+  position: relative;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #986a1c 0%, #e8c060 72%, #fff3be 100%);
+  box-shadow: 0 0 10px rgba(240, 202, 107, 0.56);
+}
+.ink-xp-row.xp-ready .ink-xp-track .fill-xp {
+  animation: pulseGold 1.2s ease-in-out infinite;
+}
+.ink-xp-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 10px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: rgba(208, 222, 218, 0.84);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.94);
+  white-space: nowrap;
+}
+.ink-xp-meta b {
+  color: #f6dca0;
+  font-weight: 700;
+}
+
+/* Mobile SVG Action Pad Icons */
+.m-act-svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+}
+.m-act-sm .m-act-svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---- Tablet / Compact Landscape (<= 980px wide) ---- */
+@media (max-width: 980px) {
+  .bottom-command-bar.ink-console {
+    width: min(760px, calc(100vw - 20px));
+  }
+  .ink-action-row { gap: 6px; }
+  .ink-action-row .skill-dock { gap: 4px; }
+  .ink-action-row .sk-primary { width: 48px; height: 52px; }
+  .ink-action-row .sk-stance { width: 42px; height: 48px; }
+  .ink-action-row .pill-slot { width: 38px; height: 38px; }
+}
+
+/* ---- Mobile Landscape (<= 560px tall): Sleek Wide-FOV Landscape Touch Layout (Portrait Mode Removed!) ---- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .desktop-only-flex { display: none !important; }
+  .panel-tl-ink { top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); gap: 7px; padding: 3px 9px 3px 7px; }
+  .ink-res-k { display: none; }
+  .panel-tr { top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); gap: 5px; }
+  .tr-ribbon { gap: 4px; }
+  .tr-pill { height: 26px; padding: 0 7px; font-size: 10px; gap: 3px; }
+  .tr-key { display: none; }
+  .compass-ring-frame { width: 78px; height: 78px; }
+  #minimap { width: 74px; height: 74px; }
+  .tr-whisper { display: none; }
+  .bottom-command-bar.ink-console { width: min(566px, calc(100vw - 246px)); gap: 4px; }
+  .ink-vitals-strip { gap: 6px; }
+  .ink-realm-cluster .realm-name { font-size: 11px; }
+  .ink-meta-cluster .relic-strip { display: none; }
+  .ink-action-row { gap: 4px; }
+  .ink-action-row .skill-dock { gap: 2.5px; }
+  .ink-sep { height: 28px; }
+  .ink-action-row .sk-primary { width: 37px; height: 40px; }
+  .ink-action-row .sk-stance { width: 34px; height: 38px; }
+  .ink-action-row .sk-key, .sk-mini-lv { display: none; }
+  .sk-svg, .sk-stance .sk-svg { width: 15px; height: 15px; margin-top: 0; }
+  .ink-action-row .sk-name, .sk-stance .sk-name { font-size: 7px; letter-spacing: 0; }
+  .ink-action-row .pill-slot { width: 31px; height: 31px; }
+  .pl-svg { width: 15px; height: 15px; }
+  .ink-xp-track { height: 2.5px; }
+  .touch-joy {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 96px;
+    height: 96px;
+  }
+  .touch-joy-knob { width: 38px; height: 38px; }
+  .mobile-act-pad {
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .m-act-lg { width: 52px; height: 52px; }
+  .m-act-sm { width: 42px; height: 42px; }
+  .style-rank-panel {
+    top: 112px;
+    right: 10px;
+    transform: scale(0.76);
+    transform-origin: right top;
+  }
+  .combat-tutorial { display: none; }
+  .overlay.title-frameless {
+    padding: 18px 28px;
+  }
+  .title-hero-headings .main-title { font-size: 40px; }
+  .title-hero-headings .sub-title { font-size: 13px; margin-bottom: 8px; }
+  .title-hero-headings .lore-blurb { font-size: 12px; margin-bottom: 12px; }
+}
+
+

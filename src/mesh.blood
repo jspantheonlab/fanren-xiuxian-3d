@@ -55,7 +55,14 @@ pub const MESH_NPC_NANGONG: u32 = 50
 pub const MESH_NPC_ELDER: u32 = 51
 pub const MESH_CAULDRON: u32 = 52
 pub const MESH_WIND_THUNDER_WING: u32 = 53
-pub const MESH_COUNT: u32 = 54
+pub const MESH_STARRY_SEA: u32 = 54
+pub const MESH_DUNGEON_FROST: u32 = 55
+pub const MESH_DUNGEON_ABYSS: u32 = 56
+pub const MESH_DUNGEON_TOMB: u32 = 57
+pub const MESH_SKY_RING: u32 = 58
+pub const MESH_SPIRIT_SEAL: u32 = 59
+pub const MESH_LORE_STELE: u32 = 60
+pub const MESH_COUNT: u32 = 61
 
 pub const VERT_FLOATS: u64 = 12
 
@@ -713,7 +720,7 @@ priv fn add_roof(
 // -----------------------------------------------------------------------------
 
 priv fn build_terrain_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
-    let grid: u64 = 176
+    let grid: u64 = 192
     let step = (WORLD_HALF_SIZE * 2.0f32) / grid.to_f32()
     let stride = (grid + 1).to_u32()
     for gz in 0..=grid {
@@ -1023,6 +1030,113 @@ priv fn build_lotus_halo_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices
     }
 }
 
+/// Sculpted 5-Island 亂星海 · 天星城 Archipelago mesh (`MESH_STARRY_SEA = 54`).
+priv fn build_starry_sea_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let grid: u64 = 156
+    let step = (STARRY_SEA_HALF * 2.0f32) / grid.to_f32()
+    let stride = (grid + 1).to_u32()
+    for gz in 0..=grid {
+        let z = -STARRY_SEA_HALF + gz.to_f32() * step
+        for gx in 0..=grid {
+            let x = -STARRY_SEA_HALF + gx.to_f32() * step
+            let h = starry_sea_height(x, z)
+            let n = starry_sea_normal(x, z)
+            let (r, g, b, mat) = starry_sea_color(x, z, h, n.y)
+            let _ = push_vert(mut cur, mut verts, vec3(x, h, z), n, r, g, b, mat)
+        }
+    }
+    for gz in 0..grid {
+        for gx in 0..grid {
+            let a = gz.to_u32() * stride + gx.to_u32()
+            let b = a + 1
+            let c = a + stride
+            let d = c + 1
+            push_tri_idx(mut cur, mut indices, a, c, b)
+            push_tri_idx(mut cur, mut indices, b, c, d)
+        }
+    }
+}
+
+/// Luminous Vertical Wind-Flight Trial Ring (`九霄御風靈環`, `MESH_SKY_RING = 58`), facing Z-axis, radius ~ 1.0.
+priv fn build_sky_ring_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let segs: u64 = 32
+    let r_in = 0.84f32
+    let r_out = 1.04f32
+    let half_z = 0.14f32
+    for i in 0..segs {
+        let a0 = (i.to_f32() / segs.to_f32()) * TAU
+        let a1 = ((i + 1).to_f32() / segs.to_f32()) * TAU
+        let c0 = std.f32.cos(a0)
+        let s0 = std.f32.sin(a0)
+        let c1 = std.f32.cos(a1)
+        let s1 = std.f32.sin(a1)
+        let p00 = vec3(c0 * r_in, s0 * r_in, -half_z)
+        let p01 = vec3(c0 * r_out, s0 * r_out, 0.0)
+        let p11 = vec3(c1 * r_out, s1 * r_out, 0.0)
+        let p10 = vec3(c1 * r_in, s1 * r_in, -half_z)
+        let q00 = vec3(c0 * r_in, s0 * r_in, half_z)
+        let q10 = vec3(c1 * r_in, s1 * r_in, half_z)
+        let gold = (i % 4) == 0
+        let cr = if gold { 1.0f32 } else { 0.34f32 }
+        let cg = if gold { 0.90f32 } else { 0.96f32 }
+        let cb = if gold { 0.40f32 } else { 1.0f32 }
+        add_flat_quad(mut cur, mut verts, mut indices, p00, p01, p11, p10, cr, cg, cb, 0.96)
+        add_flat_quad(mut cur, mut verts, mut indices, q00, q10, p11, p01, cr, cg, cb, 0.96)
+        add_flat_quad(mut cur, mut verts, mut indices, p00, p10, q10, q00, 0.98, 0.96, 0.84, 1.0)
+    }
+    // 8 compass wind-vanes around the outer rim
+    for k in 0..8u64 {
+        let a = (k.to_f32() / 8.0f32) * TAU
+        let ca = std.f32.cos(a)
+        let sa = std.f32.sin(a)
+        let tip = vec3(ca * 1.28f32, sa * 1.28f32, 0.0)
+        let b0 = vec3(ca * 0.98f32 - sa * 0.10f32, sa * 0.98f32 + ca * 0.10f32, 0.0)
+        let b1 = vec3(ca * 0.98f32 + sa * 0.10f32, sa * 0.98f32 - ca * 0.10f32, 0.0)
+        add_flat_tri(mut cur, mut verts, mut indices, b0, tip, b1, 1.0, 0.90, 0.38, 1.0)
+    }
+}
+
+/// Breakable Dungeon Spirit Lock Crystal Pillar (`陣眼封印`, `MESH_SPIRIT_SEAL = 59`).
+priv fn build_spirit_seal_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    let base_c = paint(0.26, 0.30, 0.38, 0.32)
+    let crystal = paint(0.76, 0.96, 1.0, 0.96)
+    let gold = paint(1.0, 0.88, 0.38, 0.92)
+    // Stepped hexagonal altar plinth
+    add_lathe(
+        mut cur, mut verts, mut indices, v3_zero(), 1.0, 1.0,
+        [0.0, 0.0, 1.55, 0.0, 1.40, 0.42, 1.05, 0.60, 0.92, 1.05, 0.0, 1.10],
+        6, 0.0, 0.0, 0.0, base_c, gold,
+    )
+    // Floating tall double-ended hexagonal spirit seal crystal (y = 1.4..4.6)
+    add_lathe(
+        mut cur, mut verts, mut indices, vec3(0.0, 1.45, 0.0), 1.0, 1.0,
+        [0.0, 0.0, 0.52, 0.68, 0.64, 1.72, 0.48, 2.55, 0.0, 3.25],
+        6, 0.0, 0.0, 0.0, crystal, gold,
+    )
+    // 4 floating gold rune talisman collars around crystal core
+    for k in 0..4u64 {
+        let a = (k.to_f32() / 4.0f32) * TAU
+        let cx = std.f32.cos(a) * 0.92f32
+        let cz = std.f32.sin(a) * 0.92f32
+        add_box(mut cur, mut verts, mut indices, cx, 2.95, cz, 0.16, 1.15, 0.24, 1.0, 0.86, 0.34, 0.95)
+    }
+}
+
+/// Inspectable Carved Xianxia Ancient Lore Stele (`古碑殘跡`, `MESH_LORE_STELE = 60`).
+priv fn build_lore_stele_mesh(mut cur: MeshCursor, mut verts: [f32], mut indices: [u32]) {
+    // Stepped mossy granite pedestal
+    add_box(mut cur, mut verts, mut indices, 0.0, 0.18, 0.0, 1.56, 0.36, 0.96, 0.28, 0.31, 0.33, 0.18)
+    add_box(mut cur, mut verts, mut indices, 0.0, 0.48, 0.0, 1.32, 0.24, 0.78, 0.34, 0.37, 0.38, 0.20)
+    // Tall carved upright tablet body
+    add_box(mut cur, mut verts, mut indices, 0.0, 1.85, 0.0, 1.04, 2.52, 0.34, 0.42, 0.46, 0.48, 0.22)
+    // Upturned dragon-scroll stone cap
+    add_box(mut cur, mut verts, mut indices, 0.0, 3.24, 0.0, 1.24, 0.30, 0.48, 0.36, 0.38, 0.40, 0.26)
+    add_box(mut cur, mut verts, mut indices, 0.0, 3.46, 0.0, 0.76, 0.18, 0.34, 0.88, 0.74, 0.36, 0.65)
+    // Glowing jade-gold ancient calligraphy inscription bars on front & back
+    add_box(mut cur, mut verts, mut indices, 0.0, 2.05, 0.18, 0.66, 1.65, 0.04, 0.34, 0.96, 0.84, 0.92)
+    add_box(mut cur, mut verts, mut indices, 0.0, 2.05, -0.18, 0.66, 1.65, 0.04, 0.34, 0.96, 0.84, 0.92)
+}
+
 /// Master procedural mesh builder: writes interleaved 10-float vertices and u32 indices.
 pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_counts: [u32]) -> u32 {
     let cur = MeshCursor {
@@ -1086,6 +1200,13 @@ pub fn build_mesh(mesh_id: u32, mut verts: [f32], mut indices: [u32], mut out_co
         51 => build_cultivator_mesh(mut cur, mut verts, mut indices, false),
         52 => build_cauldron_mesh(mut cur, mut verts, mut indices),
         53 => build_wind_thunder_wing_mesh(mut cur, mut verts, mut indices),
+        54 => build_starry_sea_mesh(mut cur, mut verts, mut indices),
+        55 => build_dungeon_frost_mesh(mut cur, mut verts, mut indices),
+        56 => build_dungeon_abyss_mesh(mut cur, mut verts, mut indices),
+        57 => build_dungeon_tomb_mesh(mut cur, mut verts, mut indices),
+        58 => build_sky_ring_mesh(mut cur, mut verts, mut indices),
+        59 => build_spirit_seal_mesh(mut cur, mut verts, mut indices),
+        60 => build_lore_stele_mesh(mut cur, mut verts, mut indices),
         _ => return 0u32,
     }
     if out_counts.len() >= 2 {

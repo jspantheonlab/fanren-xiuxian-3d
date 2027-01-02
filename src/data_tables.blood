@@ -1,0 +1,234 @@
+namespace fanren
+
+// ============================================================================
+// Declarative Content & Balance Data Tables (Synced with web/content/)
+// ============================================================================
+
+@repr(C) @derive(Copy)
+pub struct BossProfile {
+    pub ui_id: u32
+    pub enrage_ratio: f32
+    pub special_cd_p1: f32
+    pub special_cd_p2: f32
+    pub unblockable_every_p1: u32
+    pub unblockable_every_p2: u32
+    pub windup_sec: f32
+    pub atk_cd_sec: f32
+    pub follow_sec: f32
+    pub base_hp: f32
+    pub base_posture: f32
+    pub fx_col: u8
+    pub signature_pattern: u32
+}
+
+@repr(C) @derive(Copy)
+pub struct ZoneProfile {
+    pub zone_id: u32
+    pub difficulty_mult: f32
+    pub fx_col: u8
+    pub bgm_track: u32
+    pub boss_kind: u32
+    pub boss_hp: f32
+    pub intro_id: u32
+}
+
+/// Maps internal enemy boss kind to canonical Sovereign UI ID (`1..6`, or `0` if not a boss).
+pub fn boss_ui_id(kind: u32) -> u32 {
+    if kind == ENEMY_DRAGON_BOSS {
+        1u32
+    } else if kind == ENEMY_BOSS_FROST {
+        2u32
+    } else if kind == ENEMY_BOSS_ABYSS {
+        3u32
+    } else if kind == ENEMY_BOSS_THUNDER {
+        4u32
+    } else if kind == ENEMY_BOSS_WEN {
+        5u32
+    } else if kind == ENEMY_BOSS_JIYIN {
+        6u32
+    } else {
+        0u32
+    }
+}
+
+/// Declarative encounter profile for each of the 6 Sovereign & Rival Bosses.
+pub fn boss_profile(kind: u32) -> BossProfile {
+    if kind == ENEMY_BOSS_WEN {
+        BossProfile {
+            ui_id: 5,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.10f32,
+            special_cd_p2: 2.75f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.48f32,
+            atk_cd_sec: 1.65f32,
+            follow_sec: 0.48f32,
+            base_hp: 1080.0f32,
+            base_posture: 290.0f32,
+            fx_col: FX_COL_CRIMSON,
+            signature_pattern: BOSS_PAT_THUNDER_SWEEP,
+        }
+    } else if kind == ENEMY_BOSS_JIYIN {
+        BossProfile {
+            ui_id: 6,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.35f32,
+            special_cd_p2: 2.95f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.52f32,
+            atk_cd_sec: 1.82f32,
+            follow_sec: 0.52f32,
+            base_hp: 1320.0f32,
+            base_posture: 335.0f32,
+            fx_col: FX_COL_THUNDER,
+            signature_pattern: BOSS_PAT_FROST_PRISON,
+        }
+    } else if kind == ENEMY_BOSS_FROST {
+        BossProfile {
+            ui_id: 2,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.55f32,
+            special_cd_p2: 3.10f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.54f32,
+            atk_cd_sec: 1.90f32,
+            follow_sec: 0.54f32,
+            base_hp: 1180.0f32,
+            base_posture: 325.0f32,
+            fx_col: FX_COL_THUNDER,
+            signature_pattern: BOSS_PAT_FROST_PRISON,
+        }
+    } else if kind == ENEMY_BOSS_ABYSS {
+        BossProfile {
+            ui_id: 3,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.45f32,
+            special_cd_p2: 3.00f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.52f32,
+            atk_cd_sec: 1.75f32,
+            follow_sec: 0.52f32,
+            base_hp: 1580.0f32,
+            base_posture: 370.0f32,
+            fx_col: FX_COL_CRIMSON,
+            signature_pattern: BOSS_PAT_METEOR_RAIN,
+        }
+    } else if kind == ENEMY_BOSS_THUNDER {
+        BossProfile {
+            ui_id: 4,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.30f32,
+            special_cd_p2: 2.85f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.56f32,
+            atk_cd_sec: 1.70f32,
+            follow_sec: 0.58f32,
+            base_hp: 2150.0f32,
+            base_posture: 415.0f32,
+            fx_col: FX_COL_GOLD,
+            signature_pattern: BOSS_PAT_THUNDER_SWEEP,
+        }
+    } else {
+        BossProfile {
+            ui_id: 1,
+            enrage_ratio: 0.55f32,
+            special_cd_p1: 4.75f32,
+            special_cd_p2: 3.20f32,
+            unblockable_every_p1: 3,
+            unblockable_every_p2: 2,
+            windup_sec: 0.55f32,
+            atk_cd_sec: 1.95f32,
+            follow_sec: 0.58f32,
+            base_hp: 920.0f32,
+            base_posture: 260.0f32,
+            fx_col: FX_COL_CRIMSON,
+            signature_pattern: BOSS_PAT_BLOOD_SURGE,
+        }
+    }
+}
+
+/// Declarative zone profile for Overworld, 3 Secret-Realm Dungeons, and PvP Duel Arena.
+pub fn zone_profile(zone: u32) -> ZoneProfile {
+    if zone == ZONE_FROST_PALACE {
+        ZoneProfile {
+            zone_id: ZONE_FROST_PALACE,
+            difficulty_mult: 1.0f32,
+            fx_col: FX_COL_THUNDER,
+            bgm_track: BGM_FROST,
+            boss_kind: ENEMY_BOSS_FROST,
+            boss_hp: 1180.0f32,
+            intro_id: 2,
+        }
+    } else if zone == ZONE_DEMON_ABYSS {
+        ZoneProfile {
+            zone_id: ZONE_DEMON_ABYSS,
+            difficulty_mult: 1.32f32,
+            fx_col: FX_COL_CRIMSON,
+            bgm_track: BGM_ABYSS,
+            boss_kind: ENEMY_BOSS_ABYSS,
+            boss_hp: 1580.0f32,
+            intro_id: 3,
+        }
+    } else if zone == ZONE_SWORD_TOMB {
+        ZoneProfile {
+            zone_id: ZONE_SWORD_TOMB,
+            difficulty_mult: 1.72f32,
+            fx_col: FX_COL_GOLD,
+            bgm_track: BGM_TOMB,
+            boss_kind: ENEMY_BOSS_THUNDER,
+            boss_hp: 2150.0f32,
+            intro_id: 4,
+        }
+    } else if zone == ZONE_STARRY_SEA {
+        ZoneProfile {
+            zone_id: ZONE_STARRY_SEA,
+            difficulty_mult: 1.18f32,
+            fx_col: FX_COL_THUNDER,
+            bgm_track: BGM_FROST,
+            boss_kind: ENEMY_BOSS_WEN,
+            boss_hp: 1080.0f32,
+            intro_id: 5,
+        }
+    } else if zone == ZONE_PVP_ARENA {
+        ZoneProfile {
+            zone_id: ZONE_PVP_ARENA,
+            difficulty_mult: 1.0f32,
+            fx_col: FX_COL_GOLD,
+            bgm_track: BGM_DUEL,
+            boss_kind: ENEMY_NONE,
+            boss_hp: 0.0f32,
+            intro_id: 0,
+        }
+    } else {
+        ZoneProfile {
+            zone_id: ZONE_OVERWORLD,
+            difficulty_mult: 1.0f32,
+            fx_col: FX_COL_CYAN,
+            bgm_track: BGM_VALLEY,
+            boss_kind: ENEMY_DRAGON_BOSS,
+            boss_hp: 920.0f32,
+            intro_id: 1,
+        }
+    }
+}
+
+/// Returns `(windup_sec, cooldown_sec, follow_through_sec)` for an enemy archetype's attack cycle.
+pub fn enemy_atk_timing(kind: u32) -> (f32, f32, f32) {
+    if kind == ENEMY_MANTIS {
+        (0.32f32, 1.35f32, 0.44f32)
+    } else if kind == ENEMY_BLOOD_CULT {
+        (0.40f32, 2.15f32, 0.50f32)
+    } else if kind == ENEMY_WRAITH {
+        (0.34f32, 1.48f32, 0.48f32)
+    } else if is_boss_kind(kind) {
+        let bp = boss_profile(kind)
+        (bp.windup_sec, bp.atk_cd_sec, bp.follow_sec)
+    } else {
+        (0.42f32, 1.95f32, 0.58f32)
+    }
+}

@@ -1,18 +1,21 @@
 namespace fanren
 
-pub const WORLD_HALF_SIZE: f32 = 88.0f32
-pub const PLAYABLE_RADIUS: f32 = 72.0f32
+pub const WORLD_HALF_SIZE: f32 = 128.0f32
+pub const PLAYABLE_RADIUS: f32 = 112.0f32
+pub const STARRY_SEA_HALF: f32 = 118.0f32
+pub const STARRY_SEA_RADIUS: f32 = 105.0f32
 pub const DUNGEON_RADIUS: f32 = 60.0f32
 pub const PVP_ARENA_RADIUS: f32 = 33.0f32
 pub const DUNGEON_FLOOR_Y: f32 = 2.40f32
 pub const WATER_Y: f32 = -0.35f32
 
-// Playable 3D Realms / Secret-Realm Dungeons (秘境副本)
-pub const ZONE_OVERWORLD: u32 = 0     // 黃楓谷 · Yellow Maple Valley
-pub const ZONE_FROST_PALACE: u32 = 1  // 虛天冰殿 · Xu Tian Frost Palace
-pub const ZONE_DEMON_ABYSS: u32 = 2   // 墜魔古淵 · Fallen Demon Abyss
-pub const ZONE_SWORD_TOMB: u32 = 3    // 九霄劍塚 · Nine-Heavens Sword Tomb
-pub const ZONE_PVP_ARENA: u32 = 4     // 天南論劍台 · Tiannan P2P PvP Duel Arena
+// Playable 3D Realms / Secret-Realm Dungeons (六大3D修仙界域)
+pub const ZONE_OVERWORLD: u32 = 0     // 黃楓谷 · 天南血禁 (Yellow Maple Valley & Tiannan Frontier)
+pub const ZONE_FROST_PALACE: u32 = 1  // 虛天冰殿 · 冰火兩儀殿 (Xu Tian Frost Palace)
+pub const ZONE_DEMON_ABYSS: u32 = 2   // 墜魔古淵 · 殘舟魔裂 (Fallen Demon Abyss)
+pub const ZONE_SWORD_TOMB: u32 = 3    // 九霄劍塚 · 萬劍登雲台 (Nine-Heavens Sword Tomb)
+pub const ZONE_PVP_ARENA: u32 = 4     // 天南論劍台 (Tiannan P2P PvP Duel Arena)
+pub const ZONE_STARRY_SEA: u32 = 5    // 亂星海 · 天星城 (Scattered Star Seas & Heavenly Star City)
 
 // Overworld Spatial Rift Portal Coordinates (easy to spot & marked on minimap!)
 pub const PORTAL1_X: f32 = 17.5f32
@@ -21,6 +24,32 @@ pub const PORTAL2_X: f32 = -20.5f32
 pub const PORTAL2_Z: f32 = 15.5f32
 pub const PORTAL3_X: f32 = -15.5f32
 pub const PORTAL3_Z: f32 = -22.5f32
+// Biome 6: Northern Ancient Teleportation Array (古傳送陣遺跡 -> 亂星海 · 天星城!)
+pub const PORTAL4_X: f32 = -28.0f32
+pub const PORTAL4_Z: f32 = -68.0f32
+pub const ANCIENT_RUINS_X: f32 = -28.0f32
+pub const ANCIENT_RUINS_Z: f32 = -68.0f32
+pub const ANCIENT_RUINS_Y: f32 = 7.4f32
+// Biome 5: Seven Mysteries Memorial Glen (七玄舊居 · 厲飛雨碑)
+pub const SEVEN_MYST_X: f32 = 20.0f32
+pub const SEVEN_MYST_Z: f32 = 56.0f32
+pub const SEVEN_MYST_Y: f32 = 3.2f32
+
+// Scattered Star Seas Archipelago (亂星海 · 五大島嶼坐標)
+pub const STAR_SPIRE_X: f32 = 0.0f32
+pub const STAR_SPIRE_Z: f32 = 0.0f32
+pub const STAR_GHOST_X: f32 = 56.0f32
+pub const STAR_GHOST_Z: f32 = 8.0f32
+pub const STAR_REEF_X: f32 = -56.0f32
+pub const STAR_REEF_Z: f32 = -8.0f32
+pub const STAR_GATE_X: f32 = 0.0f32
+pub const STAR_GATE_Z: f32 = -64.0f32
+pub const STAR_HARBOR_X: f32 = 0.0f32
+pub const STAR_HARBOR_Z: f32 = 56.0f32
+pub const STAR_RETURN_X: f32 = 0.0f32
+pub const STAR_RETURN_Z: f32 = 63.0f32
+pub const STAR_FROST_PORTAL_X: f32 = 0.0f32
+pub const STAR_FROST_PORTAL_Z: f32 = -70.0f32
 
 // Enlarged Secret-Realm Dungeon Landmark & Portal Coordinates (60m multi-tier citadel!)
 pub const EXIT_PORTAL_X: f32 = 20.0f32
@@ -59,8 +88,8 @@ pub const BRIDGE_SX: f32 = 1.66f32
 pub const BRIDGE_SY: f32 = 1.25f32
 pub const BRIDGE_SZ: f32 = 1.15f32
 
-// Floating Immortal Peaks (悬空仙山) — landing surfaces for Sword Flight!
-pub const PEAK_COUNT: u64 = 5
+// Floating Immortal Peaks (懸空仙山) — 7 landing surfaces linked by Wind-Flight Rings!
+pub const PEAK_COUNT: u64 = 7
 
 @repr(C) @derive(Copy)
 pub struct FloatingPeak {
@@ -77,7 +106,9 @@ pub fn floating_peak(idx: u64) -> FloatingPeak {
         1 => FloatingPeak { x: 32.0, y: 21.0, z: -28.0, radius: 8.5, height: 17.0 },
         2 => FloatingPeak { x: 42.0, y: 16.5, z: 22.0, radius: 6.5, height: 13.0 },
         3 => FloatingPeak { x: -38.0, y: 23.0, z: 26.0, radius: 8.0, height: 16.0 },
-        _ => FloatingPeak { x: 18.0, y: 26.0, z: -52.0, radius: 9.5, height: 20.0 },
+        4 => FloatingPeak { x: 18.0, y: 26.0, z: -52.0, radius: 9.5, height: 20.0 },
+        5 => FloatingPeak { x: -58.0, y: 26.5, z: -46.0, radius: 8.5, height: 18.0 },
+        _ => FloatingPeak { x: 56.0, y: 23.5, z: -44.0, radius: 8.0, height: 16.0 },
     }
 }
 
@@ -98,13 +129,13 @@ pub fn terrain_height(x: f32, z: f32) -> f32 {
     let ridge_hi = ridged2(x * 0.032f32 - 7.1f32, z * 0.032f32 + 11.4f32)
     let base = (n1 - 0.45f32) * 5.6f32 + (n2 - 0.5f32) * 1.45f32 + 0.8f32
 
-    // Outer craggy Song-shan granite mountain ring framing the valley (sharp ridged peaks, NOT round domes!)
+    // Outer craggy Song-shan granite mountain ring framing the expanded 112m valley!
     let r = std.f32.sqrt(x * x + z * z)
-    let rim_t = smoothstep(46.0, 86.0, r)
+    let rim_t = smoothstep(74.0, 126.0, r)
     let angle = std.f32.atan2(z, x)
     let spire_wave = 0.42f32 + 0.58f32 * std.f32.sin(angle * 7.0f32 + n1 * 4.2f32).abs()
-    let crag = ridge_hi * 18.0f32 + ridged2(x * 0.085f32 + 3.0f32, z * 0.085f32 - 5.0f32) * 5.5f32
-    let rim_height = rim_t * rim_t * (16.0f32 + 14.0f32 * spire_wave + crag)
+    let crag = ridge_hi * 20.0f32 + ridged2(x * 0.085f32 + 3.0f32, z * 0.085f32 - 5.0f32) * 6.0f32
+    let rim_height = rim_t * rim_t * (18.0f32 + 16.0f32 * spire_wave + crag)
 
     let h = base + rim_height
 
@@ -166,6 +197,32 @@ pub fn terrain_height(x: f32, z: f32) -> f32 {
         h = lerpf(h, meadow, blend)
     }
 
+    // 5b. Biome 5: Seven Mysteries Memorial Glen (七玄舊居 · 厲飛雨碑) at (20, 56)
+    let d_seven = v3_dist_xz(x, z, SEVEN_MYST_X, SEVEN_MYST_Z)
+    if d_seven < 20.0f32 {
+        let blend = 1.0f32 - smoothstep(9.5, 20.0, d_seven)
+        h = lerpf(h, SEVEN_MYST_Y, blend)
+    }
+
+    // 6. Biome 6: Northern Ancient Teleportation Array Ruins (北境古傳送陣遺跡) at (-28, -68)
+    let d_ruins = v3_dist_xz(x, z, ANCIENT_RUINS_X, ANCIENT_RUINS_Z)
+    if d_ruins < 24.0f32 {
+        let blend = 1.0f32 - smoothstep(11.0, 24.0, d_ruins)
+        let tier = if d_ruins < 8.5f32 { ANCIENT_RUINS_Y } else { ANCIENT_RUINS_Y - 0.65f32 }
+        h = lerpf(h, tier, blend)
+    }
+    // Mountain pass connecting Pagoda terrace (0, -36) -> Ancient Teleportation Ruins (-28, -68)
+    if z < -36.0f32 && z > -68.0f32 && x < 4.0f32 && x > -34.0f32 {
+        let t_pass = clampf((-z - 36.0f32) / 32.0f32, 0.0, 1.0)
+        let ideal_x = lerpf(-3.0f32, ANCIENT_RUINS_X, t_pass)
+        let side_d = (x - ideal_x).abs()
+        if side_d < 7.5f32 {
+            let side = 1.0f32 - smoothstep(3.2, 7.5, side_d)
+            let pass_h = lerpf(PAGODA_Y - 0.8f32, ANCIENT_RUINS_Y, smoothstep(0.0, 1.0, t_pass))
+            h = lerpf(h, pass_h, side * 0.85f32)
+        }
+    }
+
     h
 }
 
@@ -200,15 +257,253 @@ pub fn support_height(x: f32, y: f32, z: f32) -> f32 {
     best
 }
 
-/// Playable boundary radius for each zone (Overworld 72m, Enlarged PvE Dungeons 60m, tight PvP Duel Arena 33m).
+/// Playable boundary radius for each zone (Overworld 112m, Starry Sea 105m, Dungeons 60m, PvP Arena 33m).
 pub fn zone_playable_radius(zone: u32) -> f32 {
     if zone == ZONE_OVERWORLD {
         PLAYABLE_RADIUS
+    } else if zone == ZONE_STARRY_SEA {
+        STARRY_SEA_RADIUS
     } else if zone == ZONE_PVP_ARENA {
         PVP_ARENA_RADIUS
     } else {
         DUNGEON_RADIUS
     }
+}
+
+/// Evaluates height of the 5-Island 亂星海 · 天星城 Archipelago (`ZONE_STARRY_SEA = 5`) connected by luminous star-stone causeways!
+pub fn starry_sea_height(x: f32, z: f32) -> f32 {
+    let n1 = fbm2(x * 0.045f32 + 11.0f32, z * 0.045f32 - 7.0f32)
+    let n2 = fbm2(x * 0.12f32 - 19.0f32, z * 0.12f32 + 23.0f32)
+    let h = -3.80f32 + (n1 - 0.5f32) * 0.9f32
+
+    // 1. Central Heavenly Star Spire Isle (天星聖城 · 妙音閣) at (0, 0)
+    let d_center = v3_dist_xz(x, z, STAR_SPIRE_X, STAR_SPIRE_Z)
+    if d_center < 28.0f32 {
+        let b = 1.0f32 - smoothstep(18.5, 28.0, d_center)
+        let tier = if d_center < 10.5f32 {
+            4.85f32
+        } else if d_center < 14.5f32 {
+            lerpf(3.45f32, 4.85f32, 1.0f32 - smoothstep(10.5, 14.5, d_center))
+        } else {
+            3.45f32
+        }
+        h = lerpf(h, tier, b)
+    }
+
+    // 2. East Ghost-Spirit Isle (鬼靈孤嶼) at (56, 8)
+    let d_east = v3_dist_xz(x, z, STAR_GHOST_X, STAR_GHOST_Z)
+    if d_east < 24.0f32 {
+        let b = 1.0f32 - smoothstep(13.5, 24.0, d_east)
+        let crag = (n2 - 0.5f32) * 1.1f32
+        h = lerpf(h, 3.65f32 + crag, b)
+    }
+
+    // 3. West Starfall Reef (星隕黑礁) at (-56, -8)
+    let d_west = v3_dist_xz(x, z, STAR_REEF_X, STAR_REEF_Z)
+    if d_west < 24.5f32 {
+        let b = 1.0f32 - smoothstep(14.0, 24.5, d_west)
+        let crag = ridged2(x * 0.09f32, z * 0.09f32) * 2.2f32
+        h = lerpf(h, 3.45f32 + crag, b)
+    }
+
+    // 4. North Xu Tian Sea Gate (虛天海門) at (0, -64)
+    let d_north = v3_dist_xz(x, z, STAR_GATE_X, STAR_GATE_Z)
+    if d_north < 24.0f32 {
+        let b = 1.0f32 - smoothstep(13.0, 24.0, d_north)
+        h = lerpf(h, 4.65f32, b)
+    }
+
+    // 5. South Kuixing Harbor (魁星古港) at (0, 56)
+    let d_south = v3_dist_xz(x, z, STAR_HARBOR_X, STAR_HARBOR_Z)
+    if d_south < 23.0f32 {
+        let b = 1.0f32 - smoothstep(13.0, 23.0, d_south)
+        h = lerpf(h, 2.75f32, b)
+    }
+
+    // Four Luminous Star-Jade Causeway Bridges linking Central Spire to N / S / E / W Isles!
+    if z <= -16.0f32 && z >= -54.0f32 && x.abs() < 6.4f32 {
+        let t = clampf((-z - 16.0f32) / 38.0f32, 0.0, 1.0)
+        let side = 1.0f32 - smoothstep(3.6, 6.4, x.abs())
+        let arch = std.f32.sin(t * PI) * 1.45f32
+        let cy = lerpf(3.45f32, 4.65f32, t) + arch
+        if lerpf(h, cy, side) > h { h = lerpf(h, cy, side) }
+    }
+    if z >= 16.0f32 && z <= 46.0f32 && x.abs() < 6.2f32 {
+        let t = clampf((z - 16.0f32) / 30.0f32, 0.0, 1.0)
+        let side = 1.0f32 - smoothstep(3.5, 6.2, x.abs())
+        let arch = std.f32.sin(t * PI) * 1.15f32
+        let cy = lerpf(3.45f32, 2.75f32, t) + arch
+        if lerpf(h, cy, side) > h { h = lerpf(h, cy, side) }
+    }
+    if x >= 17.0f32 && x <= 46.0f32 {
+        let t = clampf((x - 17.0f32) / 29.0f32, 0.0, 1.0)
+        let z_mid = lerpf(2.0f32, 7.5f32, t)
+        let dz = (z - z_mid).abs()
+        if dz < 6.2f32 {
+            let side = 1.0f32 - smoothstep(3.4, 6.2, dz)
+            let cy = 3.50f32 + std.f32.sin(t * PI) * 1.25f32
+            if lerpf(h, cy, side) > h { h = lerpf(h, cy, side) }
+        }
+    }
+    if x <= -17.0f32 && x >= -46.0f32 {
+        let t = clampf((-x - 17.0f32) / 29.0f32, 0.0, 1.0)
+        let z_mid = lerpf(-2.0f32, -7.5f32, t)
+        let dz = (z - z_mid).abs()
+        if dz < 6.2f32 {
+            let side = 1.0f32 - smoothstep(3.4, 6.2, dz)
+            let cy = 3.50f32 + std.f32.sin(t * PI) * 1.25f32
+            if lerpf(h, cy, side) > h { h = lerpf(h, cy, side) }
+        }
+    }
+
+    // Outer Star-Reef Sea Stacks framing the horizon (r = 88..116)
+    let r = std.f32.sqrt(x * x + z * z)
+    let outer_t = smoothstep(88.0, 114.0, r)
+    if outer_t > 0.01f32 {
+        let ang = std.f32.atan2(z, x)
+        let stack = std.f32.sin(ang * 9.0f32 + n1 * 3.0f32).abs()
+        let spire = outer_t * outer_t * (10.0f32 + 16.0f32 * stack * stack)
+        h += spire
+    }
+    h
+}
+
+pub fn starry_sea_normal(x: f32, z: f32) -> Vec3 {
+    let eps = 0.65f32
+    let hl = starry_sea_height(x - eps, z)
+    let hr = starry_sea_height(x + eps, z)
+    let hd = starry_sea_height(x, z - eps)
+    let hu = starry_sea_height(x, z + eps)
+    v3_norm(vec3(hl - hr, 2.0f32 * eps, hd - hu))
+}
+
+pub fn starry_sea_color(x: f32, z: f32, h: f32, ny: f32) -> (f32, f32, f32, f32) {
+    let detail = fbm2(x * 0.16f32 + 3.0f32, z * 0.16f32 - 5.0f32)
+    let r = lerpf(0.24f32, 0.36f32, detail)
+    let g = lerpf(0.28f32, 0.42f32, detail)
+    let b = lerpf(0.38f32, 0.56f32, detail)
+    let mat = 0.22f32
+
+    if h < WATER_Y + 0.6f32 {
+        let t = smoothstep(-2.4f32, WATER_Y + 0.6f32, h)
+        r = lerpf(0.05f32, 0.16f32, t)
+        g = lerpf(0.14f32, 0.34f32, t)
+        b = lerpf(0.24f32, 0.46f32, t)
+        mat = 0.32f32
+    }
+
+    let cliff = 1.0f32 - smoothstep(0.55, 0.85, ny)
+    if cliff > 0.01f32 {
+        r = lerpf(r, 0.12f32 + detail * 0.08f32, cliff)
+        g = lerpf(g, 0.15f32 + detail * 0.10f32, cliff)
+        b = lerpf(b, 0.26f32 + detail * 0.12f32, cliff)
+        mat = lerpf(mat, 0.16f32, cliff)
+    }
+
+    let d_c = v3_dist_xz(x, z, STAR_SPIRE_X, STAR_SPIRE_Z)
+    if d_c < 18.0f32 {
+        let bl = 1.0f32 - smoothstep(12.0, 18.0, d_c)
+        let ring = (d_c > 8.6f32 && d_c < 10.2f32) || d_c < 2.4f32
+        r = lerpf(r, if ring { 0.88f32 } else { 0.46f32 + detail * 0.10f32 }, bl)
+        g = lerpf(g, if ring { 0.74f32 } else { 0.44f32 + detail * 0.10f32 }, bl)
+        b = lerpf(b, if ring { 0.96f32 } else { 0.62f32 + detail * 0.10f32 }, bl)
+        mat = lerpf(mat, if ring { 0.65f32 } else { 0.26f32 }, bl)
+    }
+    let d_e = v3_dist_xz(x, z, STAR_GHOST_X, STAR_GHOST_Z)
+    if d_e < 19.0f32 {
+        let bl = 1.0f32 - smoothstep(11.0, 19.0, d_e)
+        r = lerpf(r, 0.14f32 + detail * 0.08f32, bl)
+        g = lerpf(g, 0.36f32 + detail * 0.14f32, bl)
+        b = lerpf(b, 0.42f32 + detail * 0.14f32, bl)
+    }
+    let d_w = v3_dist_xz(x, z, STAR_REEF_X, STAR_REEF_Z)
+    if d_w < 19.5f32 {
+        let bl = 1.0f32 - smoothstep(11.0, 19.5, d_w)
+        let vein = smoothstep(0.62, 0.82, fbm2(x * 0.26f32, z * 0.26f32))
+        r = lerpf(r, lerpf(0.18f32, 0.72f32, vein), bl)
+        g = lerpf(g, lerpf(0.11f32, 0.22f32, vein), bl)
+        b = lerpf(b, lerpf(0.24f32, 0.56f32, vein), bl)
+        if vein > 0.45f32 { mat = 0.75f32 * vein }
+    }
+    let d_n = v3_dist_xz(x, z, STAR_GATE_X, STAR_GATE_Z)
+    if d_n < 18.0f32 {
+        let bl = 1.0f32 - smoothstep(11.0, 18.0, d_n)
+        r = lerpf(r, 0.40f32 + detail * 0.10f32, bl)
+        g = lerpf(g, 0.68f32 + detail * 0.12f32, bl)
+        b = lerpf(b, 0.86f32 + detail * 0.10f32, bl)
+        mat = lerpf(mat, 0.40f32, bl)
+    }
+    (r, g, b, mat)
+}
+
+/// Bespoke Zone 1 (虛天冰殿): Sunken Glacial Mirror Chasm -> Ceremonial Ice Bridge -> Twin Ice-Fire Chambers -> Frozen Throne!
+pub fn dungeon_frost_height(x: f32, z: f32) -> f32 {
+    let base = dungeon_grand_height(x, z)
+    let h = base
+    if z > 16.0f32 && z < 35.0f32 && x.abs() > 8.5f32 && x.abs() < 28.0f32 {
+        let tx = smoothstep(8.5, 13.5, x.abs()) * (1.0f32 - smoothstep(23.0, 28.0, x.abs()))
+        let tz = smoothstep(16.0, 20.5, z) * (1.0f32 - smoothstep(30.5, 35.0, z))
+        h = lerpf(h, 0.85f32, tx * tz)
+    }
+    if z > 16.0f32 && z < 36.0f32 && x.abs() < 8.0f32 {
+        let t = clampf((z - 16.0f32) / 20.0f32, 0.0, 1.0)
+        let arch = std.f32.sin(t * PI) * 1.10f32
+        let side = 1.0f32 - smoothstep(5.0, 8.0, x.abs())
+        h = lerpf(h, DUNGEON_FLOOR_Y + 0.65f32 + arch, side)
+    }
+    let d_north = v3_dist_xz(x, z, BOSS_DAIS_X, BOSS_DAIS_Z)
+    if d_north < 15.0f32 {
+        let bl = 1.0f32 - smoothstep(9.0, 15.0, d_north)
+        h = lerpf(h, 6.25f32, bl)
+    }
+    h
+}
+
+/// Bespoke Zone 2 (墜魔古淵): Fractured Obsidian Lava Chasm -> Crashed Ancient Sky-Ark Deck -> Abyssal Rift Dais!
+pub fn dungeon_abyss_height(x: f32, z: f32) -> f32 {
+    let base = dungeon_grand_height(x, z)
+    let crag = (ridged2(x * 0.09f32 + 7.0f32, z * 0.09f32 - 3.0f32) - 0.45f32) * 0.95f32
+    let h = base + crag
+    let r = std.f32.sqrt(x * x + z * z)
+    if r > 14.0f32 && r < 26.0f32 && x.abs() > 8.0f32 && z.abs() > 6.5f32 {
+        let tr = smoothstep(14.0, 18.0, r) * (1.0f32 - smoothstep(22.0, 26.0, r))
+        h = lerpf(h, 0.70f32, tr * 0.85f32)
+    }
+    if x.abs() < 9.5f32 && z.abs() < 18.0f32 {
+        let sx = 1.0f32 - smoothstep(6.2, 9.5, x.abs())
+        let sz = 1.0f32 - smoothstep(14.0, 18.0, z.abs())
+        let deck_y = DUNGEON_FLOOR_Y + 0.95f32 + (-z / 18.0f32) * 0.85f32
+        h = lerpf(h, deck_y, sx * sz * 0.90f32)
+    }
+    let d_north = v3_dist_xz(x, z, BOSS_DAIS_X, BOSS_DAIS_Z)
+    if d_north < 16.0f32 {
+        let bl = 1.0f32 - smoothstep(9.5, 16.0, d_north)
+        h = lerpf(h, 5.85f32, bl)
+    }
+    h
+}
+
+/// Bespoke Zone 3 (九霄劍塚): Sunken Sword Canyon -> Stepped Ascending Sword Terraces -> Cloud Summit Thunder Altar!
+pub fn dungeon_tomb_height(x: f32, z: f32) -> f32 {
+    let base = dungeon_grand_height(x, z)
+    let climb = smoothstep(32.0, -44.0, z)
+    let steps = 5.0f32
+    let st_f = (climb * steps).to_i32().to_f32()
+    let st_frac = smoothstep(0.18, 0.82, climb * steps - st_f)
+    let terrace = ((st_f + st_frac) / steps) * 2.4f32
+    let h = base + terrace * 0.72f32
+    let d_north = v3_dist_xz(x, z, BOSS_DAIS_X, BOSS_DAIS_Z)
+    if d_north < 16.5f32 {
+        let bl = 1.0f32 - smoothstep(9.5, 16.5, d_north)
+        h = lerpf(h, 7.20f32, bl)
+    }
+    let ax = x.abs()
+    let d_wing = v3_dist_xz(ax, z, WING_SANCT_X, WING_SANCT_Z)
+    if d_wing < 14.0f32 {
+        let bl = 1.0f32 - smoothstep(8.0, 14.0, d_wing)
+        h = lerpf(h, 5.55f32, bl)
+    }
+    h
 }
 
 /// Multi-tiered elevation for the enlarged 120m-wide Secret-Realm Dungeon Citadel (`MESH_DUNGEON_GRAND`).
@@ -258,6 +553,14 @@ pub fn dungeon_grand_height(x: f32, z: f32) -> f32 {
 pub fn zone_surface_height(zone: u32, x: f32, z: f32) -> f32 {
     if zone == ZONE_OVERWORLD {
         terrain_height(x, z)
+    } else if zone == ZONE_STARRY_SEA {
+        starry_sea_height(x, z)
+    } else if zone == ZONE_FROST_PALACE {
+        dungeon_frost_height(x, z)
+    } else if zone == ZONE_DEMON_ABYSS {
+        dungeon_abyss_height(x, z)
+    } else if zone == ZONE_SWORD_TOMB {
+        dungeon_tomb_height(x, z)
     } else if zone == ZONE_PVP_ARENA {
         let r = std.f32.sqrt(x * x + z * z)
         if r <= 28.4f32 {
@@ -270,6 +573,31 @@ pub fn zone_surface_height(zone: u32, x: f32, z: f32) -> f32 {
     } else {
         dungeon_grand_height(x, z)
     }
+}
+
+/// Classifies the player's current biome / island into a canonical Region ID (`0..15`) for
+/// Region Discovery Calligraphic Banners, Minimap HUD subtitle, and Fog-of-War exploration %!
+pub fn current_region_id(zone: u32, x: f32, y: f32, z: f32) -> u32 {
+    if zone == ZONE_OVERWORLD {
+        if y >= 13.5f32 { return 6u32 }
+        if v3_dist_xz(x, z, ANCIENT_RUINS_X, ANCIENT_RUINS_Z) < 26.0f32 { return 5u32 }
+        if v3_dist_xz(x, z, BLOOD_RIDGE_X, BLOOD_RIDGE_Z) < 26.0f32 { return 3u32 }
+        if v3_dist_xz(x, z, PAGODA_X, PAGODA_Z) < 22.0f32 { return 2u32 }
+        if v3_dist_xz(x, z, POND_X, POND_Z) < 24.0f32 { return 1u32 }
+        if v3_dist_xz(x, z, SEVEN_MYST_X, SEVEN_MYST_Z) < 24.0f32 || v3_dist_xz(x, z, HERB_GLEN_X, HERB_GLEN_Z) < 22.0f32 { return 4u32 }
+        return 0u32
+    }
+    if zone == ZONE_STARRY_SEA {
+        if v3_dist_xz(x, z, STAR_GHOST_X, STAR_GHOST_Z) < 25.0f32 { return 8u32 }
+        if v3_dist_xz(x, z, STAR_REEF_X, STAR_REEF_Z) < 25.0f32 { return 9u32 }
+        if v3_dist_xz(x, z, STAR_GATE_X, STAR_GATE_Z) < 25.0f32 { return 10u32 }
+        if v3_dist_xz(x, z, STAR_HARBOR_X, STAR_HARBOR_Z) < 24.0f32 { return 11u32 }
+        return 7u32
+    }
+    if zone == ZONE_FROST_PALACE { return 12u32 }
+    if zone == ZONE_DEMON_ABYSS { return 13u32 }
+    if zone == ZONE_SWORD_TOMB { return 14u32 }
+    15u32
 }
 
 /// Zone-aware ground height: Overworld terrain + bridge + floating peaks, PvP Arena, OR Enlarged Multi-Tier Dungeons!
@@ -408,6 +736,27 @@ pub fn terrain_color(x: f32, z: f32, h: f32, ny: f32) -> (f32, f32, f32, f32) {
         if vein > 0.40f32 && b_blend > 0.42f32 {
             mat = 0.82f32 * vein
         }
+    }
+
+    // Northern Ancient Teleportation Array Ruins: blue-indigo arcane slate + glowing astral rune rings!
+    let d_ruins = v3_dist_xz(x, z, ANCIENT_RUINS_X, ANCIENT_RUINS_Z)
+    if d_ruins < 21.0f32 {
+        let r_bl = 1.0f32 - smoothstep(10.5, 21.0, d_ruins)
+        let is_rune = (d_ruins > 6.8f32 && d_ruins < 8.0f32) || d_ruins < 2.5f32
+        r = lerpf(r, if is_rune { 0.44f32 } else { 0.22f32 + detail * 0.08f32 }, r_bl)
+        g = lerpf(g, if is_rune { 0.86f32 } else { 0.28f32 + detail * 0.09f32 }, r_bl)
+        b = lerpf(b, if is_rune { 1.0f32 } else { 0.44f32 + detail * 0.10f32 }, r_bl)
+        mat = lerpf(mat, if is_rune { 0.86f32 } else { 0.24f32 }, r_bl)
+    }
+
+    // Seven Mysteries Memorial Glen: golden autumn grass + warm sandstone plaza
+    let d_seven = v3_dist_xz(x, z, SEVEN_MYST_X, SEVEN_MYST_Z)
+    if d_seven < 16.0f32 {
+        let s_bl = 1.0f32 - smoothstep(8.0, 16.0, d_seven)
+        r = lerpf(r, 0.44f32 + detail * 0.10f32, s_bl * 0.85f32)
+        g = lerpf(g, 0.36f32 + detail * 0.08f32, s_bl * 0.85f32)
+        b = lerpf(b, 0.22f32 + detail * 0.06f32, s_bl * 0.85f32)
+        mat = lerpf(mat, 0.14f32, s_bl * 0.85f32)
     }
 
     (r, g, b, mat)

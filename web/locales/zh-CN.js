@@ -1,5 +1,5 @@
 // Simplified Chinese (zh-CN) Locale Pack — 《凡人修仙传 · 黄枫血禁》
-// Complete UI, Gameplay, Combat, Pavilion, P2P, Performance Telemetry & 5-Volume Story Localization
+// Complete UI, Gameplay, 6 Realms, 7-Volume Saga, 6 Side Quests, 3 Bonds, 14 Cast & 16 Jade Slips
 
 export default {
   "dom": {
@@ -60,7 +60,7 @@ export default {
     "tr.p2pTip": "WebRTC P2P 双人论剑对决与协力秘境共修",
     "tr.p2p": "论剑",
     "tr.sysTip": "系统菜单（语言、性能、仙音、角色、秘笈、全屏）",
-    "sys.chronTip": "仙途卷宗：五卷主线、道心倾向、古修玉简与人物志 [N]",
+    "sys.chronTip": "仙途卷宗：七卷主線、奇遇支線、仙缘羁絆、古修玉简与十四人物誌 [N]",
     "sys.chron": "仙途卷宗 [N]",
     "sys.audioTip": "切换凡人仙侠配乐 (六曲动态切换)",
     "sys.qualityTip": "切换 3D 画质等级（草海密度 / SSAO / 分辨率）",
@@ -73,7 +73,7 @@ export default {
     "sys.resetTip": "重新开始本局修仙",
     "sys.reset": "轮回重修",
     "map.expandTip": "点击展开水墨全图 [M]",
-    "quest.openTip": "点击展开「仙途卷宗」查看五卷主线与古修玉简 [N]",
+    "quest.openTip": "点击展开「仙途卷宗」检视七卷主線、奇遇支線、羁絆与古修玉简 [N]",
     "map.seal": "舆图",
     "map.legPlayer": "韩立",
     "map.legAltar": "灵台／灵脉",
@@ -112,7 +112,7 @@ export default {
     "dun.hint": "踏入黄枫谷三大空间裂缝，或于此一键发送挑战三大《凡人修仙传》秘境首领！",
     "dun.z0": "黄枫谷 · Yellow Maple Valley",
     "dun.hub": "主世界",
-    "dun.z0Desc": "太极灵台 · 黄枫古阁 · 血禁墨蛟王 · ♪ 云谷清晨",
+    "dun.z0Desc": "112m 六大地貌 · 七玄旧谷 · 古代传送遗迹 · 七座悬空仙峰 · 血禁墨蛟王",
     "dun.return": "归返",
     "dun.z1": "虚天冰殿 · Xu Tian Frost Palace",
     "dun.z1Desc": "120m 冰火双翼圣殿 · 东西灵脉阵眼 · 首领：玄骨寒骊尊 · ♪ 寒殿流光",
@@ -270,12 +270,12 @@ export default {
     "story.whisperCloseTip": "点击关闭神识传音",
     "chron.seal": "卷宗",
     "chron.title": "凡人仙途卷宗",
-    "chron.sub": "五卷原着典籍 · 阴阳道心仪 · 古修玉简 · 群像画轴",
+    "chron.sub": "七卷原着编年史 · 奇遇支線 · 仙缘羁絆 · 古修玉简 · 十四群像",
     "chron.sealC": "谋",
     "chron.sealS": "剑",
-    "chron.tabVols": "五卷编年史",
+    "chron.tabVols": "七卷编年史",
     "chron.tabSlips": "古修玉简",
-    "chron.tabCast": "仙途人物志",
+    "chron.tabCast": "仙途群像",
     "ct.title": "⚔ 剑诀动作指引",
     "ct.close": "隐藏指引",
     "ct.combo": "<b>左键连按 / 长按</b> 四连斩・重剑",
@@ -332,44 +332,55 @@ export default {
     "rot.title": "请横置屏幕 · 畅享凡人仙途",
     "rot.en": "ROTATE DEVICE TO LANDSCAPE MODE",
     "rot.desc": "\n        为提供最佳 3D 御剑视角、青竹四连斩与八大法宝操作体验，本作仅支持<b>横向全视野游玩</b>。<br />\n        请将手机或窗口旋转为横向（Landscape）以立即继续修仙。\n      ",
-    "rot.btn": "锁定横向全屏 · Lock Landscape"
+    "rot.btn": "锁定横向全屏 · Lock Landscape",
+    "chron.tabQuests": "奇遇支線",
+    "chron.tabBonds": "仙缘羁絆",
+    "dun.z5": "乱星海 · 天星城 Starry Sea Isles",
+    "dun.starryHub": "外海群岛",
+    "dun.z5Desc": "五岛连环星石长堤 · 紫灵妙音阁 · 元瑶鬼灵礁 · 极阴岛与温天仁 · 虚天古海门",
+    "zone.5": "乱星海",
+    "map.fltAll": "全部",
+    "map.fltWp": "传送碑",
+    "map.fltStory": "仙缘",
+    "map.fltLoot": "秘宝",
+    "map.fltFoes": "妖魔"
   },
   "strings": {
     "doc.title": "凡人修仙传 · 黄枫血禁 — 3D Donghua Xianxia in Blood",
-    "perf.title": "性能监控",
+    "perf.title": "效能监控",
     "perf.fps": "FPS",
     "perf.low1": "1% 低帧",
     "perf.frame": "帧耗时",
-    "perf.sim": "WASM 仿真",
+    "perf.sim": "WASM 模拟",
     "perf.render": "WebGL 绘制",
     "perf.draws": "Draw Calls",
     "perf.tris": "三角形",
     "perf.inst": "实例数",
     "perf.parts": "粒子 / 光源",
-    "perf.res": "分辨率",
+    "perf.res": "解析度",
     "perf.preset": "画质",
-    "perf.heap": "JS 内存",
+    "perf.heap": "JS 记忆体",
     "perf.gpu": "GPU",
     "perf.hint": "点击切换展开/隐藏 · [F3]",
-    "perf.sysOn": "性能指针：精简 [F3]",
-    "perf.sysFull": "性能指针：详情 [F3]",
-    "perf.sysOff": "性能指针：隐藏 [F3]",
+    "perf.sysOn": "效能指标：精简 [F3]",
+    "perf.sysFull": "效能指标：详情 [F3]",
+    "perf.sysOff": "效能指标：隐藏 [F3]",
     "school.0": "青竹剑修流",
     "school.1": "神雷天师流",
-    "school.2": "乾蓝冰魂流",
+    "school.2": "乾藍冰魂流",
     "school.short.0": "剑修",
     "school.short.1": "雷师",
     "school.short.2": "冰魂",
     "quality.0": "流畅 Medium",
-    "quality.1": "高清 High",
+    "quality.1": "高画质 High",
     "quality.2": "极致 Ultra",
     "quality.btn": "画质：{name}",
     "film.0": "AgX 国漫电影",
     "film.1": "水墨丹青",
     "film.2": "经典 ACES",
     "styleRank.0.kanji": "凡",
-    "styleRank.0.title": "凡尘初试",
-    "styleRank.0.bonus": "连招积势",
+    "styleRank.0.title": "凡塵初试",
+    "styleRank.0.bonus": "连招積势",
     "styleRank.1.kanji": "灵",
     "styleRank.1.title": "灵动如风",
     "styleRank.1.bonus": "暴击 +4%",
@@ -409,7 +420,7 @@ export default {
     "forge.4": "虚天鼎",
     "forge.5": "元磁神光珠",
     "forge.6": "噬金虫群",
-    "forge.7": "金阙玉书护符",
+    "forge.7": "金闕玉书护符",
     "forge.fallback": "法宝",
     "forge.grade.0": "凡品",
     "forge.grade.1": "法宝",
@@ -435,7 +446,7 @@ export default {
     "mat.1": "金雷竹心",
     "mat.2": "太古妖丹",
     "mat.fallback": "灵材",
-    "relic.1": "乾蓝冰焰",
+    "relic.1": "乾藍冰焰",
     "relic.2": "虚天鼎",
     "relic.3": "辟邪神雷珠",
     "relic.fallback": "上古法宝",
@@ -443,20 +454,20 @@ export default {
     "relic.locked": "未解锁",
     "aura.0": "青竹蜂云",
     "aura.1": "大庚金锋",
-    "aura.2": "乾蓝冰焰",
+    "aura.2": "乾藍冰焰",
     "aura.3": "梵圣血焰",
     "aura.fallback": "剑意",
-    "aura.hint.0": "缺省解锁",
+    "aura.hint.0": "预设解锁",
     "aura.hint.1": "筑基期解锁",
     "aura.hint.2": "虚天冰殿解锁",
     "aura.hint.3": "斩杀魔尊解锁",
-    "aura.equipped": "✦ 已装备",
+    "aura.equipped": "✦ 已装備",
     "aura.clickEquip": "点击幻化",
-    "nangong.0.quote": "「韩师弟，血色禁地煞气愈发浓烈。我于太极灵台候你多时，这份掩月宗丹药与灵石你且收下，切莫逞强。」",
+    "nangong.0.quote": "「韓师弟，血色禁地煞气愈发浓烈。我于太极灵台候你多时，这份掩月宗丹药与灵石你且收下，切莫逞强。」",
     "nangong.0.req": "仙缘条件：初次结识即可领取",
     "nangong.0.reward": "赠礼：灵石 +25 · 药材 +2 · 回春丹 ×1",
     "nangong.0.btn": "✦ 接受掩月宗赠礼",
-    "nangong.1.quote": "「韩立，你剑意日渐凝练。这枚上古天狼残魂『银月』与你有缘，待你斩妖或采药略有小成，我便为你唤醒她随行护道！」",
+    "nangong.1.quote": "「韓立，你剑意日渐凝练。这枚上古天狼残魂『银月』与你有缘，待你斩妖或采药略有小成，我便为你唤醒她随行护道！」",
     "nangong.1.req": "仙缘条件：斩妖 ≥ 2 或 采药 ≥ 2 或 达炼气五层",
     "nangong.1.reward": "赠礼：唤醒灵兽【银月】随行助战 · 灵石 +35 · 筑基丹 ×1",
     "nangong.1.btn": "🌙 唤醒灵兽【银月】",
@@ -506,7 +517,7 @@ export default {
     "realm.9.seal": "化神",
     "realm.9.name": "化神飞升",
     "realm.9.en": "Immortal Ascension",
-    "quest.0": "采集千年灵草并御剑斩妖，积蓄修为踏入仙途",
+    "quest.0": "采集千年灵草并御剑斩妖，積蓄修为踏入仙途",
     "quest.1": "前往中央太极灵台打坐 [C] 或继续猎妖，突破「筑基期」天劫 [B]",
     "quest.2": "御剑飞行 [F] 探索悬空仙山，并赴西方血色禁地斩杀「墨蛟王」",
     "quest.3": "以掌天瓶 [3] 催熟灵草突破「元婴期」，迎接九霄化神飞升大劫",
@@ -537,7 +548,7 @@ export default {
     "bgm.4": "万剑长眠",
     "bgm.5": "论剑",
     "notice.1": "✦ 破境成功！踏入【{realm}】✦",
-    "notice.2": "⚡ 天威降世！闪避紫色雷环或打开金光护体 [4] ⚡",
+    "notice.2": "⚡ 天威降世！闪避紫色雷环或开启金光护体 [4] ⚡",
     "notice.3": "🌿 采得千年灵草！修为 +{val}",
     "notice.4": "🏺 掌天瓶灵液催熟 {val} 株千年灵草（双倍修为）！",
     "notice.5": "🐉 血色禁地剧震！「墨蛟王」苏醒！",
@@ -545,22 +556,22 @@ export default {
     "notice.7": "✨ 九霄天光降临！化神大圆满 · 飞升灵界！ ✨",
     "notice.8": "灵力或掌天瓶灵液不足 — 按 [C] 打坐吐纳恢复",
     "notice.9": "❂ 大庚剑阵 · 展开！",
-    "notice.10": "⚡ 辟邪神雷 · 诛邪！",
+    "notice.10": "⚡ 辟邪神雷 · 誅邪！",
     "notice.11": "⛩ 踏入秘境【{zone}】！斩尽三波妖魔！",
-    "notice.12.boss": "✦ 境界晋升！秘境最终首领降临，迎战太古魔尊！",
-    "notice.12.wave": "✦ 境界晋升！秘境试炼 · 第 {val} / 3 波妖潮现身！",
-    "notice.13": "✨ 【{zone}】破境成功・境界晋升！天灵果现世！ ✨",
-    "notice.14": "✦ 空间发送完成 · 归返黄枫谷 ✦",
+    "notice.12.boss": "✦ 境界晉升！秘境最终首领降临，迎战太古魔尊！",
+    "notice.12.wave": "✦ 境界晉升！秘境试炼 · 第 {val} / 3 波妖潮现身！",
+    "notice.13": "✨ 【{zone}】破境成功・境界晉升！天灵果现世！ ✨",
+    "notice.14": "✦ 空间传送完成 · 归返黄枫谷 ✦",
     "notice.15": "⚔ 天南论剑 · 开战！青竹蜂云剑一决胜负！",
     "notice.16": "🏆 论剑获胜！道友承让了！（总胜场 {val}）",
-    "notice.17": "⚔ 惜败一招！调息灵力再战一局！",
+    "notice.17": "⚔ 惜敗一招！调息灵力再战一局！",
     "notice.18": "✦ 神行反击！精准闪避触发三剑反击・回灵（第 {val} 次）✦",
-    "notice.19": "🔥 【{boss}】踏入二阶狂暴！闪避地面红蓝雷警示阵！ 🔥",
+    "notice.19": "🔥 【{boss}】踏入二阶狂暴！闪避地面红藍雷警示阵！ 🔥",
     "notice.20": "✨ 秘境破境！获得永久传世法宝【{relic}】！ ✨",
     "notice.21": "🔥 炼丹成丹！【{pill}】×{qty}",
-    "notice.22": "⚒ 炼器祭炼成功！【{forge}】高端 {grade} Lv {lv}！",
+    "notice.22": "⚒ 炼器祭炼成功！【{forge}】进阶 {grade} Lv {lv}！",
     "notice.23": "✦ 服用【{pill}】，灵力澎湃！ ✦",
-    "notice.24": "🗝 打开古修洞府宝箱！获得灵石 +{val}、药材与灵丹！",
+    "notice.24": "🗝 开启古修洞府宝箱！获得灵石 +{val}、药材与灵丹！",
     "notice.25": "🌙 灵兽【银月】苏醒随行！自动施放月华灵弹助战！",
     "notice.26.high": "✨ 接受【南宫婉】灵界之约厚礼！修仙之路再添助力！",
     "notice.26.low": "🌸 接受【南宫婉】掩月宗赠礼！灵石、药材与灵丹入袋！",
@@ -569,10 +580,10 @@ export default {
     "notice.29.on": "⚡ 风雷翅展开！雷鹏骨翼引辟邪金雷，神行化为【雷遁瞬闪】！",
     "notice.29.off": "风雷翅已收入丹田灵窍",
     "notice.30": "⚔ 御剑化劲！完美弹反震碎敌势・三剑反击（第 {val} 次）",
-    "notice.31": "✦ 架势崩碎！立即按 [E] 发动【七十二剑诛魔处决】！",
-    "notice.32": "🔥 七十二剑诛魔处决！斩断魔尊真元！（累计 {val} 次）",
+    "notice.31": "✦ 架势崩碎！立即按 [E] 发动【七十二剑誅魔处决】！",
+    "notice.32": "🔥 七十二剑誅魔处决！斩断魔尊真元！（累计 {val} 次）",
     "notice.33": "☯ 已转修功法流派：【{school}】！",
-    "notice.34.up": "✦ 境界晋升！万妖极境第 {val} / 4 尊魔尊降临！",
+    "notice.34.up": "✦ 境界晉升！万妖极境第 {val} / 4 尊魔尊降临！",
     "notice.34.start": "🔥 万妖极境 · Boss Rush 第 {val} / 4 尊魔尊降临！",
     "notice.35": "🏆 万妖极境制霸！耗时 {val}s · 评级【{rank}】· 赏赐 260+ 灵石！",
     "notice.36": "⚡ 踏入第 {cycle} 周目「九霄化神劫」NG+！万妖皆强，灵石修为大增！",
@@ -580,13 +591,13 @@ export default {
     "notice.38": "🔥 熔炉灵材提炼成功！获得【{mat}】！",
     "notice.39": "【虚天鼎】巨鼎镇压！范围破势 65%（Lv {val}）！",
     "notice.40": "【元磁神光】展开！反制飞弹并压制群魔（Lv {val}）！",
-    "title.savePill": "✦ 洞府存盘：{realm} · 灵石 {stones} · 秘境 {cleared}/3",
+    "title.savePill": "✦ 洞府存档：{realm} · 灵石 {stones} · 秘境 {cleared}/3",
     "title.continue": "续修仙途 · Continue Cultivation",
     "title.start": "踏入仙途 · Enter Cultivation",
-    "sys.fsExit": "退出全屏",
-    "sys.fsEnter": "沉浸全屏",
+    "sys.fsExit": "退出全萤幕",
+    "sys.fsEnter": "沉浸全萤幕",
     "sys.audioMuted": "仙音静音",
-    "sys.audioOn": "仙音打开",
+    "sys.audioOn": "仙音开启",
     "map.northShort": "北",
     "map.rotShort": "旋",
     "map.northTip": "目前：固定上北下南（点击切换随视角旋转）",
@@ -606,36 +617,36 @@ export default {
     "map.lm.boss": "北峰魔尊台",
     "map.lm.westLey": "西灵脉殿",
     "map.lm.eastLey": "东灵脉殿",
-    "map.lm.exit": "归返发送阵",
+    "map.lm.exit": "归返传送阵",
     "cinema.opening.tag": "BLOODSHOT PATH-TRACED · 开篇仙景",
     "cinema.opening.title": "黄枫血禁 · 仙途初启",
     "cinema.opening.sub": "虚天鼎镇坛，掌天瓶凌空，青竹蜂云剑阵护道",
     "cinema.breakthrough.tag": "BLOODSHOT PATH-TRACED · 破境渡劫",
     "cinema.breakthrough.title": "破境渡劫 · 飞升大道",
-    "cinema.breakthrough.sub": "十二青竹剑阵冲霄，掌天瓶引九霄天光淬炼元神",
+    "cinema.breakthrough.sub": "十二青竹剑阵冲霄，掌天瓶引九霄天光淬鍊元神",
     "cinema.sovereign.tag": "BLOODSHOT PATH-TRACED · 秘境魔尊",
-    "cinema.sovereign.title": "秘境魔尊 · 剑斩苍穹",
+    "cinema.sovereign.title": "秘境魔尊 · 剑斩蒼穹",
     "cinema.sovereign.sub": "赤金剑影横空破煞，古修洞府宝箱与虚天鼎共鸣",
-    "pav.elderGreet": "🏮 李化元师尊：韩立，丹炉与锻器台皆已备妥，尽管炼制！",
-    "pav.schoolSwitched": "☯ 已转修【{school}】并自动存盘！",
+    "pav.elderGreet": "🏮 李化元师尊：韓立，丹炉与锻器台皆已備妥，尽管炼制！",
+    "pav.schoolSwitched": "☯ 已转修【{school}】并自动存档！",
     "pav.qualitySwitched": "⚡ 已切换 3D 画质：【{quality}】",
     "pav.filmSwitched": "🎞 已切换胶片色调：【{film}】",
     "pav.auraEquipped": "⚔ 已幻化飞剑剑意【{aura}】！",
     "pav.auraLocked": "【{aura}】尚未解锁 — 突破境界或破境秘境即可解锁",
-    "pav.pillCraftOk": "✦ 炼丹成功！已炼得【{pill}】并自动存盘",
+    "pav.pillCraftOk": "✦ 炼丹成功！已炼得【{pill}】并自动存档",
     "pav.pillCraftFail": "灵石或药材不足，无法炼制【{pill}】",
     "pav.pillUseOk": "✦ 已服用【{pill}】！",
     "pav.pillUseFail": "【{pill}】库存不足或冷却中",
-    "pav.forgeOk": "⚒ 祭炼成功！【{forge}】品阶进升并已自动存盘！",
+    "pav.forgeOk": "⚒ 祭炼成功！【{forge}】品阶进升并已自动存档！",
     "pav.forgeFail": "灵石或炼器灵材不足（或【{forge}】已臻玄天至宝 Lv 5）",
     "pav.runeOk": "✦ 器灵淬火完成！已铭刻【{rune}】！",
     "pav.runeFail": "解锁【{rune}】需 20 灵石 + 1 玄铁精金 + 1 金雷竹心",
     "pav.matOk": "🔥 熔炉提炼完成！获得【{mat}】！",
     "pav.matCoreFail": "凝炼太古妖丹需 28 灵石 + 1 玄铁精金 + 1 金雷竹心",
     "pav.matBasicFail": "提炼【{mat}】需 14 灵石 + 1 灵草",
-    "pav.saveOk": "💾 已将当前修为、灵石、丹药与法宝存盘至本机！",
-    "pav.saveFail": "存盘失败（请检查浏览器保存权限）",
-    "pav.clearOk": "↻ 已清除旧存盘并重开仙途！",
+    "pav.saveOk": "💾 已将当前修为、灵石、丹药与法宝存档至本机！",
+    "pav.saveFail": "存档失敗（请检查瀏览器储存权限）",
+    "pav.clearOk": "↻ 已清除旧存档并重开仙途！",
     "pav.held": "持有 {n}",
     "pav.schoolActive": "✦ 修炼中",
     "pav.schoolPick": "点击转修",
@@ -645,13 +656,13 @@ export default {
     "hud.buffFury": "狂暴 {sec}s",
     "hud.interactNangong": "🌸 [G] 与【南宫婉】论道 · Talk",
     "hud.interactElder": "🏮 [G] 拜见【李化元师尊】· Master & Pavilion",
-    "hud.interactChest": "🗝 [G] 打开【古修洞府宝箱】· Jade Slip",
+    "hud.interactChest": "🗝 [G] 开启【古修洞府宝箱】· Jade Slip",
     "hud.skyRain": "灵雨",
     "hud.skyDawn": "晨曦",
     "hud.skyNoon": "晴空",
     "hud.skyDusk": "枫霞",
     "hud.skyNight": "霜月",
-    "hud.skyMood": "{mood} · 宝箱 {chests}/8",
+    "hud.skyMood": "{mood} · 宝箱 {chests}/16",
     "hud.altarLey": "✦ 东西灵脉阵眼 · 气血灵力恢复 2.2×",
     "hud.altarTaiji": "太极聚灵阵 · 打坐修炼 2.5×",
     "hud.bossPostureExec": "✦ 破势 [E] 处决!",
@@ -666,10 +677,10 @@ export default {
     "hud.pvpRivalPvp": "对手气血 · 天南论剑台",
     "hud.pvpRivalCoop": "道友气血 · 协力共修",
     "hud.pvpWin": "🏆 论剑获胜！",
-    "hud.pvpLose": "⚔ 惜败一招！",
+    "hud.pvpLose": "⚔ 惜敗一招！",
     "hud.pvpWinSub": "【{me}】技冠天南，击破【{peer}】！",
     "hud.pvpLoseSub": "【{peer}】剑意凌厉，调息灵力再战一局！",
-    "hud.tribSub": "闪避紫色雷环或打开金光护体 [4] · 剩余天雷 {left} 道",
+    "hud.tribSub": "闪避紫色雷环或开启金光护体 [4] · 剩余天雷 {left} 道",
     "hud.combo": "{combo} 连剑诀 · COMBO",
     "hud.wingsTipOn": "风雷翅展开中{lv} [V] · 点击收入灵窍",
     "hud.wingsTipOff": "风雷翅已收起 [V] · 点击展开雷鹏骨翼",
@@ -685,10 +696,10 @@ export default {
     "hud.endSealLose": "道消身陨 · FALLEN",
     "hud.endTitleWin": "化神大圆满",
     "hud.endTitleLose": "魂归血色禁地",
-    "hud.endDescWin": "你已踏碎虚空、渡过九霄化神天劫，成就《凡人修仙传》不朽剑尊之位！",
-    "hud.endDescLose": "血色禁地凶险万分，韩立重伤撤离。调整法宝与金光护体，再踏仙途！",
+    "hud.endDescWin": "你已踏碎虚空、渡過九霄化神天劫，成就《凡人修仙传》不朽剑尊之位！",
+    "hud.endDescLose": "血色禁地凶险万分，韓立重伤撤离。调整法宝与金光护体，再踏仙途！",
     "hud.endStatDao": "飞升道号",
-    "hud.endStatScore": "道果积分",
+    "hud.endStatScore": "道果積分",
     "hud.endStatSlain": "斩妖除魔",
     "hud.endStatParryExec": "弹反 / 处决",
     "vfx.crit": "暴击 {v}!",
@@ -703,10 +714,10 @@ export default {
     "vfx.silverMoon": "🌙 银月 {v}",
     "vfx.parry": "⚔ 御剑化劲! +{v}灵",
     "vfx.stagger": "✦ 架势崩碎! [E] 处决",
-    "vfx.execute": "🔥 诛魔处决 {v}!",
+    "vfx.execute": "🔥 誅魔处决 {v}!",
     "vfx.heavy": "⚡ 重剑斩 {v}!",
     "vfx.realmMax": "✦ 化神圆满 · 灵力暴涨! +45灵石",
-    "vfx.realmUp": "✦ 破境晋升 · {realm}!",
+    "vfx.realmUp": "✦ 破境晉升 · {realm}!",
     "vfx.beetle": "✦ 噬金虫 {v}",
     "vfx.cauldron": "✦ 虚天镇压 {v}!",
     "vfx.magnetReflect": "✦ 元磁反弹 ×{n}!",
@@ -714,70 +725,70 @@ export default {
     "vfx.npcNangong": "🌸 南宫婉 · 掩月宗",
     "vfx.npcElder": "🏮 黄枫坊市执事",
     "vfx.chargeRelease": "放开施放 · 重剑斩",
-    "vfx.execGlyph": "诛",
+    "vfx.execGlyph": "誅",
     "vfx.execPrompt": "[E] 处决",
     "vfx.dangerGlyph": "危",
     "vfx.parryPrompt": "[Q] 弹反",
     "vfx.tagStaggered": "✦ 破势 ",
     "vfx.demoWhisper": "主人，前方似有上古灵力波动！",
-    "vrm.default.han_li": "CC0 VRoid 韩立",
+    "vrm.default.han_li": "CC0 VRoid 韓立",
     "vrm.default.blood_cult": "CC0 VRoid 妖修",
     "vrm.default.wraith": "CC0 VRoid 水魅",
-    "vrm.loading": "加载中 {name} ...",
-    "vrm.loaded": "✦ 已加载自订动漫角色：{name}",
-    "vrm.loadFail": "加载失败：{err}",
+    "vrm.loading": "载入中 {name} ...",
+    "vrm.loaded": "✦ 已载入自订动漫角色：{name}",
+    "vrm.loadFail": "载入失敗：{err}",
     "vrm.restoring": "还原中 {name} ...",
-    "vrm.restored": "✦ 已还原缺省：{name}",
-    "vrm.restoreFail": "还原失败：{err}",
-    "p2p.defaultMe": "韩立",
+    "vrm.restored": "✦ 已还原预设：{name}",
+    "vrm.restoreFail": "还原失敗：{err}",
+    "p2p.defaultMe": "韓立",
     "p2p.defaultPeer": "天南道友",
     "p2p.defaultJoiner": "南宫道友",
     "p2p.defaultCoopJoiner": "玄骨道友",
     "p2p.defaultHost": "房主道友",
-    "p2p.idle": "尚未连接",
-    "p2p.disconnected": "已中断连接",
-    "p2p.connectedPvp": "已连接 · 论剑对决 ({peer})",
-    "p2p.connectedCoop": "已连接 · 协力共修 ({peer})",
-    "p2p.dcError": "P2P 数据信道异常，请重试或使用脱机直连密钥",
-    "p2p.hostingPrep": "正在创建房间 {code}（收集 NAT 穿透路径）...",
-    "p2p.peerAnswered": "道友【{peer}】已回应，创建直连中...",
-    "p2p.connFail": "连接失败：{err}",
-    "p2p.hostingWait": "房间 {code} 已打开，等待道友加入...",
+    "p2p.idle": "尚未连線",
+    "p2p.disconnected": "已中断连線",
+    "p2p.connectedPvp": "已连線 · 论剑对决 ({peer})",
+    "p2p.connectedCoop": "已连線 · 协力共修 ({peer})",
+    "p2p.dcError": "P2P 资料通道异常，请重试或使用离線直连密钥",
+    "p2p.hostingPrep": "正在建立房间 {code}（收集 NAT 穿透路径）...",
+    "p2p.peerAnswered": "道友【{peer}】已回应，建立直连中...",
+    "p2p.connFail": "连線失敗：{err}",
+    "p2p.hostingWait": "房间 {code} 已开启，等待道友加入...",
     "p2p.invalidCode": "请输入有效的 6 码房号",
-    "p2p.searching": "正在搜索房间 {code}...",
-    "p2p.foundPeer": "已找到【{peer}】，正在穿越 NAT 创建直连...",
-    "p2p.sentCreds": "已回传连接凭证，等待 P2P 信道打开...",
-    "p2p.joinFail": "加入失败：{err}",
-    "p2p.offGenOffer": "正在生成脱机直连邀战密钥...",
+    "p2p.searching": "正在搜寻房间 {code}...",
+    "p2p.foundPeer": "已找到【{peer}】，正在穿越 NAT 建立直连...",
+    "p2p.sentCreds": "已回传连線凭证，等待 P2P 通道开启...",
+    "p2p.joinFail": "加入失敗：{err}",
+    "p2p.offGenOffer": "正在生成离線直连邀战密钥...",
     "p2p.offShareOffer": "请将邀战密钥传给对手，并贴回对手的回应密钥",
     "p2p.offBadOffer": "无效的邀战密钥",
-    "p2p.offGenAns": "正在生成脱机回应密钥...",
-    "p2p.offShareAns": "请将回应密钥传回给房主，等待直连打开...",
-    "p2p.offNeedOffer": "请先生成脱机邀战密钥",
+    "p2p.offGenAns": "正在生成离線回应密钥...",
+    "p2p.offShareAns": "请将回应密钥传回给房主，等待直连开启...",
+    "p2p.offNeedOffer": "请先生成离線邀战密钥",
     "p2p.offBadAns": "无效的回应密钥",
-    "p2p.offConnecting": "正在与【{peer}】创建直连...",
+    "p2p.offConnecting": "正在与【{peer}】建立直连...",
     "p2p.badToken": "密钥格式无效",
-    "p2p.noDecomp": "此浏览器不支持压缩密钥解码",
-    "p2p.hostFail": "开房失败：{err}",
-    "p2p.copied": "✦ 已拷贝邀战链接！传给好友点击即直连房号 {code}",
-    "p2p.shareManual": "请手动分享此链接：{url}",
-    "p2p.genFail": "生成失败：{err}",
-    "p2p.decodeFail": "解码失败：{err}",
-    "p2p.applyFail": "套用失败：{err}",
-    "p2p.autoJoinFail": "自动加入失败：{err}",
+    "p2p.noDecomp": "此瀏览器不支援压缩密钥解码",
+    "p2p.hostFail": "开房失敗：{err}",
+    "p2p.copied": "✦ 已复制邀战连结！传给好友点击即直连房号 {code}",
+    "p2p.shareManual": "请手动分享此连结：{url}",
+    "p2p.genFail": "生成失敗：{err}",
+    "p2p.decodeFail": "解码失敗：{err}",
+    "p2p.applyFail": "套用失敗：{err}",
+    "p2p.autoJoinFail": "自动加入失敗：{err}",
     "story.volKanji.0": "壹",
-    "story.volKanji.1": "贰",
+    "story.volKanji.1": "貳",
     "story.volKanji.2": "参",
     "story.volKanji.3": "肆",
     "story.volKanji.4": "伍",
-    "story.slipKanji.0": "简一",
-    "story.slipKanji.1": "简二",
+    "story.slipKanji.0": "简壹",
+    "story.slipKanji.1": "简貳",
     "story.slipKanji.2": "简参",
-    "story.slipKanji.3": "简四",
-    "story.slipKanji.4": "简五",
-    "story.slipKanji.5": "简六",
-    "story.slipKanji.6": "简七",
-    "story.slipKanji.7": "简八",
+    "story.slipKanji.3": "简肆",
+    "story.slipKanji.4": "简伍",
+    "story.slipKanji.5": "简陆",
+    "story.slipKanji.6": "简柒",
+    "story.slipKanji.7": "简捌",
     "story.volBadge.1": "第一卷",
     "story.volBadge.2": "第二卷",
     "story.volBadge.3": "第三卷",
@@ -792,9 +803,9 @@ export default {
     "story.rackChoice": "道心抉择 · 择一而行",
     "story.prevChoice": "（前次抉择）",
     "story.replayNoReward": "重温模式（不重复领奖）",
-    "story.nangongGiftWhisper": "仙缘已入囊中，愿此礼助韩道友早破瓶颈！",
+    "story.nangongGiftWhisper": "仙缘已入囊中，愿此礼助韓道友早破瓶頸！",
     "story.whisperTitle": "{name} · 神识传音",
-    "story.scBack": "返回画轴 ✕",
+    "story.scBack": "返回画軸 ✕",
     "story.scFaction": "所属势力",
     "story.scFactionFallback": "天南修仙界",
     "story.scTreasure": "本命神通",
@@ -817,48 +828,48 @@ export default {
     "story.ledgerVol5": "依当前道心倾向，渡劫飞升将成【{title}】道果。",
     "story.ledgerEmpty": "本卷尚未立下道心抉择，推进剧情以刻写命途。",
     "story.folioObjTag": "今卷指引",
-    "story.folioLockedDesc": "推进前卷主线或踏入对应古秘境后解封此卷真容。",
+    "story.folioLockedDesc": "推进前卷主線或踏入对应古秘境后解封此卷真容。",
     "story.folioChoicesLbl": "本卷因果抉择",
     "story.folioAwakeLbl": "✦ 卷末觉醒",
     "story.replayOpen": "重温卷首剧院",
     "story.replayClimax": "重温终章剧院",
-    "story.bmAria": "五卷书签",
+    "story.bmAria": "五卷书籤",
     "story.slipLockedTitle": "封存竹简 · #{n}",
-    "story.slipLockedBody": "于黄枫谷或悬空仙山打开【{loc}】古修洞府宝箱后解封此篇拓文。",
+    "story.slipLockedBody": "于黄枫谷或悬空仙山开启【{loc}】古修洞府宝箱后解封此篇拓文。",
     "story.castUnmet": "未曾谋面",
     "story.castLockedRole": "推进仙途后解封",
-    "story.castHint": "点击已结缘人物画轴，可展开高精立绘大图赏析与原着判词",
+    "story.castHint": "点击已结缘人物画軸，可展开高精立绘大图赏析与原着判词",
     "story.slipFoundWhisper": "拾得古修玉简{title}！已收录至【仙途卷宗 [N]】。",
-    "obj.dungeonDone": "秘境魔尊已伏诛！前往东南归返阵返回黄枫谷推进剧情",
+    "obj.dungeonDone": "秘境魔尊已伏誅！前往东南归返阵或开 [M] 舆图推进剧情",
     "obj.dungeonBoss": "直面秘境首领【{boss}】，夺取上古传世法宝！",
     "obj.dungeonWave": "荡平秘境第 {wave}/3 波妖潮，直逼北方魔尊高台",
-    "obj.ascended": "化神飞升大圆满！可自由御剑遨游、打开全数古修玉简或重温五卷剧情",
+    "obj.ascended": "化神飞升大圆满！可自由御剑遨游两界、集齐 16 枚古修玉简或重温七卷史诗",
     "obj.v1.nangong": "赴灵台 [G] 访南宫婉，采药斩妖",
     "obj.v1.break": "修为圆满！按 [B] 破境冲击筑基",
     "obj.v1.boss": "赴西方血禁斩【墨蛟王】或破境筑基",
-    "obj.v1.return": "归返灵台与南宫婉共议虚天殿",
+    "obj.v1.return": "归返灵台与南宫婉共议天南变局",
     "obj.v2.enter": "入东北【虚天冰殿】夺乾蓝冰焰",
     "obj.v2.next": "银月已苏醒，启程探访坠魔古渊",
     "obj.v3.enter": "入西南【坠魔古渊】夺虚天鼎",
     "obj.v3.next": "虚天鼎镇魔，北赴古阁探剑冢",
-    "obj.v4.enter": "入西北【九霄剑冢】夺辟邪神雷珠",
-    "obj.v4.next": "三宝齐聚！返灵台立灵界之约",
+    "obj.v4.enter": "入【虚天冰殿】破三座阵眼、夺乾藍冰焰",
+    "obj.v4.next": "银月已苏醒，启程探访坠魔古渊",
     "obj.v5.break": "按 [B] 渡九霄天劫，化神飞升！",
     "obj.v5.meditate": "太极灵台打坐 [C] 突破化神飞升",
     "npc.elder.title": "李化元师尊 · {vol}指点",
-    "npc.elder.v1": "韩立，血色禁地凶险异常。采得的千年灵草切莫浪费，来我丹器阁炼成【回春丹】与【筑基丹】，再锻造你的青竹蜂云剑，方有把握硬撼墨蛟王！",
-    "npc.elder.v2": "东北方的虚天古阵已现寒光！听闻玄骨老魔残魂盘踞殿内，此獠擅使乾蓝冰焰，切记备足丹药与金光护体，不可掉以轻心。",
-    "npc.elder.v3": "连玄骨都被你斩于剑下，还唤醒了上古器灵银月！西南「坠魔古渊」魔气冲天，若能取回虚天鼎，你的炼丹之术便能成倍暴涨！",
-    "npc.elder.v4": "虚天鼎镇魔、风雷双翼大成，连为师都要刮目相看！西北「九霄剑冢」的辟邪神雷珠可抵消半数飞升天劫，务必收入囊中！",
-    "npc.elder.v5": "三宝齐聚、青竹大成！为师一生修仙，最得意之事便是收了你这个谨慎又狠辣的弟子。放手冲击化神飞升吧，黄枫谷永远是你的根！",
+    "npc.elder.v1": "韓立，血色禁地凶险异常。采得的千年灵草切莫浪费，来我丹器阁炼成【回春丹】与【筑基丹】，再锻造你的青竹蜂云剑，方有把握硬撼墨蛟王！",
+    "npc.elder.v2": "魔道六宗兵临越国，黄枫谷已难独善其身！北方『古代传送遗迹』藏着通往【乱星海】的古阵——快去探寻出路，为师会为你断后！",
+    "npc.elder.v3": "想不到你已成功横渡乱星海、结识妙音门紫灵！外海魔道极阴与六道极圣心狠手辣，务必多備丹药与法宝，步步为营。",
+    "npc.elder.v4": "虚天冰殿三百年一启，玄骨寒骊盘踞殿内！切记先破三座『阵眼封印』削弱冰煞护盾，再夺乾藍冰焰！",
+    "npc.elder.v5": "连玄骨都被你斩于剑下，还唤醒了上古器灵银月！西南「坠魔古渊」魔气冲天，若能取回虚天鼎，你的炼丹之术便能成倍暴涨！",
     "npc.elder.actPavTag": "坊",
     "npc.elder.actPavLbl": "进入丹器坊市",
     "npc.elder.actPavSub": "炼丹・锻宝・切换剑意与天象",
     "npc.elder.actCloseTag": "辞",
-    "npc.elder.actCloseLbl": "谨记师尊教诲",
+    "npc.elder.actCloseLbl": "谨记师尊教誨",
     "npc.elder.actCloseSub": "退出对话返回黄枫谷",
     "npc.nangong.title": "南宫婉 · 掩月仙缘 ({stage}/3)",
-    "npc.nangong.s0.q": "韩师弟，血色禁地煞气愈发浓烈。我于太极灵台候你多时，这份掩月宗灵石、药材与回春丹你且收下，切莫独自涉险。",
+    "npc.nangong.s0.q": "韓师弟，血色禁地煞气愈发浓烈。我于太极灵台候你多时，这份掩月宗灵石、药材与回春丹你且收下，切莫独自涉险。",
     "npc.nangong.s0.tag": "缘",
     "npc.nangong.s0.btn": "接受掩月宗仙缘赠礼",
     "npc.nangong.s0.sub": "灵石 +25 · 药材 +2 · 回春丹 ×1",
@@ -868,17 +879,301 @@ export default {
     "npc.nangong.s1.btn": "唤醒灵兽【银月】",
     "npc.nangong.s1.sub": "灵石 +35 · 筑基丹 ×1 · 银月随行",
     "npc.nangong.s1.req": "需斩妖 ≥ 2 或采药 ≥ 2 或达炼气五层",
-    "npc.nangong.s2.q": "不愧是从血禁与古秘境杀出的奇才！既已筑基破境或力斩魔尊，这份掩月秘藏便赠予韩道友，助你早日踏破九霄、飞升灵界！",
+    "npc.nangong.s2.q": "不愧是从血禁与古秘境杀出的奇才！既已筑基破境或力斩魔尊，这份掩月秘藏便赠予韓道友，助你早日踏破九霄、飞升灵界！",
     "npc.nangong.s2.tag": "约",
     "npc.nangong.s2.btn": "领取灵界之约厚礼",
     "npc.nangong.s2.sub": "灵石 +80 · 狂暴丹 ×2 · 筑基丹 ×1",
     "npc.nangong.s2.req": "需达筑基期 或 斩杀魔尊 或 破境任一秘境",
-    "npc.nangong.s3.q5": "天劫将至，愿你的青竹蜂云剑与风雷翅照彻九霄。无论人界还是灵界，我都在大道尽头等你重逢。",
+    "npc.nangong.s3.q5": "天劫将至，愿你的青竹蜂云剑与风雷翅照彻九霄。无论人界还是灵界，我都在大道尽頭等你重逢。",
     "npc.nangong.s3.q": "大道漫漫，太极灵台永远为你敞开。累了便归来打坐吐纳，莫忘了你我血禁之约。",
     "npc.nangong.unmet": "未达成：{req}",
     "npc.nangong.closeTag": "辞",
     "npc.nangong.closeLbl": "告辞道友",
-    "npc.nangong.closeSub": "返回太极灵台继续修行"
+    "npc.nangong.closeSub": "返回太极灵台继续修行",
+    "res.stones": "灵石",
+    "settings.titleBtn": "⚙ 设定 · Settings",
+    "settings.drawerBtn": "系统设定 [O]",
+    "settings.heading": "系统设定 · AAA 引擎设定",
+    "settings.sub": "画质渲染管線 · 空间 3D 音效 · 键位手把改键 · 模组与内容包",
+    "settings.resetAll": "全部恢复预设",
+    "settings.done": "完成并返回",
+    "settings.tab.graphics": "画质渲染",
+    "settings.tab.audio": "3D 音效",
+    "settings.tab.controls": "键位与手把",
+    "settings.tab.access": "无障碍辅助",
+    "settings.tab.modules": "模组与内容包",
+    "settings.gfx.quality": "画质档位",
+    "settings.gfx.scale": "渲染解析度缩放",
+    "settings.gfx.shadows": "即时日光阴影",
+    "settings.gfx.shadowRes": "阴影解析度",
+    "settings.gfx.outlines": "动漫水墨描边",
+    "settings.gfx.bloom": "HDR 剑气辉光 (Bloom)",
+    "settings.gfx.film": "胶片色彩风格",
+    "settings.gfx.perf": "FPS 效能监控面板",
+    "settings.perf.compact": "精简显示",
+    "settings.perf.detailed": "完整监控",
+    "settings.perf.hidden": "隐藏",
+    "settings.aud.mute": "全局静音",
+    "settings.aud.spatial": "3D 空间 HRTF 音场",
+    "settings.aud.master": "主音量 Master",
+    "settings.aud.bgm": "配乐音量 BGM",
+    "settings.aud.sfx": "战斗音效 SFX",
+    "settings.aud.amb": "山谷环境音 Ambience",
+    "settings.ctrl.gpWait": "手把状态：未侦測（插入 Xbox / PlayStation 手把即自动启用）",
+    "settings.ctrl.gpConnected": "手把已连線：{name}",
+    "settings.ctrl.gpEnable": "启用手把",
+    "settings.ctrl.mouseSens": "滑鼠视角灵敏度",
+    "settings.ctrl.touchSens": "触控视角灵敏度",
+    "settings.ctrl.invertY": "反转垂直视角 (Invert Y)",
+    "settings.ctrl.rebindHint": "点击任意键位后按下新按键改键",
+    "settings.ctrl.resetKeys": "恢复预设键位",
+    "settings.ctrl.pressKey": "请按新键…",
+    "settings.acc.uiScale": "介面字体缩放",
+    "settings.acc.dmgNum": "显示 3D 浮动伤害数字",
+    "settings.acc.reducedShake": "减轻镜頭震动",
+    "settings.acc.hcTele": "高对比破綻／红光警示",
+    "settings.mod.subsystems": "核心子系统",
+    "settings.mod.zones": "场景与秘境",
+    "settings.mod.bosses": "魔尊首领",
+    "settings.mod.artifacts": "法宝条目",
+    "settings.mod.recipes": "炼丹炼器",
+    "settings.mod.rigs": "VRM 角色",
+    "settings.mod.packs": "动态扩展包",
+    "settings.mod.packTitle": "动态载入内容包 / Mod Manifest (JSON)",
+    "settings.mod.sample": "填入范例 Pack",
+    "settings.mod.load": "载入并註册内容包",
+    "settings.mod.loadedOk": "✦ 已註册内容包：{name}",
+    "settings.mod.noPacks": "尚未载入任何自订内容包（可透過上方 JSON 或 window.FanrenModAPI 动态註册）",
+    "settings.mod.unload": "卸载",
+    "keybind.forward": "前进",
+    "keybind.back": "后退",
+    "keybind.left": "左移",
+    "keybind.right": "右移",
+    "keybind.jump": "跳跃 / 升空",
+    "keybind.descend": "御剑下降",
+    "keybind.dash": "雷遁闪避",
+    "keybind.heavy": "大庚重剑斩",
+    "keybind.parry": "御剑弹反",
+    "keybind.execute": "七十二剑处决",
+    "keybind.lockToggle": "锁定敌酋",
+    "keybind.skillArray": "大庚剑阵",
+    "keybind.skillThunder": "辟邪神雷",
+    "keybind.skillBottle": "掌天瓶灵液",
+    "keybind.skillShield": "金光护体",
+    "keybind.skillCauldron": "虚天鼎镇压",
+    "keybind.skillMagnet": "元磁神光",
+    "keybind.flight": "御剑飞行",
+    "keybind.wings": "展开风雷翅",
+    "keybind.meditate": "打坐修炼",
+    "keybind.breakthrough": "破境渡劫",
+    "keybind.interact": "互动 / 对话",
+    "keybind.map": "山海舆图",
+    "keybind.pavilion": "洞府坊市",
+    "keybind.chronicle": "仙途卷宗",
+    "keybind.settings": "系统设定",
+    "saves.titleBtn": "💾 存档管理 · Saves",
+    "saves.drawerBtn": "多槽存档管理",
+    "saves.heading": "仙途玉简 · 多槽存档管理",
+    "saves.sub": "支援 3 个独立修仙存档槽 + 自动存档，以及 JSON 備份汇出／汇入",
+    "saves.done": "关闭",
+    "saves.slot.auto": "自动存档 · Auto-Save",
+    "saves.slot.named": "修仙玉简槽 {num}",
+    "saves.activeBadge": "使用中",
+    "saves.playtime": "修行时长",
+    "saves.empty": "空玉简（尚无修行纪录）",
+    "saves.btn.save": "覆写保存",
+    "saves.btn.load": "读取",
+    "saves.btn.export": "汇出 JSON",
+    "saves.btn.import": "汇入 JSON",
+    "saves.btn.delete": "删除",
+    "saves.savedOk": "✦ 已保存至 {slot}！",
+    "saves.exportedOk": "✦ 已下载 JSON 存档備份！",
+    "saves.importedOk": "✦ 已成功汇入存档玉简！",
+    "saves.deletedOk": "已清除該存档槽位。",
+    "tele.parry": "破綻金闪 · 按 [{key}] 御剑弹反！",
+    "tele.unblockable": "危 · 不可格挡！按 [{key}] 雷遁闪避！",
+    "tele.aoeDefault": "魔尊绝阵",
+    "tele.aoe": "{pattern} 蓄势降临 · 按 [{key}] 脱离危区！",
+    "tele.stagger": "✦ 魔尊破势崩解 · 按 [{key}] 七十二剑誅魔处决！",
+    "bossPat.2": "乾藍寒狱阵",
+    "bossPat.3": "魔渊血焰坠",
+    "bossPat.4": "九霄天雷劫",
+    "bossPat.5": "墨血毒爆",
+    "boss.5.seal": "六道",
+    "boss.5.sub": "六道极圣亲传 · 紫雷魔威",
+    "boss.5.name": "六道少主 · 温天仁",
+    "boss.5.en": "WEN TIANREN · SIX-PATHS SCION",
+    "boss.6.seal": "极阴",
+    "boss.6.sub": "乱星海魔道巨擘 · 阴火蚀骨",
+    "boss.6.name": "魔道巨擘 · 极阴老祖",
+    "boss.6.en": "JIYIN PATRIARCH · GHOST-FLAME LORD",
+    "enemy.8": "温天仁",
+    "enemy.9": "极阴老祖",
+    "zone.5": "乱星海 · 天星城",
+    "zone.en.5": "Scattered Star Seas",
+    "zone.full.5": "乱星海 · 天星圣城",
+    "zone.tag.5": "外海群岛",
+    "notice.42": "📜 参悟上古石碑拓文！已收录至【仙途卷宗 [N]】！",
+    "notice.43": "✦ 聚灵古坛加持！45 秒内攻击 +15%、气血灵力疾速回涌！",
+    "notice.44": "❖ 秘境阵眼封印已破（{val} / 3）！魔尊护盾剧烈震荡！",
+    "notice.45": "⚡ 贯穿九霄御风灵环（{val} / 7）！风雷翅灵光暴涨！",
+    "notice.46": "✦ 传送碑灵光闪耀 · 已瞬移抵达【{zone}】！",
+    "notice.47": "🔥 乱星海强敌【{boss}】拦路现身！准備迎战！",
+    "map.lm.seven": "七玄旧谷",
+    "map.lm.ruins": "古代传送遗迹",
+    "map.lm.spire": "天星圣城",
+    "map.lm.ghost": "东鬼灵礁",
+    "map.lm.reef": "西落星礁",
+    "map.lm.seagate": "北虚天海门",
+    "map.lm.harbor": "魁星港",
+    "map.explore": "探索度 {pct}%",
+    "map.clickTravel": "点击立即传送",
+    "map.wpStrip": "快速传送碑：",
+    "map.fltAll": "全部",
+    "map.fltWp": "传送碑",
+    "map.fltStory": "仙缘",
+    "map.fltLoot": "秘宝",
+    "map.fltFoes": "妖魔",
+    "region.0": "太极灵台",
+    "region.1": "竹湖灵池",
+    "region.2": "黄枫古阁",
+    "region.3": "血色禁岭",
+    "region.4": "七玄旧谷",
+    "region.5": "古代传送遗迹",
+    "region.6": "悬空仙山",
+    "region.7": "天星圣城",
+    "region.8": "东鬼灵礁",
+    "region.9": "西落星礁",
+    "region.10": "北虚天海门",
+    "region.11": "魁星港",
+    "region.12": "虚天冰殿",
+    "region.13": "坠魔古渊",
+    "region.14": "九霄剑冢",
+    "region.15": "天南论剑台",
+    "region.sub.0": "黄枫灵脉中枢 · 阴阳聚灵古坛",
+    "region.sub.1": "千年灵草谷 · 翡翠灵雾深潭",
+    "region.sub.2": "丹器阁坊市 · 结丹长老道场",
+    "region.sub.3": "西方妖煞绝境 · 太古墨蛟盘踞",
+    "region.sub.4": "厉飞雨故碑 · 凡塵仙途初忆",
+    "region.sub.5": "上古星海古阵 · 跨界空间节点",
+    "region.sub.6": "七峰云巅 · 御风试炼灵环",
+    "region.sub.7": "乱星海核心 · 星宫与妙音阁",
+    "region.sub.8": "阴冥雾岛 · 元瑶还魂古坛",
+    "region.sub.9": "逆星盟据点 · 极阴天都屍火",
+    "region.sub.10": "三百年一启 · 通往虚天冰殿",
+    "region.sub.11": "外海古船码頭 · 曲魂驻守",
+    "region.sub.12": "冰火双翼古殿 · 玄骨寒骊伏笔",
+    "region.sub.13": "熔岩裂渊与坠毁古玄舟 · 血焰古魔",
+    "region.sub.14": "阶梯万剑峡 · 云巅太古雷坛",
+    "region.sub.15": "凌空八卦石台 · P2P 双雄论剑",
+    "wp.altar": "太极灵台碑",
+    "wp.pagoda": "黄枫古阁碑",
+    "wp.lake": "灵草竹湖碑",
+    "wp.blood": "血色禁岭碑",
+    "wp.seven": "七玄旧谷碑",
+    "wp.ruins": "古代遗迹碑",
+    "wp.spire": "天星圣城碑",
+    "wp.ghost": "东鬼灵礁碑",
+    "wp.reef": "西落星礁碑",
+    "wp.seagate": "虚天海门碑",
+    "wp.harbor": "魁星古港碑",
+    "wp.frost": "虚天冰殿门",
+    "wp.abyss": "坠魔古渊门",
+    "wp.tomb": "九霄剑冢门",
+    "hud.buffShrine": "✦ 聚灵古坛 {sec}s",
+    "hud.regionNew": "✦ 探索新区域",
+    "hud.sealsActive": "❖ 秘境阵眼封印：{done} / 3 已破",
+    "hud.sealsClear": "✦ 三座阵眼全破 · 魔尊护盾崩解！",
+    "hud.interactZiling": "💜 [G] 拜会【紫灵仙子】· Miaoyin Pavilion",
+    "hud.interactYuanyao": "🕯 [G] 与【元瑶】商议阴冥古阵 · Talk",
+    "hud.interactQuhun": "🛡 [G] 检视本命灵傀【曲魂】· Puppet Guard",
+    "hud.interactJiyin": "☠ [G] 与【极阴老怪】对峙 · Confront",
+    "hud.interactLifeiyu": "⚔ [G] 祭奠【厉飞雨故碑】· Monument",
+    "hud.interactStele": "📜 [G] 参悟【上古石碑】· Read Lore Stele",
+    "hud.interactShrine": "✦ [G] 触发【聚灵古坛】· Spirit Blessing",
+    "hud.interactSeal": "❖ [G] 破除【秘境阵眼封印】· Shatter Seal",
+    "story.volKanji.5": "陆",
+    "story.volKanji.6": "柒",
+    "story.volBadge.6": "第六卷",
+    "story.volBadge.7": "第七卷",
+    "story.sqDone.lifeiyu": "「借我『厉飞雨』威名闯天下吧！」——已觉醒【初击伏杀】：对满血敌人首击伤害 +25%！",
+    "story.sqDone.quhun": "本命灵傀曲魂血炼完成！已觉醒【煞躯代劫】：每 60 秒自动替韓立挡下一次致命伤！",
+    "story.sqDone.ziling": "紫灵赠予妙音贵宾玉牌！已觉醒【妙音商路】：坊市炼丹与法宝锻造灵石消耗永久 -25%！",
+    "story.sqDone.yuanyao": "元瑶赠予阴冥淬火秘术！已觉醒【阴冥鬼火】：全攻击对敌人与魔尊破势 +18%！",
+    "story.sqDone.jiyinTruce": "极阴老怪冷笑拋来一枚寒玉屍符——已觉醒【极阴屍符】：秘境受击减伤 15%！",
+    "story.bondMax.nangong": "南宫婉与韓立于太极灵台共誓灵界重逢——【掩月红線】羁絆已臻圆满 Lv 3！",
+    "story.bondMax.ziling": "紫灵于天星城举盏相送，约定灵界再叙前缘——【妙音倾城】羁絆已臻圆满 Lv 3！",
+    "chron.sqDone": "✓ 已完成",
+    "chron.sqActive": "进行中",
+    "chron.sqTravel": "✦ 前往指引",
+    "chron.bondVisit": "✦ 前往寻访",
+    "chron.stelesHdr": "📜 十二座上古石碑拓文 · Ancient Lore Steles",
+    "chron.steleLockedTitle": "未拓古碑 · #{n}",
+    "chron.steleLockedBody": "前往【{loc}】寻访石碑并按 [G] 参悟后收录此碑铭文。",
+    "obj.dungeonSeals": "先破三座阵眼封印 ({broken}/3) 削弱魔尊护盾 · 第 {wave}/3 波",
+    "obj.v2.gate": "赴北方【古代传送遗迹】或开 [M] 远渡乱星海",
+    "obj.v2.arrived": "已抵乱星海！踏入天星圣城开启新篇",
+    "obj.v3.toStarry": "开 [M] 传送或经北方古阵赴【乱星海】",
+    "obj.v3.ziling": "赴天星圣城中心 [G] 拜会【紫灵仙子】",
+    "obj.v3.wen": "击退六道少主【温天仁】解救妙音门",
+    "obj.v3.gate": "北赴【虚天海门】踏入虚天冰殿",
+    "obj.v5.enter": "入西南【坠魔古渊】破魔印、夺虚天鼎",
+    "obj.v5.next": "虚天鼎镇魔，北赴古阁拜见李化元",
+    "obj.v6.enter": "入西北【九霄剑冢】夺辟邪神雷珠",
+    "obj.v6.next": "三宝齐聚！返灵台立灵界之约",
+    "obj.v7.break": "按 [B] 渡九霄天劫，化神飞升！",
+    "obj.v7.meditate": "太极灵台打坐 [C] 突破化神飞升",
+    "npc.elder.v6": "虚天鼎镇魔、风雷双翼大成，连为师都要刮目相看！西北「九霄剑冢」的辟邪神雷珠可抵消半数飞升天劫，务必收入囊中！",
+    "npc.elder.v7": "三宝齐聚、两界扬名！为师一生修仙，最得意之事便是收了你这个谨慎又狠辣的弟子。放手冲击化神飞升吧，黄枫谷永远是你的根！",
+    "npc.elder.actStarTag": "海",
+    "npc.elder.actStarLbl": "借古阵直渡【乱星海】",
+    "npc.elder.actStarSub": "跨界传送至天星圣城五岛群岛",
+    "npc.nangong.bondTag": "誓",
+    "npc.nangong.bondLbl": "共立灵界重逢之誓（羁絆圆满）",
+    "npc.nangong.bondSub": "南宫婉羁絆升至 Lv 3 · 灵石 +50 · 筑基丹 ×1",
+    "npc.ziling.title": "紫灵仙子 · 乱星海妙音阁",
+    "npc.ziling.q0": "韓兄远涉重洋莅临天星城，真令妙音门蓬荜生辉！近来逆星盟与极阴岛步步紧逼，若韓兄愿与妙音门结盟互助，紫灵愿奉上贵宾商路玉牌！",
+    "npc.ziling.q1": "妙音商路已为韓兄敞开！只是六道极圣门下少主『温天仁』此刻正在城外虎视眈眈，不知韓兄可愿一战挫其銳气？",
+    "npc.ziling.q2": "温天仁敗遁而去，天星城上下皆敬韓兄剑威！无论日后韓兄身在天南抑或飞升灵界，妙音阁永远为君留一盏清茶。",
+    "npc.ziling.sqTag": "盟",
+    "npc.ziling.sqLbl": "缔结《妙音仙缘》商盟密约",
+    "npc.ziling.sqSub": "永久解锁【妙音商路】：坊市炼丹锻宝灵石 -25% · 灵石 +55",
+    "npc.ziling.wenTag": "战",
+    "npc.ziling.wenLbl": "⚔ 迎战六道少主【温天仁】",
+    "npc.ziling.wenSub": "召唤乱星海宿敌温天仁于星城决战（推进第三卷主線！）",
+    "npc.ziling.bondTag": "盏",
+    "npc.ziling.bondLbl": "与紫灵倾心共叙星海前程（羁絆圆满）",
+    "npc.ziling.bondSub": "紫灵羁絆升至 Lv 3 · 灵石 +60 · 筑基丹 ×1",
+    "npc.ziling.pavLbl": "借用妙音阁丹器坊市",
+    "npc.ziling.pavSub": "开启洞府坊市（已结盟享 75 折灵石优惠）",
+    "npc.yuanyao.title": "元瑶 · 东鬼灵礁阴冥坛",
+    "npc.yuanyao.q0": "韓道友来得正好！这座鬼灵古阵阴寒反噬剧烈，唯有借道友纯阳金雷竹剑气一震，方能稳住阵基。事成后，元瑶愿传你『阴冥淬火』破势秘诀！",
+    "npc.yuanyao.q1": "多亏韓道友相助，阴冥古阵已彻底稳固！日后若有幸同闯虚天或飞升灵界，元瑶定当再报大恩。",
+    "npc.yuanyao.sqTag": "火",
+    "npc.yuanyao.sqLbl": "以金雷竹剑气稳固《鬼灵阴冥》古阵",
+    "npc.yuanyao.sqSub": "永久解锁【阴冥鬼火】：全攻击破势 +18% · 灵石 +50 · 狂暴丹 ×1",
+    "npc.quhun.title": "曲魂 · 本命血炼灵傀",
+    "npc.quhun.q0": "（玄铁灵傀单膝跪地，丹田煞丹隐隐赤红，正等待主人以《大衍决》神识重铸血炼护主禁制。）",
+    "npc.quhun.q1": "（曲魂静立护卫左右，煞丹流转不息。每当致命杀招临身，必以铁躯为韓立代受死劫！）",
+    "npc.quhun.sqTag": "傀",
+    "npc.quhun.sqLbl": "以《大衍决》重铸《血炼曲魂》替劫禁制",
+    "npc.quhun.sqSub": "永久解锁【煞躯代劫】：每 60s 挡下一次致命伤 · 灵石 +40",
+    "npc.lifeiyu.title": "厉飞雨故碑 · 七玄旧谷",
+    "npc.lifeiyu.q0": "（碑前斑驳长刀寒光犹存，石上刻着「七玄门厉飞雨」。耳畔彷彿重现当年山村挚友的豪爽叮嚀——『拿我厉飞雨的名字去闯荡修仙界吧！』）",
+    "npc.lifeiyu.q1": "（清风拂過七玄旧碑。借『厉飞雨』之名行走天南与乱星海，那份凡人一往无前的伏杀銳气已彻底融入剑心。）",
+    "npc.lifeiyu.sqTag": "刀",
+    "npc.lifeiyu.sqLbl": "祭酒立誓 · 继承《假名厉飞雨》遗志",
+    "npc.lifeiyu.sqSub": "永久解锁【初击伏杀】：对满血敌人首击 +25% 伤害与 +10% 暴击",
+    "npc.jiyin.title": "极阴老怪 · 西落星礁对峙",
+    "npc.jiyin.q0": "桀桀桀……这不是妙音门请来的天南小子吗？虚天殿开放在即，识相的便乖乖与老夫暂结盟约替我探路，否则休怪『天都屍火』不留全屍！",
+    "npc.jiyin.q1": "哼！算你小子有几分手段，老夫暂且记下这笔帐。虚天冰殿之中，咱们各凭本事！",
+    "npc.jiyin.truceTag": "谋",
+    "npc.jiyin.truceLbl": "「虚与委蛇 · 暂结盟约换取寒玉屍符」",
+    "npc.jiyin.truceSub": "谨慎 +2 · 解锁【极阴屍符】秘境减伤 15% · 灵石 +45",
+    "npc.jiyin.fightTag": "誅",
+    "npc.jiyin.fightLbl": "⚔ 「魔頭休狂！以辟邪金雷当场翻脸决战！」",
+    "npc.jiyin.fightSub": "召唤元婴强敌【极阴老祖】开战 · 斩杀得剑心 +2、极阴屍符与厚礼！",
+    "npc.jiyin.rematchLbl": "⚔ 再次向【极阴老祖】发起决战！"
   },
   "story": {
     "coords": {
@@ -886,19 +1181,27 @@ export default {
       "nangong": "南宫婉",
       "lihuayuan": "李化元师尊",
       "bloodRidge": "血色禁地・墨蛟王",
-      "portalFrost": "虚天冰殿发送阵",
-      "portalAbyss": "坠魔古渊发送阵",
-      "portalTomb": "九霄剑冢发送阵",
+      "portalFrost": "虚天冰殿传送阵",
+      "portalAbyss": "坠魔古渊传送阵",
+      "portalTomb": "九霄剑冢传送阵",
       "herbGlen": "千年灵草谷",
-      "exitPortal": "秘境归返阵"
+      "exitPortal": "秘境归返阵",
+      "sevenMysteries": "七玄旧谷・厉飞雨碑",
+      "quhunOverworld": "七玄旧谷・曲魂",
+      "northernRuins": "古代传送遗迹・星海古阵",
+      "starryCenter": "天星圣城・紫灵仙子",
+      "starryEast": "东鬼灵礁・元瑶",
+      "starryWest": "西落星礁・极阴老怪",
+      "starryNorth": "北虚天海门",
+      "starrySouth": "魁星港・曲魂"
     },
     "characters": {
       "hanli": {
-        "name": "韩立",
+        "name": "韓立",
         "title": "黄枫谷修士・青竹剑主",
         "faction": "黄枫谷 · 落云宗",
         "treasure": "掌天瓶 · 青竹蜂云剑 · 风雷翅",
-        "seal": "韩",
+        "seal": "韓",
         "quote": "「修仙大道本就逆天而行，谨小慎微方能活得长久；一旦出手，便绝不留情。」",
         "bio": "出身七玄门凡俗山村，身具四伪灵根却凭神秘掌天瓶与步步为营的道心，于天南与乱星海逆天改命。"
       },
@@ -908,8 +1211,8 @@ export default {
         "faction": "掩月宗",
         "treasure": "朱雀环 · 素女轮回功",
         "seal": "婉",
-        "quote": "「血禁初见不过百日之缘，却是乱星海风波千重里，始终未曾熄灭的一缕月色。」",
-        "bio": "掩月宗绝世奇才，修习《素女轮回功》。与韩立初遇于血色禁地，历经聚散仍成韩立此生唯一道侣。"
+        "quote": "「血禁初见不過百日之缘，却是乱星海风波千重里，始终未曾熄灭的一縷月色。」",
+        "bio": "掩月宗绝世奇才，修习《素女轮回功》。与韓立初遇于血色禁地，历经聚散仍成韓立此生唯一道侣。"
       },
       "lihuayuan": {
         "name": "李化元",
@@ -918,7 +1221,7 @@ export default {
         "treasure": "红拂铁精 · 丹器古阁",
         "seal": "元",
         "quote": "「你这小子心思沉得连为师都看不透，但只要还认黄枫谷这个根，为师便护你一程。」",
-        "bio": "黄枫谷结丹长老，韩立入门授业恩师。性情豪爽护短，通晓炼丹锻宝与天南各派古史秘闻。"
+        "bio": "黄枫谷结丹长老，韓立入门授业恩师。魔道大举犯境之际毅然断后护徒，通晓炼丹锻宝与天南古史。"
       },
       "yinyue": {
         "name": "银月",
@@ -926,8 +1229,8 @@ export default {
         "faction": "天狼古族 · 古宝器灵",
         "treasure": "银月天狼魂 · 虚天秘闻",
         "seal": "月",
-        "quote": "「万载孤寂藏于古宝，原以为只是借势脱困，却终究甘愿唤你一声——韩公子。」",
-        "bio": "原本栖身古宝中的银发妖狐器灵，灵智超凡、博览上古奇闻；其身世竟与坠魔谷古魔界有着千丝万缕之谜。"
+        "quote": "「万载孤寂藏于古宝，原以为只是借势脱困，却终究甘愿唤你一声——韓公子。」",
+        "bio": "原本栖身古宝中的银发妖狐器灵，灵智超凡、博览上古奇闻；其身世与坠魔谷灵界古魔有着千丝万縷之谜。"
       },
       "mojiaowang": {
         "name": "墨蛟王",
@@ -936,16 +1239,16 @@ export default {
         "treasure": "太古墨蛟内丹 · 血煞毒雾",
         "seal": "蛟",
         "quote": "「数百年血色禁地不知吞了多少天南英才，区区炼气小修也敢直视本王双瞳？」",
-        "bio": "盘踞血色禁地深处数百年的太古黑蛟，鳞甲坚若玄铁、吞吐血煞毒雾，乃无数试炼弟子的梦魇。"
+        "bio": "盘踞血色禁地深处数百年的太古黑蛟，鱗甲坚若玄铁、吞吐血煞毒雾，乃无数试炼弟子的梦魘。"
       },
       "xuangu": {
         "name": "玄骨寒骊",
-        "title": "虚天冰殿・古修魔头",
+        "title": "虚天冰殿・古修魔頭",
         "faction": "乱星海 · 古修残魂",
-        "treasure": "乾蓝冰焰 · 玄魂阴火",
+        "treasure": "乾藍冰焰 · 玄魂阴火",
         "seal": "玄",
-        "quote": "「世人皆贪虚天殿至宝，殊不知螳螂捕蝉，老夫早将这满殿英杰算计入局。」",
-        "bio": "昔年纵横乱星海的玄骨上人残魂与寒骊妖气融合之体，城府深不可测，执掌至阴至寒之「乾蓝冰焰」。"
+        "quote": "「世人皆贪虚天殿至宝，殊不知螳螂捕蝉，老夫早将这满殿英傑算计入局。」",
+        "bio": "昔年纵横乱星海的玄骨上人残魂与寒骊妖气融合之体，城府深不可測，执掌至阴至寒之「乾藍冰焰」。"
       },
       "xueyan": {
         "name": "血焰魔君",
@@ -962,275 +1265,611 @@ export default {
         "faction": "九霄剑冢 · 真雷灵尊",
         "treasure": "辟邪神雷珠 · 九霄真雷",
         "seal": "雷",
-        "quote": "「凡骨欲叩灵界之门，先问过吾身万载九霄神雷——能接三千雷霆者，方得真珠！」",
+        "quote": "「凡骨欲叩灵界之门，先问過吾身万载九霄神雷——能接三千雷霆者，方得真珠！」",
         "bio": "镇守九霄剑冢万载的太古真雷龙魂，体内蕴含辟邪神雷真种，唯有无上剑意与渡劫决心方能折服。"
+      },
+      "ziling": {
+        "name": "紫灵仙子",
+        "title": "妙音门主・乱星海第一美人",
+        "faction": "乱星海 · 妙音门",
+        "treasure": "天星紫纱 · 妙音灵阁",
+        "seal": "紫",
+        "quote": "「乱星海千帆過尽，世人皆慕紫灵容颜，唯独韓兄看透我心中求道之志。」",
+        "bio": "原名汪凝，乱星海妙音门掌门，容貌绝世而心智坚毅。于天星城与韓立共抗极阴与六道威逼，结下深厚仙缘。"
+      },
+      "yuanyao": {
+        "name": "元瑶",
+        "title": "魁星岛奇女子・青阳门传人",
+        "faction": "乱星海 · 鬼灵密友",
+        "treasure": "阴冥鬼火 · 还魂古阵",
+        "seal": "瑶",
+        "quote": "「哪怕踏入阴冥绝地、逆转生死轮回，元瑶也誓要护师姐残魂重归人间！」",
+        "bio": "乱星海魁星岛出身的女修，重情重义、机敏果敢。为寻还魂秘法与韓立联手潜入鬼雾与虚天殿，最终飞升灵界。"
+      },
+      "lifeiyu": {
+        "name": "厉飞雨",
+        "title": "七玄门故友・抽髓绝刀",
+        "faction": "七玄门 · 凡塵挚友",
+        "treasure": "抽髓丹约 · 血煞狂刀",
+        "seal": "厉",
+        "quote": "「韓立，他日你若踏上长生大道，便拿我『厉飞雨』三个字去闯遍天下——莫让我白活这一遭！」",
+        "bio": "韓立七玄门时期唯一生死之交，以凡人之躯行狂刀烈性之道。韓立此后每逢凶险皆以「厉飞雨」为化名，念兹在兹。"
+      },
+      "quhun": {
+        "name": "曲魂",
+        "title": "血炼灵傀・煞丹护主",
+        "faction": "韓立本命灵傀",
+        "treasure": "煞妖金丹 · 玄铁古躯",
+        "seal": "魂",
+        "quote": "「无言无怨，唯奉主命；刀锋所指，雖万魔亦当身先挡劫。」",
+        "bio": "由墨居仁遗躯经《大衍决》与煞妖妖丹血炼而成的忠诚灵傀，无数次在绝境中代韓立挡下致命一击。"
+      },
+      "wentianren": {
+        "name": "温天仁",
+        "title": "六道极圣亲传・魔道少主",
+        "faction": "乱星海 · 逆星盟",
+        "treasure": "六极真魔功 · 紫罗极火",
+        "seal": "温",
+        "quote": "「星海之间，逆星盟与六道魔功无人敢撄锋！姓韓的，把妙音门与虚天秘宝一并留下！」",
+        "bio": "乱星海第一魔頭六道极圣的得意门生，天资傲世却阴狠霸道，垂涎紫灵与通天灵宝，是韓立乱星海宿敌。"
+      },
+      "jiyin": {
+        "name": "极阴老怪",
+        "title": "极阴岛主・天都屍火魔尊",
+        "faction": "乱星海 · 极阴岛",
+        "treasure": "天都屍火 · 玄阴经",
+        "seal": "阴",
+        "quote": "「桀桀桀……韓立小儿，你当真以为凭几把青竹飞剑，就能从老夫天都屍火下全身而退？」",
+        "bio": "乱星海凶名赫赫的元婴初期魔道巨擘，极阴岛之主。昔年背叛恩师玄骨，为夺虚天鼎布下重重杀局。"
       }
     },
     "volumes": [
       {
         "numeral": "第一卷",
-        "title": "血色禁地",
-        "en": "Act I · Blood Forbidden Trial",
+        "title": "黄枫血禁",
+        "en": "Act I · Yellow Maple & Blood Trial",
         "couplet": [
           "黄枫初试青竹锋",
           "血禁深处遇霓裳"
         ],
         "summary": "奉李化元师尊之命入黄枫血禁采药试炼，于太极灵台初逢掩月宗南宫婉，力破西方墨蛟王并踏出筑基大道。",
-        "awakening": "筑基道基共鸣 · 打开虚天冰殿指引"
+        "awakening": "筑基道基共鸣 · 揭开天南魔道烽煙序幕"
       },
       {
         "numeral": "第二卷",
-        "title": "虚天夺宝",
-        "en": "Act II · Xu Tian Frost Palace",
+        "title": "魔道烽煙",
+        "en": "Act II · Demon Invasion & Ancient Gate",
         "couplet": [
-          "乱星寒殿玄骨谋",
-          "银月苏醒乾蓝焰"
+          "六宗烽火照天南",
+          "古阵横空渡星海"
         ],
-        "summary": "循东侧古发送阵踏入虚天冰殿，识破玄骨寒骊算计、夺取至宝乾蓝冰焰，唤醒天狼器灵「银月」常伴左右。",
-        "awakening": "唤醒灵兽【银月】全时传音 · 乾蓝冰焰真名共鸣"
+        "summary": "魔道六宗大举犯境，李化元师尊挺身护徒。韓立踏访七玄旧谷与北方古代传送遗迹，修复古阵远遁外海『乱星海』！",
+        "awakening": "开启【乱星海・天星城】五岛群岛与跨界传送碑"
       },
       {
         "numeral": "第三卷",
-        "title": "坠魔古渊",
-        "en": "Act III · Fallen Demon Abyss",
+        "title": "乱星风云",
+        "en": "Act III · Starry Sea Storms",
         "couplet": [
-          "古渊血焰锁虚天",
-          "雷鹏双翼破万魔"
+          "天星紫雾会妙音",
+          "六道魔锋试真金"
         ],
-        "summary": "随银月追查上古魔气深入坠魔古渊，斩杀血焰魔君、收服虚天鼎，并以古渊雷鹏遗羽引动风雷翅高端。",
-        "awakening": "虚天鼎真名共鸣 · 【风雷翅】自动高端 Lv+1"
+        "summary": "横渡空间降临乱星海天星城，结识妙音门紫灵仙子与元瑶，周旋极阴老怪并力挫六道少主温天仁，直指虚天海门！",
+        "awakening": "解锁紫灵坊市奇缘、元瑶阴冥火与虚天殿指引"
       },
       {
         "numeral": "第四卷",
-        "title": "九霄雷劫",
-        "en": "Act IV · Nine-Heavens Sword Tomb",
+        "title": "虚天夺宝",
+        "en": "Act IV · Xu Tian Frost Palace",
         "couplet": [
-          "万剑长眠辟邪雷",
-          "元婴问心立灵约"
+          "冰桥三印玄骨谋",
+          "银月苏醒乾藍焰"
         ],
-        "summary": "远征上古九霄剑冢，以大庚剑阵折服太古雷蛟、夺取辟邪神雷珠，归返黄枫谷与南宫婉共立灵界重逢之约。",
-        "awakening": "【青竹蜂云剑】自动高端 Lv+1 · 辟邪神雷护劫共鸣"
+        "summary": "破除虚天冰殿三座冰火阵眼封印，识破玄骨寒骊百年算计、夺取至宝『乾藍冰焰』，唤醒天狼器灵「银月」常伴左右。",
+        "awakening": "唤醒灵兽【银月】全时传音 · 乾藍冰焰真名共鸣"
       },
       {
         "numeral": "第五卷",
+        "title": "坠魔古渊",
+        "en": "Act V · Fallen Demon Abyss",
+        "couplet": [
+          "古舟裂渊镇魔焰",
+          "雷鹏双翼破万军"
+        ],
+        "summary": "随银月深入坠魔古渊，踏過失落古玄舟甲板破除三道魔封，斩杀血焰魔君、收服虚天鼎，并以雷鹏真羽进阶风雷翅！",
+        "awakening": "虚天鼎真名共鸣 · 【风雷翅】自动进阶 Lv+1"
+      },
+      {
+        "numeral": "第六卷",
+        "title": "九霄剑冢",
+        "en": "Act VI · Nine-Heavens Sword Tomb",
+        "couplet": [
+          "阶梯剑峡引神雷",
+          "元婴问心立灵约"
+        ],
+        "summary": "攀登九霄剑峡直上云巅雷坛，破除剑阵封印并以大庚剑阵折服太古雷蛟、夺取辟邪神雷珠，与南宫婉共立灵界重逢之约。",
+        "awakening": "【青竹蜂云剑】自动进阶 Lv+1 · 辟邪神雷护劫共鸣"
+      },
+      {
+        "numeral": "第七卷",
         "title": "化神飞升",
-        "en": "Act V · Immortal Ascension",
+        "en": "Act VII · Immortal Ascension",
         "couplet": [
           "凡人一剑斩天劫",
           "破界飞升入灵途"
         ],
-        "summary": "三界法宝齐聚、元婴圆满。拜别李化元师尊，携南宫婉之诺与银月护道，引动九霄化神天劫，破界飞升灵界！",
-        "awakening": "依道心倾向与仙缘解锁三重专属飞升结局与道号"
+        "summary": "三界法宝齐聚、天南与星海群芳同心。拜别李化元恩师，携道侣之诺与银月护道，引动九霄化神天劫，证道飞升灵界！",
+        "awakening": "依道心倾向、支線与羁絆解锁五重专属飞升结局与隐藏真结局"
+      }
+    ],
+    "sideQuests": [
+      {
+        "title": "《假名厉飞雨》",
+        "subtitle": "七玄旧谷 · 凡塵生死约",
+        "perkLabel": "初击伏杀：对满血敌人首击伤害 +25%、暴击 +10%",
+        "location": "黄枫谷南 · 七玄旧谷 (20, 56)",
+        "desc": "踏足黄枫谷南方七玄旧谷，祭奠故友厉飞雨遗碑，重温当年抽髓狂刀的凡塵誓约，领悟「借名先手」绝杀心法。"
+      },
+      {
+        "title": "《血炼曲魂》",
+        "subtitle": "煞丹灵傀 · 替劫护主",
+        "perkLabel": "煞躯代劫：每 60 秒自动替韓立挡下一次致命伤害",
+        "location": "七玄旧谷 (14, 51) 或 乱星海魁星港 (0, 54)",
+        "desc": "寻访守候于旧谷与魁星港的本命灵傀「曲魂」，以神识重铸《大衍决》血炼禁制，启用煞丹护主替身神通。"
+      },
+      {
+        "title": "《妙音仙缘》",
+        "subtitle": "天星圣城 · 紫灵坊市密约",
+        "perkLabel": "妙音商路：洞府坊市炼丹与法宝锻造灵石消耗 -25%",
+        "location": "乱星海 · 天星圣城 (0, 0)",
+        "desc": "远渡乱星海赴天星城妙音阁会见紫灵仙子，助其稳固外海商盟并共抗六道魔修威脅，获赠妙音门贵宾玉牌。"
+      },
+      {
+        "title": "《鬼灵阴冥》",
+        "subtitle": "东鬼灵礁 · 元瑶还魂阵",
+        "perkLabel": "阴冥鬼火：全攻击对敌方与魔尊架势条破势 +18%",
+        "location": "乱星海 · 东鬼灵礁 (56, -10)",
+        "desc": "渡過东侧星石长堤探访元瑶，以青竹雷火助她稳住阴冥鬼灵古阵，获传阴冥淬火破势秘诀。"
+      },
+      {
+        "title": "《虚天暗算》",
+        "subtitle": "西落星礁 · 极阴岛对峙",
+        "perkLabel": "极阴屍符：虚天冰殿寒煞与全秘境受击减伤 15%",
+        "location": "乱星海 · 西落星礁 (-56, 10)",
+        "desc": "于落星礁直面乱星海元婴魔頭极阴老怪——可选择「隐忍结盟」换取虚天寒玉护符，或「当场翻脸」与极阴血战夺宝！"
+      },
+      {
+        "title": "《九霄御风试炼》",
+        "subtitle": "悬空七峰 · 风雷极速试炼",
+        "perkLabel": "天鹏御风：飞行移速 +20%，御空期间灵力恢复 +25%",
+        "location": "黄枫谷高空 · 穿行 7 道浮空风环",
+        "desc": "展开风雷翅 [V] 与御剑飞行 [F]，穿行悬浮于七座仙山之巅的七道「青金御风灵环」，凝练太古天鹏极速。"
+      }
+    ],
+    "bonds": [
+      {
+        "title": "掩月红線 · 南宫婉",
+        "location": "黄枫谷 · 太极灵台",
+        "stages": [
+          "初逢血禁 · 掩月初见（与南宫婉对话结缘）",
+          "共抗妖煞 · 双剑合璧（完成掩月赠礼二阶或血禁相护）",
+          "灵界之约 · 仙侣同心（达成掩月圆满并共立飞升之诺）"
+        ],
+        "maxBonus": "太极灵台灵韻共鸣 · 解锁「仙侣同途 / 灵界双仙」结局条件"
+      },
+      {
+        "title": "天狼魂契 · 银月",
+        "location": "随身器灵 · 虚天坠魔",
+        "stages": [
+          "古宝苏醒 · 初认韓主（唤醒银月随行护道）",
+          "坠魔真相 · 不离不弃（破坠魔古渊并以道友相待）",
+          "月华天狼 · 生死相依（破九霄剑冢后与银月倾心定约）"
+        ],
+        "maxBonus": "银月月华剑气加护 · 解锁「灵界双仙」隐藏真结局条件"
+      },
+      {
+        "title": "妙音倾城 · 紫灵仙子",
+        "location": "乱星海 · 天星圣城",
+        "stages": [
+          "天星初会 · 紫雾留香（赴乱星海天星城拜会紫灵）",
+          "妙音密约 · 共御六道（完成《妙音仙缘》支線或击退温天仁）",
+          "星海知己 · 再约灵界（破虚天冰殿后重返天星城倾心共叙）"
+        ],
+        "maxBonus": "坊市永久 25% 折扣 · 解锁「星海巨擘 / 灵界双仙」结局条件"
       }
     ],
     "scenes": {
       "v1_intro": {
         "title": "黄枫初试 · 血禁启程",
         "lines": [
-          "韩立，你虽是四伪灵根出身，但入我黄枫谷以来心性沉稳，更练成青竹蜂云剑初胚。如今「血色禁地」开放在即，灵草与妖煞皆在谷西。",
-          "弟子谨记师尊提点。禁地之中魔修窥伺、太古墨蛟盘踞，我必先采灵草以掌天瓶淬炼修为，绝不打无把握之仗。",
+          "韓立，你雖是四伪灵根出身，但入我黄枫谷以来心性沉稳，更练成青竹蜂云剑初胚。如今「血色禁地」开放在即，灵草与妖煞皆在谷西。",
+          "弟子谨记师尊提点。谷南七玄旧谷与北侧荒野亦有古修遗迹，我必先采灵草以掌天瓶淬炼修为，绝不打无把握之仗。",
           "好小子！太极灵台那边似有掩月宗女修「南宫婉」驻足，你可先去结个善缘；若需炼丹锻宝，随时来古阁坊市寻我便是。"
         ],
         "choices": [
           {
             "tag": "谋",
-            "label": "「凡事留三分后手，先备灵丹灵石再探血禁。」",
+            "label": "「凡事留三分后手，先備灵丹灵石再探血禁。」",
             "effectText": "谨慎 +1 · 回春丹 ×1 · 灵石 +15",
             "reply": "哈哈，好一个步步为营！这颗回春丹与灵石你且收好，在修仙界活得久，才笑到最后。"
           },
           {
             "tag": "剑",
-            "label": "「弟子愿以青竹剑意直斩妖煞，磨砺无上锋芒！」",
+            "label": "「弟子愿以青竹剑意直斩妖煞，磨礪无上锋芒！」",
             "effectText": "剑心 +1 · 修为 +40 · 灵石 +15",
-            "reply": "有此锐气甚好！为师以一缕结丹灵气助你开脉，切记剑走偏锋时莫忘护体金光。"
+            "reply": "有此銳气甚好！为师以一縷结丹灵气助你开脉，切记剑走偏锋时莫忘护体金光。"
           }
         ]
       },
       "v1_climax": {
         "title": "血禁斩蛟 · 霓裳初约",
         "lines": [
-          "韩师弟好身手！连盘踞禁地数百年的墨蛟王都折在你的青竹蜂云剑下，黄枫谷竟藏着你这般深藏不露的奇才。",
-          "南宫道友过誉了。墨蛟虽伏诛，但血禁煞气未散，而且我察觉东北山坳有一道古发送阵正隐隐震动——莫非是上古「虚天殿」气息？",
-          "你神识果然敏锐！那处古阵通往「虚天冰殿」，传闻藏有天南至宝『乾蓝冰焰』。禁地余煞正朝此聚拢，你打算如何应对？"
+          "韓师弟好身手！连盘踞禁地数百年的墨蛟王都折在你的青竹蜂云剑下，黄枫谷竟藏着你这般深藏不露的奇才。",
+          "南宫道友過誉了。墨蛟雖伏誅，但天南边境魔气骤起，刚才古阁方向似有师尊的传音紧急召唤……",
+          "你神识果然敏銳！魔道六宗已兵临越国边境，血禁余煞亦正朝此聚拢。临行之前，你打算如何应对？"
         ],
         "choices": [
           {
             "tag": "谋",
-            "label": "「暗布青竹阵收敛妖丹与灵草，避开魔道耳目再赴虚天。」",
+            "label": "「暗布青竹阵收敛妖丹与灵草，隐匿行踪先查古阵退路。」",
             "effectText": "谨慎 +2 · 灵石 +35 · 药材 +2 · 筑基丹 ×1",
-            "reply": "你这份冷静老练，倒真不像个初入仙途的弟子……好，这枚筑基丹你收下，待虚天殿事了，我们太极灵台再叙。"
+            "reply": "你这份冷静老练，倒真不像个初入仙途的弟子……好，这枚筑基丹你收下，无论乱世如何翻涌，莫忘太极灵台之约。"
           },
           {
             "tag": "剑",
             "label": "「道友不必担忧，我以大庚剑气扫清余煞，护你安然脱身！」",
-            "effectText": "剑心 +2 · 南宫羁绊 +1 · 修为 +95 · 狂暴丹 ×1",
-            "reply": "……多谢韩道友相护。此番血禁之缘我南宫婉记下了，前路凶险，切记保重自身，我在灵台候你凯旋。"
+            "effectText": "剑心 +2 · 南宫羁絆 +1 · 修为 +95 · 狂暴丹 ×1",
+            "reply": "……多谢韓道友相护。此番血禁之缘我南宫婉记下了，前路凶险，切记保重自身。"
           }
         ]
       },
       "v2_intro": {
-        "title": "寒门启封 · 虚天夺宝",
+        "title": "魔道犯境 · 古阵孤途",
         "lines": [
-          "东北方古石门寒雾冲霄，正是通往「虚天冰殿」的空间节点。罗盘上已浮现金莲指引，看来该去会一会这乱星海秘境了。",
-          "（一缕微弱却清冷的神识忽自古宝深处传来）……咦？这少年体内既有掌天灵韵，又有雷竹剑气？若能踏入虚天冰殿破开玄骨冰封，妾身或可重见天日……",
-          "谁在神识传音？！……莫非是藏于秘宝中的上古器灵？既如此，虚天冰殿走一遭，是福是祸一看便知。"
+          "韓立！鬼灵门、合欢宗等魔道六宗已攻破天南防線，黄枫谷高层竟决定舍弃越国基业……为师身为结丹修士，决意留守断后！",
+          "师尊！魔道势大，徒儿愿与您并肩死守古阁！岂能独自苟活？",
+          "胡闹！留得青山在不怕沒柴烧！谷北深处『古代传送遗迹』藏着一座跨界古传送阵，传闻直通海外无尽汪洋「乱星海」。你速去寻访古阵（或开舆图 [M] 传送），活着结丹归来，便是报答为师！",
+          "（风過谷南七玄旧碑，恍惚似听旧友豪笑）韓立，莫忘了带上我『厉飞雨』的威名，去海外闯出一片天地吧！"
         ]
       },
       "v2_climax": {
-        "title": "乾蓝易主 · 银月苏醒",
+        "title": "古阵横空 · 远渡乱星海",
         "lines": [
-          "咳……好狠辣的小辈！竟敢夺我玄骨苦心谋划百年的『乾蓝冰焰』！你难道不怕极阴老怪与古魔清算吗？",
-          "嘻嘻，玄骨老鬼，你自己算计过头，反倒成了韩公子的垫脚石。多谢主人破除冰殿禁制，灵兽「银月」愿从今起常伴左右、随行护道！",
+          "北方古代传送阵灵光轰鸣！空间撕裂的眩暈散去后，眼前竟是万顷星辉大海与五座星玉长堤相连的巨城——这便是外海「乱星海・天星城」！",
+          "（魁星港石阶旁，本命灵傀曲魂无声现身拱卫身侧，煞丹隐隐流转）",
+          "天南战火暂且拋在身后。乱星海灵气浓郁十倍，正适合潜修结丹，但也龙蛇混杂、强敌环伺。初入星海，当以何策立身？"
+        ],
+        "choices": [
+          {
+            "tag": "谋",
+            "label": "「化名『厉飞雨』隐居魁星港，暗探妙音门商路与虚天殿传闻。」",
+            "effectText": "谨慎 +2 · 灵石 +45 · 药材 +2 · 筑基丹 ×1",
+            "reply": "借厉兄大名行走外海，既遮掩天南出身，又能从容观察局势——正是稳妥之策。"
+          },
+          {
+            "tag": "剑",
+            "label": "「仗青竹蜂云剑直入天星圣城，以实力震慑星海群魔！」",
+            "effectText": "剑心 +2 · 修为 +120 · 狂暴丹 ×1 · 灵石 +40",
+            "reply": "乱星海本就是弱肉强食之地，既然踏上天星城，便让此界见识天南剑修的锋芒！"
+          }
+        ]
+      },
+      "v3_intro": {
+        "title": "天星紫雾 · 妙音风波",
+        "lines": [
+          "这位道友气度沉稳、剑意内敛，可是来自外域的青竹剑修？小女子妙音门紫灵，久候于天星圣城中心玉坛。",
+          "紫灵仙子盛名传遍星海。只是我观贵派天星城外暗流涌动，西侧落星礁与东侧鬼灵礁似乎各藏杀机？",
+          "道友慧眼如炬！逆星盟少主『温天仁』与『极阴老怪』皆盯上了妙音门与即将现世的虚天殿海门。若道友愿助小女子周旋破局，妙音门愿倾全阁资源相报！",
+          "（远自东鬼灵礁传来清脆传音）韓道友，若欲探虚天殿秘宝，别忘了来东礁寻元瑶一叙，我有对付阴寒禁制的妙法！"
+        ]
+      },
+      "v3_climax": {
+        "title": "力挫六道 · 虚天海门开",
+        "lines": [
+          "咳……！区区外海散修，竟能凭青竹剑阵与辟邪金雷破我『六极真魔功』？！韓立……今日之辱，六道魔宗他日必百倍奉还！",
+          "温天仁仓皇遁逃，妙音门之危终于暂解！韓兄方才那几手剑诀着实惊艳，连极阴老怪在西礁都不敢轻举妄动了。",
+          "北方海面寒雾冲霄——三百年一开的「虚天海门」已彻底洞开！紫灵仙子，此番虚天殿内正魔云集，你作何打算？"
+        ],
+        "choices": [
+          {
+            "tag": "谋",
+            "label": "「请仙子坐镇天星城接应，我独身隐匿气息潜入虚天冰殿夺宝！」",
+            "effectText": "谨慎 +2 · 紫灵羁絆 +1 · 灵石 +60 · 筑基丹 ×1",
+            "reply": "韓兄处处为妙音门着想，紫灵铭感五内。这枚妙音灵玉你且带着，愿君于虚天殿满载而归。"
+          },
+          {
+            "tag": "剑",
+            "label": "「极阴也好、玄骨也罢，敢挡我求道之路者，皆以青竹剑斩之！」",
+            "effectText": "剑心 +2 · 紫灵羁絆 +1 · 修为 +160 · 狂暴丹 ×1",
+            "reply": "好一个一往无前的剑修豪情！紫灵便在天星城備好灵茶，静候韓兄斩妖夺宝凯旋。"
+          }
+        ]
+      },
+      "v4_intro": {
+        "title": "寒门启封 · 虚天夺宝",
+        "lines": [
+          "北侧虚天海门与黄枫谷东北古门皆指向同一座上古秘境——「虚天冰殿」。殿中冰桥悬空，更设有三座『阵眼封印』镇压寒脉。",
+          "（一縷微弱却清冷的神识忽自古宝深处传来）……咦？这少年体内既有掌天灵韻，又有金雷竹剑气？若能踏入虚天冰殿破开玄骨冰封，妾身或可重见天日……",
+          "谁在神识传音？！……莫非是藏于秘宝中的上古器灵？既如此，先破三道冰殿阵眼、再会玄骨寒骊，是福是祸一看便知！"
+        ]
+      },
+      "v4_climax": {
+        "title": "乾藍易主 · 银月苏醒",
+        "lines": [
+          "咳……好狠辣的小辈！竟敢夺我玄骨苦心谋划百年的『乾藍冰焰』！你难道不怕极阴老怪与灵界古魔清算吗？",
+          "嘻嘻，玄骨老鬼，你自己算计過頭，反倒成了韓公子的墊脚石。多谢主人破除冰殿禁制，灵兽「银月」愿从今起常伴左右、随行护道！",
           "玄骨残魂狡诈多端，绝不可留后患；至于你这妖狐器灵……我倒要看看你是否真心相助。"
         ],
         "choices": [
           {
             "tag": "谋",
-            "label": "「虚与委蛇套出虚天鼎下落，再以乾蓝冰焰彻底炼化玄骨残魂！」",
-            "effectText": "谨慎 +2 · 唤醒【银月】· 灵石 +55 · 药材 +3 · 筑基丹 ×1",
+            "label": "「虚与委蛇套出虚天鼎下落，再以乾藍冰焰彻底炼化玄骨残魂！」",
+            "effectText": "谨慎 +2 · 唤醒【银月】· 灵石 +65 · 药材 +3 · 筑基丹 ×1",
             "reply": "主人果然滴水不漏！玄骨临灭前泄露的秘密我都记下了——真正的「虚天鼎」与古魔异动，正藏在西南方『坠魔古渊』！"
           },
           {
             "tag": "剑",
-            "label": "「废话少说，一剑斩绝玄骨阴谋，乾蓝冰焰归我所有！」",
-            "effectText": "剑心 +2 · 唤醒【银月】· 修为 +150 · 狂暴丹 ×1",
-            "reply": "好凌厉的一剑！玄骨魂飞魄散，乾蓝冰焰也已认主。主人且听我感应——西南方『坠魔古渊』似乎正传来令我血脉悸动的古魔气息……"
+            "label": "「废话少说，一剑斩绝玄骨阴谋，乾藍冰焰归我所有！」",
+            "effectText": "剑心 +2 · 唤醒【银月】· 修为 +160 · 狂暴丹 ×1",
+            "reply": "好凌厉的一剑！玄骨魂飞魄散，乾藍冰焰也已认主。主人且听我感应——西南方『坠魔古渊』正传来令我血脉悸动的古魔气息……"
           }
         ]
       },
-      "v3_intro": {
+      "v5_intro": {
         "title": "古渊魔涌 · 坠魔寻鼎",
         "lines": [
-          "主人，西南方「坠魔古渊」的空间裂缝正在扩张！我能闻到上古血焰魔君的气息……还有，传说中的通天灵宝「虚天鼎」就在古渊深处！",
-          "坠魔谷曾是上古修士与灵界古魔决战之地，凶险远胜虚天殿。不过若能取得虚天鼎镇压气海，更能炼制双倍灵丹，此行势在必行。",
-          "古渊里还残留着太古雷鹏的真羽气息，也许能让主人背后的「风雷翅」更进一步！我会随时在神识里提醒主人闪避魔君杀招。"
+          "主人，西南方「坠魔古渊」的熔岩裂缝正在扩张！那里残留着上古大战坠毁的巨型『古玄舟』残骸，血焰魔君与通天灵宝「虚天鼎」就在裂渊深处！",
+          "坠魔谷曾是上古修士与灵界古魔决战之地，凶险远胜虚天殿。若能破除古渊三道魔印并取得虚天鼎镇压气海，此行势在必行。",
+          "古渊里还残留着太古雷鹏的真羽气息，定能让主人背后的「风雷翅」更进一步！我会随时在神识里提醒主人闪避魔君杀招。"
         ]
       },
-      "v3_climax": {
+      "v5_climax": {
         "title": "虚天镇魔 · 风雷翼鸣",
         "lines": [
-          "不可能……本君乃灵界古魔，怎会败于一介人界修士的雷竹剑阵与虚天鼎之下？！银月，你本是圣祖分魂，竟甘愿追随这凡人？！",
-          "（银月身形微颤，低声叹道）主人……对不起，我确实曾是上古灵界妖族分魂。如今古魔已灭，古渊中的太古雷鹏真羽也已导入你的「风雷翅」……主人若忌惮我，现在便可抹去我这缕器灵。",
-          "（望着背后雷鸣暴涨的风雷双翼与沉静的虚天鼎，韩立沉默片刻……）"
+          "不可能……本君乃灵界古魔，怎会敗于一介人界修士的雷竹剑阵与虚天鼎之下？！银月，你本是圣祖分魂，竟甘愿追随这凡人？！",
+          "（银月身形微顫，低声叹道）主人……对不起，我確实曾是上古灵界妖族分魂。如今古魔已灭，古渊中的太古雷鹏真羽也已汇入你的「风雷翅」……主人若忌憚我，现在便可抹去我这縷器灵。",
+          "（望着背后雷鸣暴涨的风雷双翼与沉静的虚天鼎，韓立沉默片刻……）"
         ],
         "choices": [
           {
             "tag": "谋",
-            "label": "「我以虚天鼎稳固主仆神识禁制；只要你无害我之心，过往既往不咎。」",
-            "effectText": "谨慎 +2 · 【风雷翅】Lv+1 · 护劫灵盾 · 灵石 +65 · 筑基丹 ×1",
-            "reply": "主人果然还是那个步步谨慎的韩立……这样也好，银月心服口服。听！黄枫古阁北侧忽起万剑长鸣，似有大机缘出世！"
+            "label": "「我以虚天鼎稳固主仆神识禁制；只要你无害我之心，過往既往不咎。」",
+            "effectText": "谨慎 +2 · 【风雷翅】Lv+1 · 护劫灵盾 · 灵石 +75 · 筑基丹 ×1",
+            "reply": "主人果然还是那个步步谨慎的韓立……这样也好，银月心服口服。听！黄枫古阁西北忽起万剑长鸣，似有大机缘出世！"
           },
           {
             "tag": "剑",
-            "label": "「前尘既散，何必执着分魂之说？你既与我并肩杀出古渊，便是道友！」",
-            "effectText": "剑心 +2 · 羁绊 +1 · 【风雷翅】Lv+1 · 修为 +180 · 狂暴丹 ×2",
-            "reply": "……谢谢你，韩立。能遇见你这位道友，是银月万载以来最不悔的事。快看北边——「九霄剑冢」的古门正为你的青竹蜂云剑而开！"
+            "label": "「前塵既散，何必执着分魂之说？你既与我并肩杀出古渊，便是道友！」",
+            "effectText": "剑心 +2 · 银月羁絆 +1 · 【风雷翅】Lv+1 · 修为 +190 · 狂暴丹 ×2",
+            "reply": "……谢谢你，韓立。能遇见你这位道友，是银月万载以来最不悔的事。快看西北——「九霄剑冢」的古门正为你的青竹蜂云剑而开！"
           }
         ]
       },
-      "v4_intro": {
+      "v6_intro": {
         "title": "万剑长眠 · 九霄雷考",
         "lines": [
-          "韩立！你竟连虚天鼎都收入囊中，修为一日千里，连为师都快看不透你了！西北方「九霄剑冢」感应到你的剑气，封印已彻底敞开。",
-          "师尊，据古修玉简记载，九霄剑冢由「太古雷蛟」镇守，其内藏有可抵御半数天劫威力的【辟邪神雷珠】。",
-          "不错！元婴以上每一步皆逆天而行。取回辟邪神雷珠，将你的青竹蜂云剑淬至极境，便真正拥有叩开灵界之门的资格！"
+          "韓立！你竟从乱星海重返天南，更将乾藍冰焰与虚天鼎收入囊中，修为一日千里，连为师都快看不透你了！西北方「九霄剑冢」感应到你的剑气，阶梯剑峡已彻底敞开。",
+          "师尊，据古修玉简记载，九霄剑冢顶端由「太古雷蛟」镇守，其内藏有可抵御半数天劫威力的【辟邪神雷珠】。",
+          "不错！元婴以上每一步皆逆天而行。藉风雷翅御云直上剑冢雷坛、取回辟邪神雷珠，便真正拥有叩开灵界之门的资格！"
         ]
       },
-      "v4_climax": {
+      "v6_climax": {
         "title": "辟邪归剑 · 灵界之约",
         "lines": [
           "昂——！九霄真雷竟被你的青竹大庚剑阵反噬吞纳！小辈，辟邪神雷珠既归你手，九重飞升天劫……便看你能否一剑斩开！",
-          "（归返黄枫谷时，南宫婉立于太极灵台光幕之下）乾蓝冰焰、虚天鼎、辟邪神雷珠三宝齐聚……韩立，你离「化神飞升」已仅一步之遥。临登九霄之际，你的道心究竟为何？"
+          "（归返黄枫谷时，南宫婉立于太极灵台光幕之下）乾藍冰焰、虚天鼎、辟邪神雷珠三宝齐聚……韓立，你离「化神飞升」已仅一步之遥。临登九霄之际，你的道心究竟为何？"
         ],
         "choices": [
           {
             "tag": "谋",
-            "label": "「隐锋藏拙，丹药法宝皆备至万全，步步稳健方能踏碎界壁！」",
-            "effectText": "谨慎 +2 · 【青竹蜂云剑】Lv+1 · 护劫灵盾 · 灵石 +90 · 丹药 ×4",
+            "label": "「隐锋藏拙，丹药法宝皆備至万全，步步稳健方能踏碎界壁！」",
+            "effectText": "谨慎 +2 · 【青竹蜂云剑】Lv+1 · 护劫灵盾 · 灵石 +95 · 丹药 ×4",
             "reply": "这便是你一以贯之的凡人大道。无论何时飞升灵界，记得你我太极灵台之约——若你先登灵界，切莫忘了寻我。"
           },
           {
             "tag": "剑",
             "label": "「七十二口青竹剑已成，纵是九重化神天劫，我亦一剑斩破！」",
-            "effectText": "剑心 +2 · 南宫羁绊 +1 · 【青竹蜂云剑】Lv+1 · 修为 +260 · 狂暴丹 ×2",
+            "effectText": "剑心 +2 · 南宫羁絆 +1 · 【青竹蜂云剑】Lv+1 · 修为 +280 · 狂暴丹 ×2",
             "reply": "好一个一剑斩破天劫！有你这句承诺，南宫婉定在灵界等你重逢。去吧，去迎接属于你的化神飞升！"
           }
         ]
       },
-      "v5_intro": {
+      "v7_intro": {
         "title": "天劫临顶 · 破界飞升",
         "lines": [
-          "三界至宝齐聚一身，黄枫谷千年以来，从未出过你这般惊艳的化神种子！去吧韩立，太极灵台灵脉正沸腾，随时可冲破最后一道天劫！",
-          "主人，银月已将月华灵力催至极致；南宫姐姐也在灵台为你护法。待修为圆满按下突破 [B]，咱们便一起闯过九霄雷劫、直入灵界！",
-          "从七玄门一介山村凡人，走到今日叩问九霄……这一战，为恩师、为道侣、更为凡人逆天改命的本心！"
+          "三界至宝齐聚一身，更连乱星海妙音门与鬼灵奇缘都为你护道！黄枫谷千年以来，从未出過你这般惊艳的化神种子！",
+          "主人，银月已将月华灵力催至极致；南宫姐姐与紫灵妹妹也各自遥望九霄为你祝福。待修为圆满按下突破 [B]，咱们便一起闯過九霄雷劫、直入灵界！",
+          "从七玄门一介山村凡人，走過血色禁地、远渡乱星海，直至今日叩问九霄……这一战，为恩师、为故友、为道侣，更为凡人逆天改命的本心！"
         ]
       }
     },
     "slips": [
       {
         "title": "《七玄门・墨居仁残卷》",
-        "location": "竹湖古桥畔",
-        "body": "「神手谷七载学医，方知世间哪有白来仙缘。墨老夺舍一役教会我的第一条铁律：人心险恶甚于妖兽，凡事必留后手。」"
+        "location": "黄枫谷 · 竹湖古桥畔",
+        "body": "「神手谷七载学医，方知世间哪有白来仙缘。墨老夺舍一役教会我的第一条铁律：人心险惡甚于妖兽，凡事必留后手。」"
       },
       {
-        "title": "《掌天瓶・星光绿液考》",
-        "location": "翡翠灵池畔",
-        "body": "「墨绿小瓶夜吸星月精华，七日凝成一滴参天造化露。滴于凡草可催百年灵韵，乃韩立得以伪灵根逆转乾坤的最大隐秘。」"
+        "title": "《掌天瓶・星光綠液考》",
+        "location": "黄枫谷 · 翡翠灵池畔",
+        "body": "「墨綠小瓶夜吸星月精华，七日凝成一滴参天造化露。滴于凡草可催百年灵韻，乃韓立得以伪灵根逆转乾坤的最大隐秘。」"
       },
       {
         "title": "《金雷竹与大庚剑阵》",
-        "location": "黄枫古阁侧",
-        "body": "「取万年金雷竹炼制七十二口青竹蜂云剑，佐以大庚剑阵与青磐魔功，阵成之日万道剑丝化丝成网，同阶魔修莫敢樱锋。」"
+        "location": "黄枫谷 · 黄枫古阁侧",
+        "body": "「取万年金雷竹炼制七十二口青竹蜂云剑，佐以大庚剑阵与青磐魔功，阵成之日万道剑丝化丝成网，同阶魔修莫敢撄锋。」"
       },
       {
         "title": "《掩月霓裳・素女轮回》",
-        "location": "太极灵林间",
-        "body": "「血色禁地共抗墨蛟，一缕素女轮回气牵起百年红线。任凭乱星海风浪翻涌，唯独掩月那抹月色始终留在心底。」"
+        "location": "黄枫谷 · 太极灵林间",
+        "body": "「血色禁地共抗墨蛟，一縷素女轮回气牵起百年红線。任凭乱星海风浪翻涌，唯独掩月那抹月色始终留在心底。」"
       },
       {
         "title": "《太古雷鹏・风雷翅遗羽》",
-        "location": "悬空仙山东峰",
-        "body": "「取天鹏真羽与辟邪金雷淬骨，左翼引九霄电弧、右翼卷苍穹罡风；展开之时化作雷遁瞬闪，元婴老怪亦难追其影。」"
+        "location": "悬空仙山 · 东峰",
+        "body": "「取天鹏真羽与辟邪金雷淬骨，左翼引九霄电弧、右翼卷蒼穹罡风；展开之时化作雷遁瞬闪，元婴老怪亦难追其影。」"
       },
       {
-        "title": "《虚天殿・乾蓝冰焰录》",
-        "location": "悬空仙山西峰",
-        "body": "「乱星海三百年一开虚天殿，正魔齐聚勾心斗角。乾蓝冰焰冷冽刺骨，可冻元婴、碎法宝，唯深谋远虑者方得全身而退。」"
+        "title": "《虚天殿・乾藍冰焰录》",
+        "location": "悬空仙山 · 西峰",
+        "body": "「乱星海三百年一开虚天殿，正魔齐聚勾心斗角。乾藍冰焰冷冽刺骨，可冻元婴、碎法宝，唯深谋远慮者方得全身而退。」"
       },
       {
         "title": "《坠魔谷・灵界古魔纪》",
-        "location": "悬空仙山北峰",
-        "body": "「上古一役灵界古魔撕裂苍穹，先贤以虚天鼎镇封魔渊。残魂化作银发灵狐沉眠古宝，静候有缘人重续前缘。」"
+        "location": "悬空仙山 · 北峰",
+        "body": "「上古一役灵界古魔撕裂蒼穹，先贤以虚天鼎镇封魔渊。残魂化作银发灵狐沉眠古宝，静候有缘人重续前缘。」"
       },
       {
         "title": "《空间节点・飞升灵界卷》",
-        "location": "悬空仙山主峰",
+        "location": "悬空仙山 · 云巅主峰",
         "body": "「化神非是终点，而是跳出人界樊笼之始。唯有集齐护劫秘宝、凝练无瑕道心，方能在虚空乱流中安渡飞升之门。」"
+      },
+      {
+        "title": "《厉飞雨・抽髓刀谱》",
+        "location": "黄枫谷南 · 七玄旧谷",
+        "body": "「凡人寿元不過百载，厉飞雨以命搏武换来快意恩仇。韓立立碑为记，自此星海天南凡遇险事，皆报『厉飞雨』之名。」"
+      },
+      {
+        "title": "《上古跨界传送阵图》",
+        "location": "黄枫谷北 · 古代传送遗迹",
+        "body": "「太古修士曾以此阵横跨百万里汪洋直达乱星海。需以高阶灵石与神识校准星位，方能于空间乱流中全身而渡。」"
+      },
+      {
+        "title": "《大衍决・神识分神篇》",
+        "location": "悬空仙山 · 雾岚南峰",
+        "body": "「大衍神君毕生心血所着，修至高层可分神控傀、同御百剑，乃是韓立能同时操纵七十二口青竹剑与曲魂之根本。」"
+      },
+      {
+        "title": "《辟邪神雷・降魔真解》",
+        "location": "悬空仙山 · 枫霄北峰",
+        "body": "「万年金雷竹孕育之辟邪神雷乃天地至刚至阳之力，专克阴鬼血焰与域外古魔，亦是韓立立足灵界的立身之本。」"
+      },
+      {
+        "title": "《天星双圣・元磁神山志》",
+        "location": "乱星海 · 天星圣城",
+        "body": "「星宫两位大修士凭元磁神山镇压乱星海千年，正魔两道表面臣服，实则在逆星盟推波助澜下暗流洶涌。」"
+      },
+      {
+        "title": "《鬼雾阴冥・还魂古诀》",
+        "location": "乱星海 · 东鬼灵礁",
+        "body": "「元瑶历尽千辛求得的秘传古法，于阴冥绝地借还魂圣水重塑灵躯，却意外撞破六道极圣与古魔的惊天布局。」"
+      },
+      {
+        "title": "《玄阴经・天都屍火考》",
+        "location": "乱星海 · 西落星礁",
+        "body": "「极阴老怪与玄骨师徒反目之根源。天都屍火雖阴毒霸道，然遇韓立金雷竹辟邪神雷与乾藍冰焰，终究棋差一着。」"
+      },
+      {
+        "title": "《魁星海图・碧灵岛秘录》",
+        "location": "乱星海 · 魁星港古船",
+        "body": "「韓立初抵乱星海于魁星岛闭关甲子、凝结金丹。昔日凡人小子，自此正式躋身星海高阶修士之列！」"
+      }
+    ],
+    "steles": [
+      {
+        "seal": "源",
+        "title": "《黄枫祖师灵脉碑》",
+        "region": "太极灵台",
+        "text": "「黄枫谷立于太极阴阳地脉之上。在此盘坐吐纳可享二倍半灵气涌动，凡我门下弟子破境渡劫，皆宜归此灵台借地脉护持。」"
+      },
+      {
+        "seal": "药",
+        "title": "《百草阁灵植碑》",
+        "region": "千年灵草谷",
+        "text": "「血禁南谷灵雾长年不散，千年黄精与紫猴花层出不穷。若以神秘掌天小瓶灵液催熟，更能得双倍纯粹修为。」"
+      },
+      {
+        "seal": "煞",
+        "title": "《血色禁地古誓碑》",
+        "region": "血色禁地",
+        "text": "「天南七派每六十载共启血色禁地，门人入内采药炼筑基丹。然西方血煞谷盘踞太古墨蛟，非筑基神通或合击剑阵切莫轻闯！」"
+      },
+      {
+        "seal": "友",
+        "title": "《七玄旧谷・厉飞雨故碑》",
+        "region": "七玄旧谷",
+        "text": "「『七玄门厉飞雨之墓——生死相託，名传仙途。』碑文犹新，旁置一柄斑驳长刀，见证凡人小子踏出山村的第一步。」"
+      },
+      {
+        "seal": "星",
+        "title": "《上古跨界古阵残碑》",
+        "region": "古代传送遗迹",
+        "text": "「『星海万里，一念横渡。』此乃上古修士遗留之超远距空间传送阵。触阵而入，便可跨越无尽海域直抵『乱星海・天星城』！」"
+      },
+      {
+        "seal": "霄",
+        "title": "《天鹏御风试炼碑》",
+        "region": "悬空仙山",
+        "text": "「七座浮空仙峰之间悬有七道『青金御风灵环』。展风雷翅尽数穿行者，将获太古天鹏御风加护，飞遁如电！」"
+      },
+      {
+        "seal": "圣",
+        "title": "《天星圣城・星宫敕碑》",
+        "region": "天星圣城",
+        "text": "「天星城聳立乱星海核心，星玉长堤四通八达，南接魁星港、东连鬼灵礁、西望落星礁、北镇虚天海门，乃外海修仙第一盛地。」"
+      },
+      {
+        "seal": "鬼",
+        "title": "《东鬼灵礁・阴冥古碑》",
+        "region": "东鬼灵礁",
+        "text": "「海潮退去时常闻阴冥鬼语，相传此礁之下暗通上古鬼雾。唯有心志坚定与怀怀辟邪真雷者，方能窥得阴冥破势之秘。」"
+      },
+      {
+        "seal": "魔",
+        "title": "《西落星礁・逆星盟战碑》",
+        "region": "西落星礁",
+        "text": "「极阴岛与六道魔修常于此礁议事夺宝，星陨礁石间残留天都屍火灼痕。外来剑修踏足此地，务必提防魔頭暗算！」"
+      },
+      {
+        "seal": "虚",
+        "title": "《北虚天海门・三百年封碑》",
+        "region": "北虚天海门",
+        "text": "「『三百年一现，虚天殿重开；乾藍藏寒髓，九曲锁灵鼎。』无数元婴老怪毕生执念，皆葬身于此门之后的冰火绝境。」"
+      },
+      {
+        "seal": "寒",
+        "title": "《虚天冰殿・冰火阵眼碑》",
+        "region": "虚天冰殿",
+        "text": "「冰殿深处布有三座上古『阵眼封印』。先行击碎或解印全部三座阵眼，将大幅削弱玄骨寒骊的乾藍护盾并引动灵脉回气！」"
+      },
+      {
+        "seal": "剑",
+        "title": "《九霄剑冢・万剑归宗碑》",
+        "region": "九霄剑冢",
+        "text": "「昔年万名剑修飞升前埋剑于此，阶梯剑峡直插云霄雷坛。唯有破除三道剑阵封印并接下九霄神雷者，方配承接辟邪神雷珠！」"
       }
     ],
     "whispers": {
-      "enter_frost": "寒气刺骨……主人小心，此处便是「虚天冰殿」，玄骨老怪的乾蓝冰焰就在北方高台！",
-      "enter_abyss": "古渊魔气好重！虚天鼎与血焰魔君皆在此地，善用风雷瞬闪 [Shift] 避开火陨阵！",
-      "enter_tomb": "万剑齐鸣……这便是九霄剑冢。青竹蜂云剑正与辟邪神雷共鸣，来吧！",
+      "enter_frost": "寒气刺骨……主人小心，此处便是「虚天冰殿」！先破三座『阵眼封印』再战北方高台的玄骨寒骊！",
+      "enter_abyss": "古渊魔气好重！沿失落古玄舟甲板破除三座魔印，善用风雷瞬闪 [Shift] 避开血焰火陨阵！",
+      "enter_tomb": "万剑齐鸣……这便是九霄剑冢阶梯剑峡。借风雷气流跃上雷坛，青竹蜂云剑正与辟邪神雷共鸣！",
       "boss_awaken_1": "嘶——！小小黄枫谷炼气弟子，也敢踏足本王的血色禁地？成为我血煞养分吧！",
-      "boss_awaken_2": "桀桀桀……又来一个贪图虚天至宝的后辈！且试试本座的乾蓝冰煞！",
-      "boss_awaken_3": "哈哈哈哈！人界蝼蚁竟敢闯入坠魔古渊，正好以你元神祭我血焰魔火！",
+      "boss_awaken_2": "桀桀桀……又来一个贪图虚天至宝的后辈！且试试本座的乾藍冰煞！",
+      "boss_awaken_3": "哈哈哈哈！人界螻蚁竟敢闯入坠魔古渊，正好以你元神祭我血焰魔火！",
       "boss_awaken_4": "昂——！欲取辟邪神雷珠者，先接下本尊九霄真雷三千道！",
-      "boss_phase2_1": "可恶！竟能伤我墨鳞——血禁妖域，给我彻底狂暴吧！",
-      "boss_phase2_2": "小辈逼我至此！乾蓝冰焰・万里冰封，冻碎你的元神！",
+      "boss_phase2_1": "可惡！竟能伤我墨鱗——血禁妖域，给我彻底狂暴吧！",
+      "boss_phase2_2": "小辈逼我至此！乾藍冰焰・万里冰封，冻碎你的元神！",
       "boss_phase2_3": "古魔真身觉醒！坠魔火陨降世，看你这凡人往哪里逃！",
       "boss_phase2_4": "好强的剑意！那便让太古真雷彻底降临，试你化神道心！",
-      "boss_slain_1": "墨蛟王终于伏诛！这颗太古妖丹煞气醇厚，收好莫要浪费。",
-      "boss_slain_2": "乾蓝冰焰到手了！玄骨再也兴不起风浪，咱们可从南门归返黄枫谷。",
+      "boss_slain_1": "墨蛟王终于伏誅！这颗太古妖丹煞气醇厚，收好莫要浪费。",
+      "boss_slain_2": "乾藍冰焰到手了！玄骨再也兴不起风浪，咱们可从南门归返或传送。",
       "boss_slain_3": "虚天鼎镇压魔渊！古魔已灭，炼丹与护体威能皆已大涨！",
-      "boss_slain_4": "辟邪神雷珠归位！九霄天劫之下，我已有五成以上把握全身而退。",
-      "realm_foundation": "好！成功跨过筑基天劫！从今日起御剑破空，才算真正踏入仙途！",
-      "realm_core": "韩道友竟已凝结金丹！这般破境速度，放眼整个天南也是凤毛麟角。",
-      "realm_nascent": "元婴成矣！主人如今已是天南顶尖大修士，化神飞升指日可待！",
-      "tribulation_start": "天威压顶！主人快看地面紫色雷环，施展神行步 [Shift] 或打开金光护体 [4]！",
-      "first_wings": "这对左雷右风的雷鹏羽翼好生威风！施展神行步即可触发雷遁瞬闪！",
+      "boss_slain_4": "辟邪神雷珠归位！九霄天劫之下，我已有七成把握全身而退。",
+      "realm_foundation": "好！成功跨過筑基天劫！从今日起御剑破空，才算真正踏入仙途！",
+      "realm_core": "韓道友竟已凝结金丹！这般破境速度，放眼天南与乱星海也是凤毛麟角。",
+      "realm_nascent": "元婴成矣！主人如今已是名动两界的元婴大修士，化神飞升指日可待！",
+      "tribulation_start": "天威压顶！主人快看地面紫色雷环，施展神行步 [Shift] 或开启金光护体 [4]！",
+      "first_wings": "这对左雷右风的雷鹏羽翼好生威风！穿行悬空七峰风环还能解锁天鹏极速！",
       "first_array": "大庚剑阵，起！七十二道青竹剑丝，困敌于无形！",
-      "first_thunder": "辟邪神雷专克天下阴魔邪煞，接我一击九霄神雷！"
+      "first_thunder": "辟邪神雷专克天下阴魔邪煞，接我一击九霄神雷！",
+      "enter_starry_sea": "星海蒼茫，欢迎莅临「乱星海・天星城」！我在中心星光广场候君，东西两礁亦各藏奇缘与杀机。",
+      "boss_awaken_5": "哼！原来你就是坏我妙音门好事的韓立！且接本少主一记『六极真魔功』！",
+      "boss_awaken_6": "桀桀桀！小辈竟敢与老夫翻脸？看我『天都屍火』将你连人带剑炼成飞灰！",
+      "boss_phase2_5": "不可能！我的紫罗极火竟压不住你？六极魔域——全面爆发！",
+      "boss_phase2_6": "好个阴险小子！玄阴魔阵起——老夫今日必抽你元神炼屍！",
+      "boss_slain_5": "温天仁敗走星海！韓兄此战扬名天星城，紫灵先行谢過大恩！",
+      "boss_slain_6": "极阴老怪的天都屍火也不過如此！这枚极阴寒玉护符，便归我韓立笑纳了。",
+      "sky_trial_done": "七道悬空御风灵环尽数贯穿！太古天鹏极速已融入风雷翅，飞行更胜流光！"
     },
     "endings": {
       "immortal_duo": {
@@ -1238,21 +1877,35 @@ export default {
         "daoTitle": "太虚青竹真君",
         "headline": "仙侣同途 · 道心双飞",
         "couplet": "「凡人一步一印证大道，不负青竹不负卿。」",
-        "desc": "你集齐乾蓝冰焰、虚天鼎与辟邪神雷珠三界至宝，道心圆融而不失凡人本色。九霄飞升天光降下之际，青竹蜂云剑护道、风雷双翼破界，南宫婉立誓灵界相逢，银月随伴身侧，共赴万载长生之约！"
+        "desc": "你集齐乾藍冰焰、虚天鼎与辟邪神雷珠三界至宝，道心圆融而不失凡人本色。九霄飞升天光降下之际，青竹蜂云剑护道、风雷双翼破界，南宫婉立誓灵界相逢，银月随伴身侧，共赴万载长生之约！"
       },
       "cautious_master": {
         "seal": "飞升结局 · 谨慎老魔",
-        "daoTitle": "天南韩老魔",
-        "headline": "韩老魔 · 步步为营",
+        "daoTitle": "天南韓老魔",
+        "headline": "韓老魔 · 步步为营",
         "couplet": "「无利不起早，出手必绝杀；笑看群雄争锋，唯我笑到飞升。」",
-        "desc": "从七玄门到黄枫血禁，再从虚天冰殿到坠魔古渊，你始终谨守凡人本心、谋定而后动。暗藏七十二口青竹蜂云剑、掌天瓶与虚天鼎，在无数强敌惊愕目光中从容渡劫，低调踏碎空间节点飞升灵界！"
+        "desc": "从七玄门到黄枫血禁，再从乱星海到坠魔古渊，你始终谨守凡人本心、谋定而后动。暗藏七十二口青竹蜂云剑、掌天瓶与虚天鼎，在无数强敌惊愕目光中从容渡劫，低调踏碎空间节点飞升灵界！"
       },
       "sword_sovereign": {
         "seal": "飞升结局 · 剑破虚空",
         "daoTitle": "九霄青竹剑尊",
         "headline": "青竹剑尊 · 一剑破空",
         "couplet": "「七十二口青竹划破九霄，一剑斩断人界樊笼！」",
-        "desc": "你以无上剑意横扫血色禁地与三大上古秘境，直面玄骨、血焰古魔与太古雷蛟毫无退意。化神大劫降临之日，大庚剑阵引辟邪神雷反劈苍穹，剑气威震天南百宗，傲然踏破虚空飞升灵界！"
+        "desc": "你以无上剑意横扫血色禁地、乱星海与三大上古秘境，直面温天仁、玄骨、血焰古魔与太古雷蛟毫无退意。化神大劫降临之日，大庚剑阵引辟邪神雷反劈蒼穹，剑气威震两界百宗，傲然踏破虚空飞升灵界！"
+      },
+      "true_ascension": {
+        "seal": "隐藏真结局 · 灵界双仙",
+        "daoTitle": "太虚青竹道祖",
+        "headline": "灵界双仙 · 凡人证道",
+        "couplet": "「七玄山村起微末，天南星海共长生；不负青竹不负卿！」",
+        "desc": "你遍历天南黄枫与乱星海五岛，集齐三界至宝、了却厉飞雨故约与群芳心愿，道心澄明无瑕！九霄飞升金桥贯通天地之际，南宫婉白衣踏月并肩而立，银月天狼开道，紫灵与元瑶于星海遥举清酒相送——凡人修仙，终证无上大道！"
+      },
+      "starry_sovereign": {
+        "seal": "星海结局 · 妙音同游",
+        "daoTitle": "天星青竹巨擘",
+        "headline": "星海巨擘 · 妙音同游",
+        "couplet": "「横渡乱星压六道，紫雾青竹共飞升。」",
+        "desc": "你以『厉飞雨』之名崛起乱星海，力挫温天仁、算尽极阴与玄骨，并与紫灵仙子结成莫逆知己。化神破界之日，天星城百万修士仰望青金剑光撕裂蒼穹，从此星海千载流传青竹道祖与妙音仙子的绝世传说！"
       }
     }
   }

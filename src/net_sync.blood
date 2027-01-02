@@ -1,0 +1,192 @@
+namespace fanren
+
+// P2P Multiplayer Duel & Co-op State Synchronization
+
+/// Starts (or restarts) a P2P Battle round:
+/// - `is_pvp != 0`: enters Tiannan PvP Duel Arena with equalized Realm 5 (Core Formation, 14 swords, 600 HP) & 3s countdown!
+/// - `is_pvp == 0`: configures Co-op P2P mode sharing enemies & bosses across Overworld / Dungeons.
+pub fn pvp_start_round(mut w: World, is_host: u32, is_pvp: u32) {
+    w.remote.connected = 1
+    w.remote.pvp_mode = if is_pvp != 0 { 1 } else { 0 }
+    w.pvp_out_dmg = 0.0
+    w.pvp_out_fx = 0
+    w.coop_out_idx = -1
+    w.coop_out_dmg = 0.0
+    if is_pvp == 0 {
+        w.remote.match_state = MATCH_IDLE
+        w.remote.match_timer = 0.0
+        w.remote.alive = 1
+        if w.zone == ZONE_PVP_ARENA {
+            enter_zone(mut w, ZONE_OVERWORLD)
+        }
+        return
+    }
+
+    enter_zone(mut w, ZONE_PVP_ARENA)
+    // Equalized competitive Xianxia duel stats (Core Formation I: 14 flying swords, full skill kit!)
+    if w.player.realm < 5 {
+        w.player.realm = 5
+        w.player.xp = 0.0
+        w.player.xp_need = realm_xp_need(5)
+    }
+    w.player.max_hp = 600.0f32
+    w.player.hp = 600.0f32
+    w.player.max_qi = 320.0f32
+    w.player.qi = 320.0f32
+    w.player.bottle_charge = 100.0f32
+    w.player.attack_cd = 0.0
+    w.player.array_cd = 0.0
+    w.player.thunder_cd = 0.0
+    w.player.bottle_cd = 0.0
+    w.player.shield_cd = 0.0
+    w.player.shield_timer = 0.0
+    w.player.dash_cd = 0.0
+    w.player.invuln_timer = 0.0
+    w.player.combo = 0
+    w.state = STATE_PLAYING
+
+    // Host spawns South facing North; Guest spawns North facing South!
+    let sz = if is_host != 0 { 15.5f32 } else { -15.5f32 }
+    let pyaw = if is_host != 0 { PI } else { 0.0f32 }
+    let cyaw = if is_host != 0 { 0.0f32 } else { PI }
+    w.player.x = 0.0
+    w.player.y = DUNGEON_FLOOR_Y
+    w.player.z = sz
+    w.player.yaw = pyaw
+    w.cam.yaw = cyaw
+    w.cam.pitch = 0.25
+    w.cam.dist = 17.6
+    w.cam.cur_x = 0.0
+    w.cam.cur_y = DUNGEON_FLOOR_Y + 7.8f32
+    w.cam.cur_z = sz + (if is_host != 0 { 16.0f32 } else { -16.0f32 })
+    w.cam.look_x = 0.0
+    w.cam.look_y = DUNGEON_FLOOR_Y + 2.95f32
+    w.cam.look_z = sz + (if is_host != 0 { -1.5f32 } else { 1.5f32 })
+
+    for i in 0..MAX_SWORDS {
+        w.swords[i].x = w.player.x
+        w.swords[i].y = w.player.y + 1.8f32
+        w.swords[i].z = w.player.z
+        w.swords[i].state = SWORD_ORBIT
+        w.swords[i].target_idx = -1
+    }
+
+    w.remote.zone = ZONE_PVP_ARENA
+    w.remote.alive = 1
+    w.remote.hp = 600.0
+    w.remote.max_hp = 600.0
+    w.remote.qi = 320.0
+    w.remote.max_qi = 320.0
+    w.remote.x = 0.0
+    w.remote.y = DUNGEON_FLOOR_Y
+    w.remote.z = -sz
+    w.remote.yaw = if is_host != 0 { 0.0f32 } else { PI }
+    w.remote.match_state = MATCH_COUNTDOWN
+    w.remote.match_timer = 3.0f32
+}
+
+/// Applies an incoming P2P attack from the connected rival truthfully (honoring local dash i-frames & Vajra Shield!).
+pub fn pvp_apply_hit(mut w: World, dmg: f32, fx_kind: u32, fx_x: f32, fx_z: f32) -> f32 {
+    if fx_kind == 2 {
+        let ty = zone_surface_height(w.zone, fx_x, fx_z)
+        spawn_bolt(mut w, 0, fx_x, ty, fx_z, 26.0, 0.48)
+        spawn_burst(mut w, 16, 1, fx_x, ty + 1.4f32, fx_z, 10.5, 1.0, 0.88, 0.34, 0.34, 0.55)
+        w.sfx_mask |= SFX_THUNDER
+    }
+    if w.remote.pvp_mode == 0 || w.remote.match_state != MATCH_FIGHT {
+        return w.player.hp
+    }
+    if w.player.invuln_timer > 0.0f32 {
+        // Clean Wind-Shadow Dash dodge!
+        spawn_burst(mut w, 8, 1, w.player.x, w.player.y + 1.2f32, w.player.z, 6.0, 0.35, 0.98, 1.0, 0.24, 0.35)
+        return w.player.hp
+    }
+    let actual = if w.player.shield_timer > 0.0f32 { dmg * 0.30f32 } else { dmg }
+    w.player.hp = clampf(w.player.hp - actual, 0.0, w.player.max_hp)
+    w.player.hit_flash = 0.28
+    w.cam.shake = clampf(w.cam.shake + 0.35f32, 0.0, 1.0)
+    w.sfx_mask |= SFX_HURT
+    spawn_burst(
+        mut w, 12, 0, w.player.x, w.player.y + 1.25f32, w.player.z, 6.5,
+        if fx_kind == 1 { 1.0f32 } else { 0.98f32 },
+        if fx_kind == 1 { 0.86f32 } else { 0.24f32 },
+        if fx_kind == 1 { 0.32f32 } else { 0.44f32 },
+        0.28, 0.45,
+    )
+    if w.player.hp <= 0.0f32 {
+        w.player.hp = 0.0
+        w.remote.match_state = MATCH_REMOTE_WIN
+        w.remote.score_remote += 1
+        w.cam.shake = 0.88
+        w.sfx_mask |= SFX_BREAKTHROUGH
+        set_notice(mut w, NOTICE_PVP_LOSE, w.remote.score_remote)
+        spawn_burst(mut w, 30, 0, w.player.x, w.player.y + 1.3f32, w.player.z, 10.0, 1.0, 0.24, 0.32, 0.36, 0.9)
+    }
+    w.player.hp
+}
+
+/// Records local player victory when the rival sends a reliable KO packet!
+pub fn pvp_record_local_win(mut w: World) {
+    if w.remote.pvp_mode == 0 || w.remote.match_state == MATCH_LOCAL_WIN { return }
+    w.remote.match_state = MATCH_LOCAL_WIN
+    w.remote.alive = 0
+    w.remote.hp = 0.0
+    w.remote.score_local += 1
+    w.player.score += 600
+    w.cam.shake = 0.72
+    w.sfx_mask |= SFX_DUNGEON_CLEAR
+    set_notice(mut w, NOTICE_PVP_WIN, w.remote.score_local)
+    spawn_burst(mut w, 34, 0, w.remote.x, w.remote.y + 1.4f32, w.remote.z, 11.5, 1.0, 0.88, 0.32, 0.38, 1.05)
+}
+
+/// Updates interpolated remote peer state from the WebRTC P2P DataChannel (25 floats).
+pub fn net_set_remote(mut w: World, data: [f32]) {
+    if data.len() < 25 { return }
+    w.remote.connected = if data[0] > 0.5f32 { 1 } else { 0 }
+    w.remote.pvp_mode = if data[1] > 0.5f32 { 1 } else { 0 }
+    w.remote.alive = if data[2] > 0.5f32 { 1 } else { 0 }
+    w.remote.zone = data[3].to_u32()
+    w.remote.x = data[4]
+    w.remote.y = data[5]
+    w.remote.z = data[6]
+    w.remote.vx = data[7]
+    w.remote.vz = data[8]
+    w.remote.yaw = data[9]
+    w.remote.hp = data[10]
+    w.remote.max_hp = if data[11] > 1.0f32 { data[11] } else { 600.0f32 }
+    w.remote.qi = data[12]
+    w.remote.max_qi = if data[13] > 1.0f32 { data[13] } else { 320.0f32 }
+    w.remote.realm = data[14].to_u32()
+    w.remote.flying = if data[15] > 0.5f32 { 1 } else { 0 }
+    w.remote.meditating = if data[16] > 0.5f32 { 1 } else { 0 }
+    w.remote.shield_timer = data[17]
+    w.remote.array_active = if data[18] > 0.5f32 { 1 } else { 0 }
+    w.remote.array_x = data[19]
+    w.remote.array_y = data[20]
+    w.remote.array_z = data[21]
+    w.remote.attack_cd = data[22]
+    w.remote.hit_flash = data[23]
+    w.remote.walk_phase = data[24]
+    if w.remote.connected == 0 {
+        w.remote.match_state = MATCH_IDLE
+        w.remote.score_local = 0
+        w.remote.score_remote = 0
+    }
+}
+
+/// Consumes pending outgoing P2P combat damage & Co-op enemy damage into `out[0..6]`.
+pub fn pvp_consume_out(mut w: World, mut out: [f32]) -> u32 {
+    if out.len() < 6 { return 0u32 }
+    let has = w.pvp_out_dmg > 0.01f32 || w.coop_out_dmg > 0.01f32
+    out[0] = w.pvp_out_dmg
+    out[1] = w.pvp_out_fx.to_f32()
+    out[2] = w.pvp_out_x
+    out[3] = w.pvp_out_z
+    out[4] = w.coop_out_idx.to_f32()
+    out[5] = w.coop_out_dmg
+    w.pvp_out_dmg = 0.0
+    w.pvp_out_fx = 0
+    w.coop_out_idx = -1
+    w.coop_out_dmg = 0.0
+    if has { 1u32 } else { 0u32 }
+}

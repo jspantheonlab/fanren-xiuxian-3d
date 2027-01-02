@@ -1,0 +1,460 @@
+namespace fanren
+
+// Enemy AI, Danger Zones, Projectiles & Particle/Bolt Physics
+
+pub fn spawn_enemy_proj(mut w: World, kind: u32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, dmg: f32, rad: f32) {
+    for i in 0..MAX_PROJS {
+        if w.projs[i].active == 0 {
+            w.projs[i] = Projectile {
+                active: 1, friendly: 0, kind, x, y, z, vx, vy, vz, damage: dmg, radius: rad, life: 4.0,
+            }
+            return
+        }
+    }
+}
+
+/// Advances boss telegraphed ground AoE warning rings and triggers Frost Nova / Meteor / Thunder detonations!
+pub fn step_danger_zones(mut w: World, dt: f32) {
+    for i in 0..MAX_DANGER_ZONES {
+        if w.danger_zones[i].active == 0 { continue }
+        w.danger_zones[i].timer -= dt
+        if w.danger_zones[i].timer <= 0.0f32 {
+            let dz = w.danger_zones[i]
+            w.danger_zones[i].active = 0
+            let dk = dz.kind.to_u32()
+            if dk == DZ_FROST_NOVA {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_THUNDER, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.42f32, 13.5, 0.62)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_THUNDER, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, dz.radius * 1.15f32, 0.52)
+                spawn_burst(mut w, 24, 1, dz.x, dz.y + 1.4f32, dz.z, 10.5, 0.44, 0.94, 1.0, 0.36, 0.65)
+                w.sfx_mask |= SFX_ARRAY
+            } else if dk == DZ_METEOR {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_CRIMSON, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.48f32, 16.0, 0.65)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CRIMSON, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, dz.radius * 1.2f32, 0.58)
+                spawn_burst(mut w, 28, 0, dz.x, dz.y + 1.6f32, dz.z, 12.0, 1.0, 0.30, 0.18, 0.40, 0.72)
+                w.sfx_mask |= SFX_THUNDER
+            } else {
+                spawn_bolt(mut w, 0, dz.x, dz.y, dz.z, 30.0, 0.56)
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.38f32, 18.0, 0.58)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, dz.radius * 1.15f32, 0.54)
+                spawn_burst(mut w, 24, 1, dz.x, dz.y + 1.5f32, dz.z, 11.5, 1.0, 0.88, 0.34, 0.36, 0.62)
+                w.sfx_mask |= SFX_THUNDER
+            }
+            w.cam.shake = clampf(w.cam.shake + 0.34f32, 0.0, 1.0)
+            let d = v3_dist_xz(w.player.x, w.player.z, dz.x, dz.z)
+            if d < dz.radius && (w.player.y - dz.y).abs() < 4.5f32 {
+                damage_player_from(mut w, dz.damage, -1, true)
+            }
+        }
+    }
+}
+
+/// Steps all enemies, including the flying Ink-Blood Dragon Sovereign Boss (墨蛟王)!
+pub fn step_enemies(mut w: World, dt: f32) {
+    let px = w.player.x
+    let py = w.player.y
+    let pz = w.player.z
+
+    for i in 0..MAX_ENEMIES {
+        let kind = w.enemies[i].kind.to_u32()
+        if kind == ENEMY_NONE { continue }
+        if w.enemies[i].alive == 0 {
+            if w.zone != ZONE_OVERWORLD && w.zone != ZONE_STARRY_SEA { continue }
+            w.enemies[i].respawn_timer -= dt
+            if w.enemies[i].respawn_timer <= 0.0f32 {
+                let tier_scale = 1.0f32 + w.enemies[i].tier.to_f32() * 0.45f32
+                let base_hp = if kind == ENEMY_DRAGON_BOSS {
+                    920.0f32 * tier_scale
+                } else if kind == ENEMY_BOSS_WEN {
+                    1080.0f32 * tier_scale
+                } else if kind == ENEMY_BOSS_JIYIN {
+                    1320.0f32 * tier_scale
+                } else if kind == ENEMY_BLOOD_CULT {
+                    115.0f32 + w.player.realm.to_f32() * 26.0f32
+                } else {
+                    90.0f32 + w.player.realm.to_f32() * 22.0f32
+                }
+                w.enemies[i].alive = 1
+                w.enemies[i].hp = base_hp
+                w.enemies[i].max_hp = base_hp
+                w.enemies[i].x = w.enemies[i].home_x
+                w.enemies[i].z = w.enemies[i].home_z
+                w.enemies[i].y = if kind == ENEMY_DRAGON_BOSS {
+                    BLOOD_RIDGE_Y + 5.2f32
+                } else {
+                    zone_surface_height(w.zone, w.enemies[i].home_x, w.enemies[i].home_z)
+                }
+                w.enemies[i].vx = 0.0
+                w.enemies[i].vz = 0.0
+                w.enemies[i].hit_flash = 0.0
+                w.enemies[i].atk_state = ATK_IDLE
+                w.enemies[i].atk_cd = 1.2f32
+                w.enemies[i].walk_phase = 0.0
+                w.enemy_frost[i] = 0.0
+                if kind == ENEMY_DRAGON_BOSS {
+                    w.boss_phase = 1
+                    w.boss_special_cd = 3.2
+                }
+            }
+            continue
+        }
+
+        w.enemies[i].phase += dt
+        if w.enemy_frost[i] > 0.0f32 {
+            w.enemy_frost[i] = clampf(w.enemy_frost[i] - dt, 0.0, 10.0)
+        }
+        // Stagger / Posture Break Recovery & Passive Posture Decay
+        if w.enemy_stagger[i] > 0.0f32 {
+            w.enemy_stagger[i] = clampf(w.enemy_stagger[i] - dt, 0.0, 10.0)
+            w.enemies[i].vx *= clampf(1.0f32 - dt * 8.0f32, 0.0, 1.0)
+            w.enemies[i].vz *= clampf(1.0f32 - dt * 8.0f32, 0.0, 1.0)
+            if w.enemy_stagger[i] <= 0.0f32 {
+                w.enemy_posture[i] = 0.0
+            }
+            continue
+        }
+        if w.enemy_posture_delay[i] > 0.0f32 {
+            w.enemy_posture_delay[i] = clampf(w.enemy_posture_delay[i] - dt, 0.0, 10.0)
+        } else if w.enemy_posture[i] > 0.0f32 {
+            w.enemy_posture[i] = clampf(w.enemy_posture[i] - dt * 14.0f32, 0.0, w.enemy_max_posture[i])
+        }
+        if w.enemies[i].hit_flash > 0.0f32 {
+            w.enemies[i].hit_flash = clampf(w.enemies[i].hit_flash - dt, 0.0, 1.0)
+        }
+        let (atk_wind, atk_cd_base, atk_follow) = enemy_atk_timing(kind)
+        let ng_spd = clampf(1.0f32 - w.ng_plus_cycle.to_f32() * 0.10f32, 0.65, 1.0)
+        let atk_cd_full = (if is_boss_kind(kind) && w.boss_phase >= 2 { atk_cd_base * 0.74f32 } else { atk_cd_base }) * ng_spd
+        if w.enemies[i].atk_cd > 0.0f32 {
+            w.enemies[i].atk_cd -= dt
+        }
+        if w.enemies[i].atk_state == ATK_FOLLOW && (atk_cd_full - w.enemies[i].atk_cd) >= atk_follow {
+            w.enemies[i].atk_state = ATK_IDLE
+            w.enemy_unblockable[i] = 0
+        }
+
+        let dx = px - w.enemies[i].x
+        let dy = (py + 1.2f32) - w.enemies[i].y
+        let dz = pz - w.enemies[i].z
+        let dist_xz = std.f32.sqrt(dx * dx + dz * dz)
+
+        if kind == ENEMY_DRAGON_BOSS || kind == ENEMY_BOSS_THUNDER {
+            step_boss_dragon(mut w, i, kind, dt, atk_wind, atk_cd_full, dx, dy, dz, dist_xz)
+            continue
+        }
+
+        if kind == ENEMY_BOSS_FROST || kind == ENEMY_BOSS_ABYSS || kind == ENEMY_BOSS_WEN || kind == ENEMY_BOSS_JIYIN {
+            step_boss_humanoid(mut w, i, kind, dt, atk_wind, atk_cd_full, dx, dy, dz, dist_xz)
+            continue
+        }
+
+        // Standard valley & forbidden-ground enemies (wider engagement in enlarged 60m dungeons!)
+        let aggro_r = if w.zone != ZONE_OVERWORLD {
+            42.0f32
+        } else if kind == ENEMY_BLOOD_CULT {
+            26.0f32
+        } else {
+            22.0f32
+        }
+        if dist_xz < aggro_r && w.state == STATE_PLAYING {
+            let dir_x = if dist_xz > 0.01f32 { dx / dist_xz } else { 0.0f32 }
+            let dir_z = if dist_xz > 0.01f32 { dz / dist_xz } else { 1.0f32 }
+            w.enemies[i].yaw = std.f32.atan2(dir_x, dir_z)
+
+            if kind == ENEMY_MANTIS {
+                let speed = 5.4f32
+                if w.enemies[i].atk_state == ATK_WINDUP {
+                    // Brace legs & rear scythes up before lunging slash!
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, 0.0, clampf(dt * 9.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, 0.0, clampf(dt * 9.0f32, 0.0, 1.0))
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 0, w.enemies[i].x + dir_x * 0.9f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.9f32, 0.0, 1.0, 0.0, 1.0, 0.42, 0.16, 0.22, 0.22)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        // Snappy lunge forward with serrated twin-scythe cross-slash!
+                        w.enemies[i].vx = dir_x * 5.6f32
+                        w.enemies[i].vz = dir_z * 5.6f32
+                        spawn_burst(mut w, 10, 0, w.enemies[i].x + dir_x * 1.15f32, w.enemies[i].y + 1.2f32, w.enemies[i].z + dir_z * 1.15f32, 5.5, 1.0, 0.44, 0.16, 0.24, 0.30)
+                        if dist_xz < 3.4f32 && (py - w.enemies[i].y).abs() < 2.6f32 {
+                            damage_player_from(mut w, 15.0 + w.player.realm.to_f32() * 2.5f32, i.to_i32(), w.enemy_unblockable[i] != 0)
+                        }
+                    }
+                } else if dist_xz > 2.4f32 {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 6.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 6.0f32, 0.0, 1.0))
+                } else {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, 0.0, clampf(dt * 8.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, 0.0, clampf(dt * 8.0f32, 0.0, 1.0))
+                    if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_WINDUP
+                        w.enemies[i].atk_cd = atk_wind
+                    }
+                }
+            } else if kind == ENEMY_BLOOD_CULT {
+                // Grounded stalking sorcerer: paces at mid-range, hoists Soul Banner & hurls crimson blood-orbs!
+                let cast_hold = if w.enemies[i].atk_state == ATK_WINDUP { 0.15f32 } else { 1.0f32 }
+                let desired_spd = (if dist_xz > 13.0f32 { 4.2f32 } else if dist_xz < 7.5f32 { -2.8f32 } else { 0.0f32 }) * cast_hold
+                let strafe_s = if dist_xz >= 7.5f32 && dist_xz <= 13.0f32 { (if i % 2 == 0 { 1.8f32 } else { -1.8f32 }) * cast_hold } else { 0.0f32 }
+                w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * desired_spd - dir_z * strafe_s, clampf(dt * 4.5f32, 0.0, 1.0))
+                w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * desired_spd + dir_x * strafe_s, clampf(dt * 4.5f32, 0.0, 1.0))
+                if w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 && dist_xz < 24.0f32 {
+                    w.enemies[i].atk_state = ATK_WINDUP
+                    w.enemies[i].atk_cd = atk_wind
+                } else if w.enemies[i].atk_state == ATK_WINDUP {
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 0, w.enemies[i].x + dir_x * 0.55f32, w.enemies[i].y + 1.55f32, w.enemies[i].z + dir_z * 0.55f32, 0.0, 1.1, 0.0, 1.0, 0.22, 0.18, 0.24, 0.26)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        let aim = v3_norm(vec3(dx, dy, dz))
+                        spawn_enemy_proj(
+                            mut w, 0, w.enemies[i].x + dir_x * 0.6f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.6f32,
+                            aim.x * 13.5f32, aim.y * 13.5f32, aim.z * 13.5f32, 16.0, 0.45,
+                        )
+                        spawn_burst(mut w, 8, 0, w.enemies[i].x + dir_x * 0.65f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.65f32, 4.5, 1.0, 0.24, 0.16, 0.22, 0.30)
+                    }
+                }
+            } else {
+                // Drowned-Bride Wraith: eerie gliding stride -> arched wind-up -> twin-claw spectral lunge!
+                let speed = 4.3f32
+                if w.enemies[i].atk_state == ATK_WINDUP {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, -dir_x * 1.1f32, clampf(dt * 7.0f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, -dir_z * 1.1f32, clampf(dt * 7.0f32, 0.0, 1.0))
+                    if w.tick % 3 == 0 {
+                        spawn_particle(mut w, 1, w.enemies[i].x + dir_x * 0.5f32, w.enemies[i].y + 1.45f32, w.enemies[i].z + dir_z * 0.5f32, 0.0, 0.9, 0.0, 0.38, 0.96, 0.94, 0.22, 0.24)
+                    }
+                    if w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_FOLLOW
+                        w.enemies[i].atk_cd = atk_cd_full
+                        w.enemies[i].vx = dir_x * 6.2f32
+                        w.enemies[i].vz = dir_z * 6.2f32
+                        spawn_burst(mut w, 10, 1, w.enemies[i].x + dir_x * 0.9f32, w.enemies[i].y + 1.25f32, w.enemies[i].z + dir_z * 0.9f32, 5.2, 0.36, 0.96, 0.94, 0.24, 0.34)
+                        if dist_xz < 3.4f32 && (py - w.enemies[i].y).abs() < 2.8f32 {
+                            damage_player_from(mut w, 13.0, i.to_i32(), false)
+                            w.player.qi = clampf(w.player.qi - 8.0f32, 0.0, w.player.max_qi)
+                        }
+                    }
+                } else {
+                    w.enemies[i].vx = lerpf(w.enemies[i].vx, dir_x * speed, clampf(dt * 4.2f32, 0.0, 1.0))
+                    w.enemies[i].vz = lerpf(w.enemies[i].vz, dir_z * speed, clampf(dt * 4.2f32, 0.0, 1.0))
+                    if dist_xz < 2.5f32 && (py - w.enemies[i].y).abs() < 2.8f32 && w.enemies[i].atk_state == ATK_IDLE && w.enemies[i].atk_cd <= 0.0f32 {
+                        w.enemies[i].atk_state = ATK_WINDUP
+                        w.enemies[i].atk_cd = atk_wind
+                    }
+                }
+            }
+        } else {
+            // Gentle patrol circling around home point
+            if w.enemies[i].atk_state == ATK_WINDUP {
+                w.enemies[i].atk_state = ATK_IDLE
+            }
+            let p_ang = w.enemies[i].phase * 0.65f32
+            let tx = w.enemies[i].home_x + std.f32.cos(p_ang) * 4.5f32
+            let tz = w.enemies[i].home_z + std.f32.sin(p_ang) * 4.5f32
+            let hdx = tx - w.enemies[i].x
+            let hdz = tz - w.enemies[i].z
+            w.enemies[i].vx = lerpf(w.enemies[i].vx, clampf(hdx, -2.5, 2.5), clampf(dt * 3.0f32, 0.0, 1.0))
+            w.enemies[i].vz = lerpf(w.enemies[i].vz, clampf(hdz, -2.5, 2.5), clampf(dt * 3.0f32, 0.0, 1.0))
+            if w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz > 0.05f32 {
+                w.enemies[i].yaw = std.f32.atan2(w.enemies[i].vx, w.enemies[i].vz)
+            }
+        }
+
+        // Advance walk cycle proportionally to actual horizontal locomotion speed (prevents foot sliding!)
+        let espd = std.f32.sqrt(w.enemies[i].vx * w.enemies[i].vx + w.enemies[i].vz * w.enemies[i].vz)
+        let stride_rate = if kind == ENEMY_MANTIS { 2.55f32 } else if kind == ENEMY_BLOOD_CULT { 1.85f32 } else { 1.50f32 }
+        if espd > 0.15f32 {
+            w.enemies[i].walk_phase += dt * (2.0f32 + espd * stride_rate)
+        }
+
+        let move_slow = if w.enemy_frost[i] > 0.05f32 { 0.65f32 } else { 1.0f32 }
+        w.enemies[i].x += w.enemies[i].vx * dt * move_slow
+        w.enemies[i].z += w.enemies[i].vz * dt * move_slow
+        // Sacred Taiji Spirit Altar / Starry Sea Central Spire Sanctuary Ward!
+        if w.zone == ZONE_OVERWORLD {
+            let d_sanct = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, ALTAR_X, ALTAR_Z)
+            if d_sanct < 12.2f32 && w.enemies[i].hp >= w.enemies[i].max_hp - 0.1f32 {
+                let nx = if d_sanct > 0.01f32 { w.enemies[i].x / d_sanct } else { 1.0f32 }
+                let nz = if d_sanct > 0.01f32 { w.enemies[i].z / d_sanct } else { 0.0f32 }
+                w.enemies[i].x = nx * 12.2f32
+                w.enemies[i].z = nz * 12.2f32
+            }
+        } else if w.zone == ZONE_STARRY_SEA {
+            let d_spire = v3_dist_xz(w.enemies[i].x, w.enemies[i].z, STAR_SPIRE_X, STAR_SPIRE_Z)
+            if d_spire < 25.0f32 && w.enemies[i].hp >= w.enemies[i].max_hp - 0.1f32 {
+                let nx = if d_spire > 0.01f32 { w.enemies[i].x / d_spire } else { -1.0f32 }
+                let nz = if d_spire > 0.01f32 { w.enemies[i].z / d_spire } else { 0.0f32 }
+                w.enemies[i].x = nx * 25.0f32
+                w.enemies[i].z = nz * 25.0f32
+            }
+        }
+        // Keep inside playable valley or enlarged dungeon sanctuary
+        let max_r = zone_playable_radius(w.zone) - 3.0f32
+        let r = std.f32.sqrt(w.enemies[i].x * w.enemies[i].x + w.enemies[i].z * w.enemies[i].z)
+        if r > max_r {
+            let s = max_r / r
+            w.enemies[i].x *= s
+            w.enemies[i].z *= s
+        }
+        let ground = zone_surface_height(w.zone, w.enemies[i].x, w.enemies[i].z)
+        let hover = if kind == ENEMY_WRAITH {
+            0.35f32 + std.f32.sin(w.enemies[i].phase * 2.5f32) * 0.16f32
+        } else {
+            // Regular Blood-Cult Sorcerer & Demon Mantis walk grounded on the terrain!
+            0.0f32
+        }
+        w.enemies[i].y = lerpf(w.enemies[i].y, ground + hover, clampf(dt * 8.0f32, 0.0, 1.0))
+    }
+}
+
+
+
+pub fn step_projectiles(mut w: World, dt: f32) {
+    for i in 0..MAX_PROJS {
+        if w.projs[i].active == 0 { continue }
+        w.projs[i].life -= dt
+        if w.projs[i].life <= 0.0f32 {
+            w.projs[i].active = 0
+            continue
+        }
+        // Friendly Silver Moon homing spirit wisp steers cleanly toward the nearest living enemy!
+        if w.projs[i].friendly != 0 {
+            let best_e: i32 = -1
+            let best_d = 28.0f32
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist(
+                    vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.25f32, w.enemies[e].z),
+                )
+                if d < best_d {
+                    best_d = d
+                    best_e = e.to_i32()
+                }
+            }
+            if best_e >= 0 {
+                let target = w.enemies[best_e.to_u64()]
+                let want = v3_norm(vec3(target.x - w.projs[i].x, (target.y + 1.25f32) - w.projs[i].y, target.z - w.projs[i].z))
+                let st = clampf(dt * 10.0f32, 0.0, 1.0)
+                w.projs[i].vx = lerpf(w.projs[i].vx, want.x * 28.0f32, st)
+                w.projs[i].vy = lerpf(w.projs[i].vy, want.y * 28.0f32, st)
+                w.projs[i].vz = lerpf(w.projs[i].vz, want.z * 28.0f32, st)
+            }
+        }
+        w.projs[i].x += w.projs[i].vx * dt
+        w.projs[i].y += w.projs[i].vy * dt
+        w.projs[i].z += w.projs[i].vz * dt
+
+        if w.tick % 2 == 0 {
+            let is_fr = w.projs[i].friendly != 0
+            spawn_particle(
+                mut w, if is_fr { 1 } else { 0 }, w.projs[i].x, w.projs[i].y, w.projs[i].z,
+                0.0, 0.4f32, 0.0,
+                if is_fr { 0.78f32 } else { 1.0f32 },
+                if is_fr { 0.94f32 } else { 0.22f32 },
+                if is_fr { 1.0f32 } else { 0.16f32 },
+                w.projs[i].radius * 0.55f32, 0.26,
+            )
+        }
+
+        // Ground hit
+        let th = zone_surface_height(w.zone, w.projs[i].x, w.projs[i].z)
+        if w.projs[i].y < th + 0.15f32 {
+            w.projs[i].active = 0
+            spawn_burst(mut w, 6, 0, w.projs[i].x, th + 0.3f32, w.projs[i].z, 4.0, 1.0, 0.24, 0.16, 0.24, 0.35)
+            continue
+        }
+
+        // Friendly Silver Moon wisp hit vs enemies
+        if w.projs[i].friendly != 0 {
+            for e in 0..MAX_ENEMIES {
+                if w.enemies[e].alive == 0 { continue }
+                let d = v3_dist(
+                    vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                    vec3(w.enemies[e].x, w.enemies[e].y + 1.2f32, w.enemies[e].z),
+                )
+                if d < 2.2f32 {
+                    w.projs[i].active = 0
+                    let dmg = w.projs[i].damage
+                    push_combat_event(mut w, EV_SILVER, dmg, w.enemies[e].x, w.enemies[e].y + 2.2f32, w.enemies[e].z, 0)
+                    spawn_burst(mut w, 12, 1, w.enemies[e].x, w.enemies[e].y + 1.3f32, w.enemies[e].z, 7.2, 0.78, 0.94, 1.0, 0.26, 0.42)
+                    damage_enemy_core(mut w, e, dmg, 0.0, 0.0, DamageFlags { sync_coop: true, can_crit: false, force_crit: false, can_relic: true })
+                    break
+                }
+            }
+            continue
+        }
+
+        // Player hit (or Perfect Parry Reflection!)
+        if w.projs[i].friendly == 0 {
+            let d = v3_dist(
+                vec3(w.projs[i].x, w.projs[i].y, w.projs[i].z),
+                vec3(w.player.x, w.player.y + 1.15f32, w.player.z),
+            )
+            if d < w.projs[i].radius + 0.95f32 {
+                if w.player.parry_window > 0.0f32 {
+                    // Reflect hostile demonic projectile back as a blazing friendly homing counter-bolt!
+                    w.projs[i].friendly = 1
+                    w.projs[i].vx = -w.projs[i].vx * 1.45f32
+                    w.projs[i].vy = -w.projs[i].vy * 1.25f32 + 1.5f32
+                    w.projs[i].vz = -w.projs[i].vz * 1.45f32
+                    w.projs[i].damage = 58.0f32 * effective_atk_mult(w)
+                    w.projs[i].life = 2.6f32
+                    trigger_perfect_parry(mut w, -1, w.projs[i].x, w.projs[i].y, w.projs[i].z)
+                } else {
+                    w.projs[i].active = 0
+                    damage_player_from(mut w, w.projs[i].damage, -1, false)
+                }
+            }
+        }
+    }
+}
+
+pub fn step_particles_and_bolts(mut w: World, dt: f32) {
+    for i in 0..MAX_BOLTS {
+        if w.bolts[i].active == 0 { continue }
+        w.bolts[i].life -= dt
+        if w.bolts[i].life <= 0.0f32 {
+            w.bolts[i].active = 0
+        }
+    }
+    for i in 0..MAX_SKILL_FX {
+        if w.skill_fx[i].active == 0 { continue }
+        w.skill_fx[i].life -= dt
+        if w.skill_fx[i].life <= 0.0f32 {
+            w.skill_fx[i].active = 0
+            continue
+        }
+        w.skill_fx[i].x += w.skill_fx[i].vx * dt
+        w.skill_fx[i].y += w.skill_fx[i].vy * dt
+        w.skill_fx[i].z += w.skill_fx[i].vz * dt
+    }
+    for i in 0..MAX_PARTICLES {
+        if w.particles[i].active == 0 { continue }
+        w.particles[i].life -= dt
+        if w.particles[i].life <= 0.0f32 {
+            w.particles[i].active = 0
+            continue
+        }
+        w.particles[i].x += w.particles[i].vx * dt
+        w.particles[i].y += w.particles[i].vy * dt
+        w.particles[i].z += w.particles[i].vz * dt
+        if w.particles[i].kind == 2 {
+            // Drifting autumn maple leaves flutter softly downward in the valley breeze
+            let swirl = std.f32.sin(w.time * 2.8f32 + i.to_f32() * 1.7f32)
+            w.particles[i].vx = lerpf(w.particles[i].vx, 1.15f32 + swirl * 0.75f32, clampf(dt * 1.8f32, 0.0, 1.0))
+            w.particles[i].vz = lerpf(w.particles[i].vz, 0.55f32 + std.f32.cos(w.time * 2.2f32 + i.to_f32()) * 0.65f32, clampf(dt * 1.8f32, 0.0, 1.0))
+            w.particles[i].vy = lerpf(w.particles[i].vy, -0.78f32 + swirl * 0.25f32, clampf(dt * 2.0f32, 0.0, 1.0))
+        } else {
+            let drag = clampf(1.0f32 - dt * 2.2f32, 0.2, 1.0)
+            w.particles[i].vx *= drag
+            w.particles[i].vz *= drag
+            if w.particles[i].kind == 0 {
+                w.particles[i].vy += dt * 0.6f32 // gentle spirit buoyancy!
+            }
+        }
+        w.particles[i].a = clampf(w.particles[i].life / w.particles[i].max_life, 0.0, 1.0)
+    }
+}
+

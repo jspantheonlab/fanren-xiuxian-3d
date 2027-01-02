@@ -1,0 +1,86 @@
+namespace fanren
+
+// ============================================================================
+// Versioned Blood WASM <-> WebGL2 Client ABI Contract (Single Source of Truth)
+// ============================================================================
+// Keep web/engine/abi_layout.js synchronized with this file (verified by
+// scripts/validate-modules.mjs and runtime fanren_abi_version() handshake).
+
+pub const ABI_VERSION: u32 = 3
+
+// Render & telemetry buffer sizes
+pub const HEADER_FLOATS: u64 = 64
+pub const INST_FLOATS: u64 = 28
+pub const MAX_INSTANCES: u64 = 960
+pub const PARTICLE_FLOATS: u64 = 12
+pub const LIGHT_FLOATS: u64 = 8
+pub const MAX_LIGHTS: u64 = 8
+pub const HUD_FLOATS: u64 = 256
+pub const ENEMY_HUD_STRIDE: u64 = 10
+pub const EVENT_STRIDE: u64 = 6
+pub const SAVE_FLOATS: u64 = 48
+
+// Extended ABI v2 HUD offsets (hud[234..245])
+pub const HUD_ABI_VERSION: u64 = 234
+pub const HUD_BOSS_X: u64 = 235
+pub const HUD_BOSS_Y: u64 = 236
+pub const HUD_BOSS_Z: u64 = 237
+pub const HUD_BOSS_TELEGRAPH_KIND: u64 = 238
+pub const HUD_BOSS_TELEGRAPH_PROG: u64 = 239
+pub const HUD_DANGER_COUNT: u64 = 240
+pub const HUD_PLAYER_Y: u64 = 241
+pub const HUD_THREAT_X: u64 = 242
+pub const HUD_THREAT_Y: u64 = 243
+pub const HUD_THREAT_Z: u64 = 244
+pub const HUD_BOSS_PATTERN: u64 = 245
+
+// Extended ABI v3 Exploration, Realms, Dungeon Spirit Locks & Story Perks offsets (hud[246..255])
+pub const HUD_REGION_ID: u64 = 246
+pub const HUD_DUNGEON_SEALS: u64 = 247
+pub const HUD_SKY_RINGS: u64 = 248
+pub const HUD_STELES_READ: u64 = 249
+pub const HUD_STORY_PERKS: u64 = 250
+pub const HUD_SHRINE_BUFF: u64 = 251
+pub const HUD_CHESTS_TOTAL: u64 = 252
+pub const HUD_INTERACT_EXTRA: u64 = 253
+pub const HUD_QUHUN_CD: u64 = 254
+pub const HUD_VISITED_REALMS: u64 = 255
+
+// Mechanical Story Perks bitflags (set via fanren_set_story_perks)
+pub const PERK_LIFEIYU_AMBUSH: u32 = 1 // 假名厲飛雨: +35% crit & +20% ambush dmg vs full-HP foes (>=90% HP)
+pub const PERK_QUHUN_GUARD: u32 = 2    // 血煉曲魂: Periodic 14s iron-puppet ward absorbing 45% dmg + counter shockwave
+pub const PERK_ZILING_MARKET: u32 = 4  // 妙音仙緣: 25% Spirit Stone discount on Alchemy & Forging
+pub const PERK_YUANYAO_FLAME: u32 = 8  // 鬼靈陰冥: +18% Posture break & +15% dmg vs Wraiths & Abyss Demons
+pub const PERK_SKY_TRIAL: u32 = 16     // 九霄御風: +15% Wing Flight & Dash speed, -20% flight Qi drain
+pub const PERK_JIYIN_TRUCE: u32 = 32   // 虛天暗盟: Automatically unlocks 1st Frost Lock on entering Xu Tian Frost Palace
+
+// Boss telegraph kinds exposed to HUD & Boss Director UI
+pub const TELEGRAPH_NONE: u32 = 0
+pub const TELEGRAPH_PARRYABLE: u32 = 1   // Gold-jade deflect window ([F] / Parry)
+pub const TELEGRAPH_UNBLOCKABLE: u32 = 2 // Crimson seal lethal strike (Dodge / Blink)
+pub const TELEGRAPH_AOE: u32 = 3         // Ground AoE danger zone detonation warning
+pub const TELEGRAPH_STAGGER: u32 = 4     // Posture broken -> Execution Finisher ([X])
+
+// Boss Sovereign signature encounter patterns
+pub const BOSS_PAT_IDLE: u32 = 0
+pub const BOSS_PAT_VOLLEY: u32 = 1
+pub const BOSS_PAT_FROST_PRISON: u32 = 2
+pub const BOSS_PAT_METEOR_RAIN: u32 = 3
+pub const BOSS_PAT_THUNDER_SWEEP: u32 = 4
+pub const BOSS_PAT_BLOOD_SURGE: u32 = 5
+
+// Render instance flag bits (interpreted by WebGL2 RenderGraph shaders)
+pub const FLAG_NONE: f32 = 0.0f32
+pub const FLAG_ADDITIVE: f32 = 1.0f32
+pub const FLAG_HIT_FLASH: f32 = 2.0f32
+pub const FLAG_WATER: f32 = 4.0f32
+pub const FLAG_TRANSLUCENT: f32 = 8.0f32
+pub const FLAG_SHIELD: f32 = 16.0f32
+pub const FLAG_CLOTH: f32 = 32.0f32          // robes, cloaks and war banners sway in the breeze
+pub const FLAG_WIND: f32 = 64.0f32           // bamboo groves, autumn reeds, grass and tree crowns bend in mountain wind
+pub const FLAG_FOLIAGE: f32 = 128.0f32       // serrated leaf-cluster cutout & sunlit subsurface scattering on mat < 0.09
+pub const FLAG_CHARACTER: f32 = 256.0f32     // subtle living breathing & locomotion stride sway
+pub const FLAG_DONGHUA_CHAR: f32 = 512.0f32  // UV-mapped Donghua face/SDF, alpha hair cards, brocade & ink contour
+pub const FLAG_CHAR_CULT: f32 = 1024.0f32    // archetype 1: Blood-Cult Sorcerer painted face
+pub const FLAG_CHAR_WRAITH: f32 = 2048.0f32  // archetype 2: Drowned-Bride Wraith painted face
+pub const FLAG_BEAST: f32 = 4096.0f32        // articulated Demon Mantis legs, scythes & wings GPU animation
