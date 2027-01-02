@@ -22,7 +22,7 @@ export class VrmCharacterEngine {
       "uCamPos", "uSunDir", "uSunColor", "uSkyZenith", "uSkyHorizon", "uFogColor", "uFogDensity", "uTime",
       "uShadowMap", "uBaseTex", "uShadeTex", "uSilkNormal", "uSilkWeave", "uHasSilk",
       "uBaseColor", "uShadeColor", "uEmissive",
-      "uAlphaCutoff", "uAlphaMode", "uMatType", "uHitFlash", "uLightCount", "uLightPosRad", "uLightColInt",
+      "uAlphaCutoff", "uAlphaMode", "uMatType", "uHitFlash", "uTintColor", "uLightCount", "uLightPosRad", "uLightColInt",
     ]);
     this.ghU = loc(this.ghostProg, [
       "uViewProj", "uLightVP", "uModel", "uSkinned", "uBoneTex",
@@ -676,19 +676,22 @@ export class VrmCharacterEngine {
       rotBone("rightLowerArm", 0, sFwd * 0.62, 0);
       curlFingers("right", 0.18, false);
     } else if (flying) {
-      // Han Li Sword-Riding Flight (御劍飛行): athletic balanced surf stance + dynamic turn-banking + Xianxia sword-seal mudra!
-      const bank = Math.max(-0.26, Math.min(0.26, -yawVel * 0.085));
-      rotBone("hips", -sFwd * (0.04 + (dashing ? 0.16 : 0)), 0.26, bank);
-      rotBone("spine", -sFwd * (0.08 + sp * 0.12 + (dashing ? 0.14 : 0)), -0.16, bank * 0.65);
-      rotBone("chest", -sFwd * 0.06, -0.08, bank * 0.40);
-      rotBone("head", sFwd * (0.08 + sp * 0.06), 0, -bank * 0.55);
-      rotBone("leftUpperLeg", sFwd * 0.22, 0, -sFwd * 0.10);
-      rotBone("leftLowerLeg", sFwd * -0.32, 0, 0);
-      rotBone("rightUpperLeg", sFwd * -0.12, 0, sFwd * 0.10);
-      rotBone("rightLowerLeg", sFwd * -0.24, 0, 0);
-      // Right hand poised forward in two-finger Xianxia sword mudra (or 《誅仙》 skyward cast gesture while flying!)
-      let rDownF = 1.06, rFwdF = 0.68, rElbF = 0.88, rMudraF = true;
-      let lDownF = 1.24, lFwdF = -0.22, lElbF = 0.34, lMudraF = false;
+      // Han Li Wind-Thunder Wing Flight (風雷翼飛): aerodynamic forward-gliding airborne stance (zero surfboard twist!)
+      const bank = Math.max(-0.28, Math.min(0.28, -yawVel * 0.095));
+      const glidePitch = 0.14 + sp * 0.22 + (dashing ? 0.18 : 0);
+      const hoverBob = Math.sin(time * 3.8) * 0.04;
+      rotBone("hips", -sFwd * glidePitch, 0, bank);
+      rotBone("spine", -sFwd * (0.06 + sp * 0.10 + (dashing ? 0.10 : 0)), 0, bank * 0.55);
+      rotBone("chest", -sFwd * 0.05, 0, bank * 0.35);
+      rotBone("head", sFwd * (glidePitch * 0.68 + 0.06), 0, -bank * 0.55);
+      // Graceful swept-back airborne legs (left knee gently poised, right leg trailing smoothly in slipstream!)
+      rotBone("leftUpperLeg", sFwd * (0.28 - sp * 0.18 + hoverBob), 0, -sFwd * 0.06);
+      rotBone("leftLowerLeg", sFwd * (-0.54 - sp * 0.16), 0, 0);
+      rotBone("rightUpperLeg", sFwd * (-0.22 - sp * 0.20 - hoverBob), 0, sFwd * 0.06);
+      rotBone("rightLowerLeg", sFwd * (-0.34 - sp * 0.14), 0, 0);
+      // Arms swept heroically for winged soaring (right hand ready in Xianxia two-finger sword mudra!)
+      let rDownF = 1.02, rFwdF = 0.52 - sp * 0.18, rElbF = 0.72, rMudraF = true;
+      let lDownF = 1.08, lFwdF = -0.36 - sp * 0.22, lElbF = 0.32, lMudraF = false;
       if (castSkill === 3 && castEnv > 0.04) {
         // 神劍御雷真訣 mid-flight: right sword-finger straight skyward, left hand Taiji chest seal!
         rDownF = 1.06 * (1 - castEnv) + 1.24 * castEnv;
@@ -1298,6 +1301,8 @@ export class VrmCharacterEngine {
     gl.uniform1f(this.mnU.uFogDensity, env.fogDensity);
     gl.uniform1f(this.mnU.uTime, env.time);
     gl.uniform1f(this.mnU.uHitFlash, hitFlash ? 1.0 : 0.0);
+    const tc = opts?.tintColor;
+    gl.uniform3f(this.mnU.uTintColor, tc ? tc[0] : 1.0, tc ? tc[1] : 1.0, tc ? tc[2] : 1.0);
     gl.uniform1i(this.mnU.uLightCount, env.lightCount);
     gl.uniform4fv(this.mnU.uLightPosRad, env.lightPosRad);
     gl.uniform4fv(this.mnU.uLightColInt, env.lightColInt);

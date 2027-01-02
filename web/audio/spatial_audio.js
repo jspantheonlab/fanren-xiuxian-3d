@@ -28,15 +28,20 @@ const STUDIO_HERO_SFX = [
 ];
 
 const AAA_SFX2_MAP = [
-  [1, "sfx_parry", 0.56, "self", true],
-  [2, "sfx_stagger", 0.58, "threat", true],
-  [4, "sfx_execute", 0.62, "threat", true],
-  [8, "sfx_heavy", 0.52, "threat", false],
-  [16, "sfx_boss_intro", 0.60, "boss", true],
-  [32, "sfx_rank_up", 0.44, "self", false],
-  [64, "sfx_parry_guard", 0.34, "self", false],
-  [128, "sfx_forge_hammer", 0.58, "self", false],
-  [256, "sfx_cauldron_slam", 0.64, "threat", true],
+  [1, "sfx_parry", 0.56, "self", true, true],
+  [2, "sfx_stagger", 0.58, "threat", true, true],
+  [4, "sfx_execute", 0.62, "threat", true, true],
+  [8, "sfx_heavy", 0.52, "threat", false, true],
+  [16, "sfx_boss_intro", 0.60, "boss", true, true],
+  [32, "sfx_rank_up", 0.44, "self", false, true],
+  [64, "sfx_parry_guard", 0.34, "self", false, true],
+  [128, "sfx_forge_hammer", 0.58, "self", false, true],
+  [256, "sfx_cauldron_slam", 0.64, "threat", true, true],
+  [512, "sfx_stele", 0.44, "self", false, false],
+  [1024, "sfx_shrine", 0.50, "self", false, false],
+  [2048, "sfx_seal_shatter", 0.58, "threat", true, false],
+  [4096, "sfx_wind_ring", 0.42, "self", false, false],
+  [8192, "sfx_fast_travel", 0.48, "self", false, false],
 ];
 
 const SFX1_MAP = [
@@ -100,6 +105,7 @@ export class SpatialAudioEngine {
     this.ducked = false;
     this.combatHeat = 0.0;
     this.ambTarget = 0.24;
+    this.starryAmbTarget = 0.0001;
 
     // Audio graph nodes
     this.masterGain = null;
@@ -111,12 +117,15 @@ export class SpatialAudioEngine {
     this.bgmTone = null;
     this.ambGain = null;
     this.ambNode = null;
+    this.starryAmbGain = null;
+    this.starryAmbNode = null;
 
     // Buffer caches
     this.sfxBuffers = new Map();
     this.studioSfxBuffers = new Map();
     this.aaaSfxBuffers = new Map();
     this.ambBuffer = null;
+    this.starryAmbBuffer = null;
     this.bgmBuffers = new Map();
     this.studioBgmBuffers = new Map();
     this.studioBgmPending = new Set();
@@ -144,6 +153,11 @@ export class SpatialAudioEngine {
     return Math.max(0.0001, this.ambTarget * (this.ambVol / 0.55));
   }
 
+  _targetStarryAmbGain() {
+    if (this.muted || this.ducked) return 0.0001;
+    return Math.max(0.0001, this.starryAmbTarget * (this.ambVol / 0.55));
+  }
+
   applyAudioSettings(cfg = {}) {
     if (typeof cfg.muted === "boolean") this.muted = cfg.muted;
     if (typeof cfg.master === "number") this.masterVol = Math.max(0, Math.min(1.5, cfg.master));
@@ -158,6 +172,7 @@ export class SpatialAudioEngine {
     if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(Math.max(0.0001, this.sfxVol), now, 0.06);
     if (this.bgmMaster) this.bgmMaster.gain.setTargetAtTime(this._targetBgmGain(), now, 0.12);
     if (this.ambGain) this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), now, 0.16);
+    if (this.starryAmbGain) this.starryAmbGain.gain.setTargetAtTime(this._targetStarryAmbGain(), now, 0.16);
   }
 
   init() {
@@ -225,10 +240,135 @@ export class SpatialAudioEngine {
     this.bgmTone.connect(this.bgmDuckGain);
     this.bgmDuckGain.connect(this.masterGain);
 
+    this._synthV4ProceduralAudio();
     this._startBgmWorker();
     this._prefetchStudioSfx();
     this.ready = true;
     this.setTrack(this.overrideTrack >= 0 ? this.overrideTrack : 0);
+  }
+
+  /** Synthesizes 5 dedicated v4 interaction SFX cues + seamless stereo Starry Sea ocean/chime ambience offline. */
+  _synthV4ProceduralAudio() {
+    if (!this.ctx) return;
+    const sr = this.sr;
+    const makeMono = (sec, fn) => {
+      const len = Math.floor(sr * sec);
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const out = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        out[i] = Math.max(-0.98, Math.min(0.98, fn(i / sr, i, len)));
+      }
+      return buf;
+    };
+
+    // 1. Ancient Lore Stele chime (resonant jade-stone bell)
+    this.aaaSfxBuffers.set("sfx_stele", makeMono(0.95, (t) => {
+      const env = Math.min(1, t * 90) * Math.exp(-t * 3.4);
+      const s = Math.sin(6.2832 * 523.25 * t) * 0.45
+              + Math.sin(6.2832 * 783.99 * t) * 0.30 * Math.exp(-t * 2.2)
+              + Math.sin(6.2832 * 1567.98 * t) * 0.16 * Math.exp(-t * 6.0);
+      return s * env * 0.72;
+    }));
+
+    // 2. Spirit Shrine blessing (ascending pentatonic harp chord + warm shimmer)
+    const shrineNotes = [392.0, 523.25, 659.25, 783.99, 1046.5];
+    this.aaaSfxBuffers.set("sfx_shrine", makeMono(1.35, (t) => {
+      let v = 0;
+      for (let k = 0; k < shrineNotes.length; k++) {
+        const dt = t - k * 0.085;
+        if (dt > 0) {
+          const e = Math.min(1, dt * 80) * Math.exp(-dt * 2.8);
+          v += (Math.sin(6.2832 * shrineNotes[k] * dt) * 0.7 + Math.sin(6.2832 * shrineNotes[k] * 2 * dt) * 0.22) * e;
+        }
+      }
+      return v * 0.26;
+    }));
+
+    // 3. Dungeon Spirit Seal shatter (crystalline fracture + sub-bass boom)
+    let seedS = 41923 >>> 0;
+    this.aaaSfxBuffers.set("sfx_seal_shatter", makeMono(1.10, (t) => {
+      seedS = (Math.imul(seedS, 1664525) + 1013904223) >>> 0;
+      const noise = ((seedS & 0xffff) / 32768.0) - 1.0;
+      const boom = Math.sin(6.2832 * (92 * Math.exp(-t * 4.5) + 34) * t) * Math.exp(-t * 4.2) * 0.65;
+      const glass = noise * Math.exp(-t * 14.0) * 0.35
+                  + Math.sin(6.2832 * 2217 * t) * Math.exp(-t * 7.5) * 0.26
+                  + Math.sin(6.2832 * 1661 * t) * Math.exp(-t * 5.8) * 0.22;
+      return (boom + glass) * 0.78;
+    }));
+
+    // 4. Sky Wind Ring boost (airy slipstream sweep + golden chime ping)
+    let seedW = 88211 >>> 0;
+    let lpW = 0;
+    this.aaaSfxBuffers.set("sfx_wind_ring", makeMono(0.75, (t) => {
+      seedW = (Math.imul(seedW, 1664525) + 1013904223) >>> 0;
+      const noise = ((seedW & 0xffff) / 32768.0) - 1.0;
+      const alpha = Math.min(0.45, 0.04 + t * 0.55);
+      lpW += (noise - lpW) * alpha;
+      const env = Math.sin(Math.min(1, t / 0.75) * Math.PI);
+      const ping = Math.sin(6.2832 * (880 + t * 440) * t) * Math.exp(-t * 5.5) * 0.38;
+      return (lpW * env * 0.45 + ping) * 0.85;
+    }));
+
+    // 5. Waypoint Stele Fast-Travel (celestial spatial warp sweep + jade resolve)
+    this.aaaSfxBuffers.set("sfx_fast_travel", makeMono(1.15, (t) => {
+      const f = 190 + Math.pow(Math.min(1, t / 0.72), 1.6) * 860;
+      const sweep = (Math.sin(6.2832 * f * t) + 0.45 * Math.sin(6.2832 * f * 1.5 * t)) * Math.sin(Math.min(1, t / 0.8) * Math.PI) * 0.32;
+      const dt2 = t - 0.52;
+      const resolve = dt2 > 0
+        ? (Math.sin(6.2832 * 587.33 * dt2) * 0.42 + Math.sin(6.2832 * 880.0 * dt2) * 0.30) * Math.exp(-dt2 * 4.0)
+        : 0;
+      return (sweep + resolve) * 0.75;
+    }));
+
+    // 6. Seamless 8-second stereo Starry Sea ocean waves + delicate starlight wind-chimes
+    const ambSec = 8.0;
+    const ambLen = Math.floor(sr * ambSec);
+    const ambBuf = this.ctx.createBuffer(2, ambLen, sr);
+    const chimeTimes = [0.6, 2.3, 4.1, 5.9, 7.1];
+    const chimeFreqs = [1174.66, 1318.51, 1567.98, 1760.0, 1479.98];
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ambBuf.getChannelData(ch);
+      let s = (ch === 0 ? 55123 : 99317) >>> 0;
+      let lp1 = 0, lp2 = 0;
+      for (let i = 0; i < ambLen; i++) {
+        const t = i / sr;
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        const w = ((s & 0xffff) / 32768.0) - 1.0;
+        // Soft ocean swell LFO (seamless periodic at 8.0s!)
+        const swell = 0.55 + 0.45 * Math.sin(6.2832 * (t / ambSec) * 2.0 + ch * 0.75);
+        const surf = 0.5 + 0.5 * Math.sin(6.2832 * (t / ambSec) * 1.0 + ch * 1.4);
+        const cut = 0.014 + 0.028 * swell;
+        lp1 += (w - lp1) * cut;
+        lp2 += (lp1 - lp2) * (cut * 1.3);
+        let v = lp2 * (0.68 + 0.42 * surf) * 1.95;
+        // Distant starlight wind-chime glints
+        for (let c = 0; c < chimeTimes.length; c++) {
+          let dtc = t - chimeTimes[c];
+          if (dtc < 0) dtc += ambSec;
+          if (dtc < 1.8) {
+            const pan = (c % 2 === ch) ? 1.0 : 0.45;
+            v += Math.sin(6.2832 * chimeFreqs[c] * dtc) * Math.exp(-dtc * 3.2) * 0.032 * pan;
+          }
+        }
+        data[i] = Math.max(-0.9, Math.min(0.9, v));
+      }
+    }
+    this.starryAmbBuffer = ambBuf;
+    this._startStarryAmbienceLoop();
+  }
+
+  _startStarryAmbienceLoop() {
+    if (!this.ctx || !this.starryAmbBuffer || this.starryAmbNode) return;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+    g.connect(this.masterGain || this.ctx.destination);
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.starryAmbBuffer;
+    src.loop = true;
+    src.connect(g);
+    src.start(this.ctx.currentTime);
+    this.starryAmbGain = g;
+    this.starryAmbNode = src;
   }
 
   /** Syncs the Web Audio 3D listener to the live WebGL2 camera position & orientation every frame. */
@@ -332,6 +472,7 @@ export class SpatialAudioEngine {
   }
 
   _requestStudioBgm(trackId) {
+    if (trackId > 5) return; // Track 6 (BGM_STARRY) is synthesized directly in Blood WASM!
     if (!this.ctx || this.studioBgmBuffers.has(trackId) || this.studioBgmPending.has(trackId)) return;
     this.studioBgmPending.add(trackId);
     fetch(`./assets/audio/bgm_${trackId}.ogg`)
@@ -358,8 +499,8 @@ export class SpatialAudioEngine {
         .then((buf) => { if (buf) this.studioSfxBuffers.set(id, buf); })
         .catch(() => {});
     }
-    for (const [, name] of AAA_SFX2_MAP) {
-      if (this.aaaSfxBuffers.has(name)) continue;
+    for (const [, name, , , , hasOgg] of AAA_SFX2_MAP) {
+      if (!hasOgg || this.aaaSfxBuffers.has(name)) continue;
       fetch(`./assets/audio/${name}.ogg`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
@@ -412,12 +553,21 @@ export class SpatialAudioEngine {
     }
   }
 
-  setAmbience(isOverworld, heat = 0, isTitle = false) {
-    const want = isOverworld ? (isTitle ? 0.26 : Math.max(0.10, 0.22 - heat * 0.10)) : 0.04;
-    if (Math.abs(want - this.ambTarget) < 0.015) return;
-    this.ambTarget = want;
-    if (this.ambGain && this.ctx) {
-      this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.45);
+  setAmbience(zoneOrOverworld, heat = 0, isTitle = false) {
+    const zone = typeof zoneOrOverworld === "boolean" ? (zoneOrOverworld ? 0 : 1) : (zoneOrOverworld | 0);
+    const wantValley = zone === 0 ? (isTitle ? 0.26 : Math.max(0.10, 0.22 - heat * 0.10)) : (zone === 5 ? 0.0001 : 0.04);
+    const wantStarry = zone === 5 ? Math.max(0.12, 0.26 - heat * 0.10) : 0.0001;
+    if (Math.abs(wantValley - this.ambTarget) >= 0.015) {
+      this.ambTarget = wantValley;
+      if (this.ambGain && this.ctx) {
+        this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.45);
+      }
+    }
+    if (Math.abs(wantStarry - this.starryAmbTarget) >= 0.015) {
+      this.starryAmbTarget = wantStarry;
+      if (this.starryAmbGain && this.ctx) {
+        this.starryAmbGain.gain.setTargetAtTime(this._targetStarryAmbGain(), this.ctx.currentTime, 0.45);
+      }
     }
   }
 
@@ -501,6 +651,9 @@ export class SpatialAudioEngine {
     if (this.ambGain && this.ctx) {
       this.ambGain.gain.setTargetAtTime(this._targetAmbGain(), this.ctx.currentTime, 0.18);
     }
+    if (this.starryAmbGain && this.ctx) {
+      this.starryAmbGain.gain.setTargetAtTime(this._targetStarryAmbGain(), this.ctx.currentTime, 0.18);
+    }
   }
 
   toggleMute() {
@@ -520,6 +673,7 @@ export class SpatialAudioEngine {
       studioSfxLoaded: Array.from(this.studioSfxBuffers.keys()).sort((a, b) => a - b),
       aaaSfxLoaded: Array.from(this.aaaSfxBuffers.keys()).sort(),
       ambienceLoaded: Boolean(this.ambBuffer),
+      starryAmbLoaded: Boolean(this.starryAmbBuffer),
     };
   }
 }

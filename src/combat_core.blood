@@ -95,7 +95,7 @@ priv fn trigger_perfect_parry(mut w: World, attacker_idx: i32, px_hit: f32, py_h
 
     // Automatic 3-sword golden riposte counter-volley!
     let active_count = effective_sword_count(w)
-    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    let start_idx: u64 = 0
     let launched: u64 = 0
     for i in start_idx..active_count {
         if launched >= 3 { break }
@@ -266,7 +266,7 @@ priv fn trigger_perfect_dodge(mut w: World) {
     // Automatic 3-sword golden counter-volley homing straight onto the nearest threat!
     let target = find_best_target(w, 34.0)
     let active_count = effective_sword_count(w)
-    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    let start_idx: u64 = 0
     let launched: u64 = 0
     for i in start_idx..active_count {
         if launched >= 3 { break }
@@ -311,6 +311,8 @@ pub fn damage_player_from(mut w: World, amount: f32, attacker_idx: i32, unblocka
     // 血煉曲魂 (Qu Hun Iron-Puppet Guardian Perk): every 14s intercepts hit, reducing damage by 45% + unleashing bronze shockwave!
     let quhun_m = if (w.story_perks & PERK_QUHUN_GUARD) != 0 && w.quhun_ward_cd <= 0.05f32 {
         w.quhun_ward_cd = 14.0f32
+        w.sfx_mask2 |= SFX2_PARRY_GUARD
+        push_combat_event(mut w, EV_QUHUN_GUARD, 45.0f32, w.player.x, w.player.y + 2.45f32, w.player.z, 0)
         spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.2f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 8.2, 0.52)
         spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 1.3f32, w.player.z, 9.0, 1.0, 0.84, 0.30, 0.30, 0.52)
         for qi in 0..MAX_ENEMIES {
@@ -435,6 +437,9 @@ pub fn damage_enemy_core(
         w.sfx_mask |= SFX_CRIT
         w.cam.shake = clampf(w.cam.shake + 0.14f32, 0.0, 1.0)
         push_combat_event(mut w, EV_CRIT, amount, ex, ey + 2.0f32, ez, 0)
+        if ambush && can_relic {
+            push_combat_event(mut w, EV_AMBUSH, amount, ex, ey + 2.65f32, ez, 0)
+        }
         spawn_burst(mut w, 12, 1, ex, ey + 1.35f32, ez, 9.2, 1.0, 0.88, 0.32, 0.28, 0.44)
         add_style_points(mut w, 28.0)
         // 神雷天師流 passive: Crits call down a golden bolt onto the struck enemy!
@@ -452,6 +457,9 @@ pub fn damage_enemy_core(
     } else {
         w.sfx_mask |= SFX_HIT
         push_combat_event(mut w, EV_DMG, amount, ex, ey + 1.85f32, ez, 0)
+        if ambush && can_relic {
+            push_combat_event(mut w, EV_AMBUSH, amount, ex, ey + 2.55f32, ez, 0)
+        }
         spawn_burst(mut w, 7, 1, ex, ey + 1.2f32, ez, 7.0, 0.36, 1.0, 0.78, 0.22, 0.38)
         add_style_points(mut w, 15.0)
     }
@@ -655,6 +663,7 @@ pub fn aura_fx_col(w: World) -> u8 {
         1 => FX_COL_GOLD,
         2 => FX_COL_THUNDER,
         3 => FX_COL_CRIMSON,
+        4 => FX_COL_STARLIGHT,
         _ => if w.player.realm >= 7 { FX_COL_GOLD } else { FX_COL_CYAN },
     }
 }
@@ -664,6 +673,7 @@ pub fn aura_trail_rgb(w: World) -> (f32, f32, f32) {
         1 => (1.0f32, 0.88f32, 0.34f32),
         2 => (0.36f32, 0.92f32, 1.0f32),
         3 => (1.0f32, 0.28f32, 0.28f32),
+        4 => (0.86f32, 0.46f32, 1.0f32),
         _ => (0.28f32, 1.0f32, 0.76f32),
     }
 }

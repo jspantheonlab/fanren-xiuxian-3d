@@ -548,7 +548,7 @@ export class PavilionController {
     });
     const auraCur = Math.round(hud[185] || 0);
     const auraMask = Math.round(hud[186] || 1);
-    for (let a = 0; a < 4; a++) {
+    for (let a = 0; a < 5; a++) {
       const card = document.getElementById(`aura-card-${a}`);
       const tag = document.getElementById(`aura-tag-${a}`);
       const unlocked = (auraMask & (1 << a)) !== 0;

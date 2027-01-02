@@ -161,6 +161,7 @@ export class SettingsUI {
     const elDmgNums = document.getElementById("set-dmg-nums");
     const elShake = document.getElementById("set-reduced-shake");
     const elHcTele = document.getElementById("set-hc-tele");
+    const elObjBeacon = document.getElementById("set-obj-beacon");
     elUiScale?.addEventListener("input", () => {
       const v = Number(elUiScale.value);
       if (elUiScaleVal) elUiScaleVal.textContent = `${Math.round(v * 100)}%`;
@@ -175,6 +176,9 @@ export class SettingsUI {
     elHcTele?.addEventListener("change", () => {
       this.settings.update("accessibility", { highContrastTelegraph: elHcTele.checked });
       this.settings.applyAccessibilityToDom();
+    });
+    elObjBeacon?.addEventListener("change", () => {
+      this.settings.update("accessibility", { showObjectiveBeacon: elObjBeacon.checked });
     });
 
     // Modules & Content Packs
@@ -237,6 +241,7 @@ export class SettingsUI {
     setChk("set-dmg-nums", acc.showDamageNumbers);
     setChk("set-reduced-shake", acc.reducedShake);
     setChk("set-hc-tele", acc.highContrastTelegraph);
+    setChk("set-obj-beacon", acc.showObjectiveBeacon !== false);
 
     if (this.gpStatus) {
       this.gpStatus.textContent = this.input?.gamepadConnected

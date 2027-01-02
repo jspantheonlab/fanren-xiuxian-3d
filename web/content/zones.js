@@ -62,7 +62,7 @@ export const ZONES_CONTENT = [
     id: "zone_starry_sea",
     zoneId: 5,
     nameKey: "zone.5",
-    bgmKey: "bgm.1",
+    bgmKey: "bgm.6",
     playableRadius: 105,
     isDungeon: false,
     bossId: "boss_wen",

@@ -66,11 +66,12 @@ export class VrmPass {
     const time = header[51];
     const isTitle = Math.round(header[63]) === 0;
 
-    // Max VRM shadow/outline distances scale smoothly with quality tier (Hero & Boss always full detail!)
+    // Max VRM shadow/outline/LOD distances scale smoothly with quality tier (Hero & Boss always full detail!)
     const maxShadowDist = qualityTier >= 2 ? 22.0 : (qualityTier === 1 ? 16.0 : 10.0);
     const maxShadowDist2 = maxShadowDist * maxShadowDist;
     const outlineDist = qualityTier >= 2 ? 18.0 : (qualityTier === 1 ? 13.0 : 8.0);
     const blendDist = qualityTier >= 2 ? 20.0 : 14.0;
+    const mobVrmMaxDist = qualityTier >= 2 ? 46.0 : (qualityTier === 1 ? 38.0 : 28.0);
 
     for (let i = 0; i < instCount; i++) {
       const base = i * WASM_INST_STRIDE;
@@ -80,13 +81,17 @@ export class VrmPass {
       const model = this.vrm.slots[slot];
       if (!model) continue;
 
-      this._vrmIdxSet.add(i);
       const wx = instances[base + 12];
       const wy = instances[base + 13];
       const wz = instances[base + 14];
       const dxC = wx - camX, dyC = (wy + 1.1) - camY, dzC = wz - camZ;
       const camDist = Math.hypot(dxC, dyC, dzC);
       const isHeroOrBoss = slot === "han_li" || slot === "rival" || instances[base + 27] > 0.5;
+      const isRegularMob = !isHeroOrBoss && (slot === "blood_cult" || slot === "wraith");
+      // Distance LOD fallback: far non-boss mobs render via single instanced batch in ScenePass (0 VRM draw calls!)
+      if (isRegularMob && camDist > mobVrmMaxDist) continue;
+
+      this._vrmIdxSet.add(i);
       const inFrustum = isHeroOrBoss || sphereInFrustum(frustumPlanes, wx, wy + 1.1, wz, 2.9);
 
       const dxS = wx - shX, dzS = wz - shZ;
@@ -96,6 +101,11 @@ export class VrmPass {
       if (!inFrustum && !inShadow) continue;
 
       const flags = instances[base + 23];
+      const tintColor = [
+        Math.max(0.25, Math.min(1.45, instances[base + 16] || 1.0)),
+        Math.max(0.25, Math.min(1.45, instances[base + 17] || 1.0)),
+        Math.max(0.25, Math.min(1.45, instances[base + 18] || 1.0)),
+      ];
       const matCopy = new Float32Array(16);
       for (let k = 0; k < 16; k++) matCopy[k] = instances[base + k];
       const meditating = meshId === 24
@@ -160,7 +170,7 @@ export class VrmPass {
           };
 
       const item = {
-        idx: i, slot, model, mat: matCopy, state, hitFlash, meditating,
+        idx: i, slot, model, mat: matCopy, state, hitFlash, meditating, tintColor,
         camDist, isHeroOrBoss, inFrustum, inShadow,
         drawOutlines: isHeroOrBoss || isTitle || camDist < outlineDist,
         drawBlendOverlays: isHeroOrBoss || isTitle || camDist < blendDist,
@@ -172,6 +182,13 @@ export class VrmPass {
       this._slotUsage.set(slot, (this._slotUsage.get(slot) || 0) + 1);
       if (inFrustum) this._visibleItems.push(item);
       if (inShadow) this._shadowItems.push(item);
+    }
+
+    // Cap VRM shadow casters to Hero/Bosses + nearest non-boss rigs so Overworld locks at 60 FPS!
+    const maxShadowCasters = qualityTier >= 2 ? 7 : (qualityTier === 1 ? 5 : 3);
+    if (this._shadowItems.length > maxShadowCasters) {
+      this._shadowItems.sort((a, b) => (a.isHeroOrBoss === b.isHeroOrBoss ? a.camDist - b.camDist : (a.isHeroOrBoss ? -1 : 1)));
+      this._shadowItems.length = maxShadowCasters;
     }
 
     this.totalVrms = this._vrmIdxSet.size;
@@ -242,6 +259,7 @@ export class VrmPass {
       this.vrm.drawMain(item.model, item.mat, item.hitFlash, vEnv, {
         drawOutlines: outlinesEnabled && item.drawOutlines,
         drawBlendOverlays: item.drawBlendOverlays,
+        tintColor: item.tintColor,
       });
 
       if (

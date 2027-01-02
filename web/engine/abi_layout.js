@@ -113,6 +113,7 @@ export const PERK = {
   YUANYAO_FLAME: 8,
   SKY_TRIAL: 16,
   JIYIN_TRUCE: 32,
+  MASTERY_AURA: 64,
 };
 
 export const INTERACT = {
@@ -145,4 +146,6 @@ export const BOSS_PATTERN = {
   METEOR_RAIN: 3,
   THUNDER_SWEEP: 4,
   BLOOD_SURGE: 5,
+  SIX_PATHS: 6,
+  CORPSE_FLAME: 7,
 };

@@ -32,6 +32,16 @@ pub fn step_danger_zones(mut w: World, dt: f32) {
                 spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CRIMSON, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, dz.radius * 1.2f32, 0.58)
                 spawn_burst(mut w, 28, 0, dz.x, dz.y + 1.6f32, dz.z, 12.0, 1.0, 0.30, 0.18, 0.40, 0.72)
                 w.sfx_mask |= SFX_THUNDER
+            } else if dk == DZ_VIOLET_FLAME {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_STARLIGHT, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.44f32, 16.5, 0.64)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_STARLIGHT, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.9, dz.radius * 1.22f32, 0.56)
+                spawn_burst(mut w, 26, 1, dz.x, dz.y + 1.5f32, dz.z, 11.5, 0.86, 0.34, 1.0, 0.38, 0.68)
+                w.sfx_mask |= SFX_THUNDER
+            } else if dk == DZ_CORPSE_FLAME {
+                spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_EMERALD, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.44f32, 14.5, 0.64)
+                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_EMERALD, dz.x, dz.y + 0.18f32, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.85, dz.radius * 1.18f32, 0.56)
+                spawn_burst(mut w, 26, 1, dz.x, dz.y + 1.4f32, dz.z, 10.8, 0.28, 0.98, 0.58, 0.36, 0.68)
+                w.sfx_mask |= SFX_ARRAY
             } else {
                 spawn_bolt(mut w, 0, dz.x, dz.y, dz.z, 30.0, 0.56)
                 spawn_skill_fx(mut w, VFX_PILLAR, FX_COL_GOLD, dz.x, dz.y, dz.z, 0.0, 0.0, 0.0, 0.0, 0.0, dz.radius * 0.38f32, 18.0, 0.58)

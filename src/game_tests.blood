@@ -793,14 +793,19 @@ test "Wind-Thunder Wings toggle, boost flight speed, cut flight Qi drain, unleas
     assert upgrade_artifact(mut w, 3) == 1u32
     assert w.player.wings_tier == 2u32
 
-    // 3. Flight with Wind-Thunder Wings: faster cruise than standard flight
-    w.player.flying = 1
+    // 3. Flight ALWAYS uses Wind-Thunder Wings (auto-unfurls wings, zero sword-riding!)
+    w.player.wings_active = 0
     w.player.qi = w.player.max_qi
+    world_step(mut w, 0.02, IN_TOGGLE_FLIGHT, 0.0, 0.0, 0.0)
+    assert w.player.flying == 1u32
+    assert w.player.wings_active == 1u32
+    assert w.swords[0].state != SWORD_RIDE
     for _ in 0..45u64 {
         world_step(mut w, 0.02, IN_FORWARD, 0.0, 0.0, 0.0)
     }
     let speed_with_wings = std.f32.sqrt(w.player.vx * w.player.vx + w.player.vz * w.player.vz)
     assert speed_with_wings > 22.0f32
+    assert w.swords[0].state != SWORD_RIDE
 
     // 4. Wind-Thunder Flash-Blink (IN_DASH) damages nearby enemy with thunderbolt & shorter cooldown
     w.player.flying = 0
@@ -912,7 +917,8 @@ test "AAA schools, Boss Rush 4-stage gauntlet, NG+ scaling & v3 save persistence
     }
     assert w.boss_rush_stage == 2u32
     assert w.player.realm >= 1u32 // Boss Rush Stage 1 clear immediately levels up Han Li!
-    assert w.enemies[15].alive == 1u8 && w.enemies[15].kind.to_u32() == ENEMY_BOSS_FROST
+    assert w.enemies[15].alive == 1u8 && w.enemies[15].kind.to_u32() == ENEMY_BOSS_WEN
+    assert w.boss_intro_kind == 5u32
 
     // New Game+ increments cycle, preserves school & scales enemy HP up
     assert start_ng_plus(mut w) == 1u32
@@ -1238,4 +1244,85 @@ test "breakable dungeon spirit locks, sky rings, ancient steles, shrines, and ri
     assert w2.story_perks == w.story_perks
     assert w2.chests_opened == w.chests_opened
     assert w2.visited_realms == w.visited_realms
+}
+
+test "v4 master polish: 6-Sovereign Boss Rush, Starlight Aura, BGM_STARRY, Wen/Jiyin patterns & SFX2 cues" {
+    assert BGM_STARRY == 6u32
+    assert BGM_COUNT == 7u32
+    assert BOSS_PAT_SIX_PATHS == 6u32
+    assert BOSS_PAT_CORPSE_FLAME == 7u32
+
+    // 1. Starry Sea zone maps to BGM_STARRY (6) in HUD telemetry
+    let w = make_test_world()
+    enter_zone(mut w, ZONE_STARRY_SEA)
+    w.enemies[15].alive = 0 // Ensure non-boss BGM plays
+    let hud = Vec.filled<f32>(HUD_FLOATS, 0.0)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[154] == BGM_STARRY.to_f32()
+
+    // 2. Bespoke Wen Tianren (Six-Paths Violet Flame) & Patriarch Jiyin (Corpse-Flame Coffin Ring) patterns!
+    assert spawn_rival_boss(mut w, 1) == 1u32
+    assert w.enemies[15].kind.to_u32() == ENEMY_BOSS_WEN
+    w.boss_intro_timer = 0.0
+    w.enemies[15].hp = w.enemies[15].max_hp * 0.50f32
+    w.boss_special_cd = 0.01f32
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_WEN, 0.02f32)
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_WEN, 0.90f32)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[HUD_BOSS_PATTERN] == BOSS_PAT_SIX_PATHS.to_f32()
+
+    assert spawn_rival_boss(mut w, 2) == 1u32
+    assert w.enemies[15].kind.to_u32() == ENEMY_BOSS_JIYIN
+    w.boss_intro_timer = 0.0
+    w.enemies[15].hp = w.enemies[15].max_hp * 0.50f32
+    w.boss_special_cd = 0.01f32
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_JIYIN, 0.02f32)
+    check_boss_phase2_and_aoe(mut w, 15, ENEMY_BOSS_JIYIN, 0.90f32)
+    assert pack_hud(w, mut hud) == HUD_FLOATS.to_u32()
+    assert hud[HUD_BOSS_PATTERN] == BOSS_PAT_CORPSE_FLAME.to_f32()
+
+    // 3. Full 6-Sovereign Boss Rush progression unlocks 5th Sword Aura (AURA_STARLIGHT = 4)!
+    assert start_boss_rush(mut w) == 1u32
+    let expected_kinds: [u32; 6] = [
+        ENEMY_DRAGON_BOSS, ENEMY_BOSS_WEN, ENEMY_BOSS_JIYIN,
+        ENEMY_BOSS_FROST, ENEMY_BOSS_ABYSS, ENEMY_BOSS_THUNDER,
+    ]
+    for st in 0..6u64 {
+        assert w.boss_rush_stage == (st + 1).to_u32()
+        assert w.enemies[15].kind.to_u32() == expected_kinds[st]
+        let _ = skip_cinematic(mut w)
+        w.enemies[15].alive = 0
+        for _ in 0..80u64 {
+            world_step(mut w, 0.02, 0, 0.0, 0.0, 0.0)
+        }
+    }
+    assert w.boss_rush_stage == 7u32
+    assert (w.player.auras_unlocked & 16u32) != 0u32
+    assert set_aura_style(mut w, AURA_STARLIGHT) == 1u32
+    assert w.player.aura_style == AURA_STARLIGHT
+
+    // 4. Dedicated v4 SFX2 cues fire cleanly for Stele, Shrine, Seal Shatter, Fast Travel!
+    w.sfx_mask2 = 0
+    assert read_ancient_stele(mut w, 1) == 1u32
+    assert (w.sfx_mask2 & SFX2_STELE) != 0u32
+    w.sfx_mask2 = 0
+    assert invoke_spirit_shrine(mut w, 0) == 1u32
+    assert (w.sfx_mask2 & SFX2_SHRINE) != 0u32
+    w.sfx_mask2 = 0
+    assert fast_travel_to(mut w, ZONE_OVERWORLD, 0.0, 0.0) == 1u32
+    assert (w.sfx_mask2 & SFX2_FAST_TRAVEL) != 0u32
+    enter_zone(mut w, ZONE_FROST_PALACE)
+    w.sfx_mask2 = 0
+    assert break_dungeon_seal(mut w, 0) == 1u32
+    assert (w.sfx_mask2 & SFX2_SEAL_SHATTER) != 0u32
+
+    // 5. Save/Load round-trip preserves AURA_STARLIGHT and PERK_MASTERY_AURA!
+    assert set_story_perks(mut w, PERK_QUHUN_GUARD | PERK_MASTERY_AURA) == 1u32
+    let save_buf: [f32; 48] = [0.0; 48]
+    assert export_save(w, mut save_buf) == SAVE_FLOATS.to_u32()
+    let w2 = make_test_world()
+    assert import_save(mut w2, save_buf) == 1u32
+    assert w2.player.aura_style == AURA_STARLIGHT
+    assert (w2.player.auras_unlocked & 16u32) != 0u32
+    assert (w2.story_perks & PERK_MASTERY_AURA) != 0u32
 }

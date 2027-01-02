@@ -53,6 +53,7 @@ pub const PERK_ZILING_MARKET: u32 = 4  // 妙音仙緣: 25% Spirit Stone discoun
 pub const PERK_YUANYAO_FLAME: u32 = 8  // 鬼靈陰冥: +18% Posture break & +15% dmg vs Wraiths & Abyss Demons
 pub const PERK_SKY_TRIAL: u32 = 16     // 九霄御風: +15% Wing Flight & Dash speed, -20% flight Qi drain
 pub const PERK_JIYIN_TRUCE: u32 = 32   // 虛天暗盟: Automatically unlocks 1st Frost Lock on entering Xu Tian Frost Palace
+pub const PERK_MASTERY_AURA: u32 = 64  // 萬象歸宗: 80%+ Chronicle Mastery unlocks 5th Sword Aura (紫靈星輝)
 
 // Boss telegraph kinds exposed to HUD & Boss Director UI
 pub const TELEGRAPH_NONE: u32 = 0
@@ -68,6 +69,8 @@ pub const BOSS_PAT_FROST_PRISON: u32 = 2
 pub const BOSS_PAT_METEOR_RAIN: u32 = 3
 pub const BOSS_PAT_THUNDER_SWEEP: u32 = 4
 pub const BOSS_PAT_BLOOD_SURGE: u32 = 5
+pub const BOSS_PAT_SIX_PATHS: u32 = 6
+pub const BOSS_PAT_CORPSE_FLAME: u32 = 7
 
 // Render instance flag bits (interpreted by WebGL2 RenderGraph shaders)
 pub const FLAG_NONE: f32 = 0.0f32

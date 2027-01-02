@@ -13,9 +13,9 @@ export class FoliageRibbonPass {
   }
 
   drawGrass(ctx) {
-    const { gl, vp, lightVp, header, shadowTex, charState, qualityTier, scenePass } = ctx;
+    const { gl, vp, lightVp, header, shadowTex, charState, qualityTier, scenePass, frustumPlanes } = ctx;
     if (Math.round(charState?.zone ?? 0) !== 0) return;
-    this.grassField.drawGrass(gl, vp, lightVp, header, shadowTex, qualityTier);
+    this.grassField.drawGrass(gl, vp, lightVp, header, shadowTex, qualityTier, frustumPlanes);
     scenePass.bindSceneProgramAndSharedTextures(ctx);
   }
 
@@ -34,8 +34,9 @@ export class FoliageRibbonPass {
       gl, vp, camPosArr, instances, instCount, time,
       charState?.auraStyle || 0, charState?.school || 0, combatBoost,
     );
-    if (Math.round(charState?.zone ?? 0) === 0) {
-      this.grassField.drawFireflies(gl, vp, view, time, qualityTier);
+    const zone = Math.round(charState?.zone ?? 0);
+    if (zone !== 4) {
+      this.grassField.drawFireflies(gl, vp, view, time, qualityTier, zone);
     }
   }
 }

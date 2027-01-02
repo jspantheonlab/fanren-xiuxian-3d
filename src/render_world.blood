@@ -312,13 +312,19 @@ pub fn pack_render_world(
     push_inst_anim(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_QUHUN_VALLEY_X, qh_y, NPC_QUHUN_VALLEY_Z), 2.55f32, 0.0, 0.0, 1.12, 1.12, 1.12),
-        MESH_NPC_ELDER, 0.84, 0.76, 0.64, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        MESH_NPC_ELDER, 0.84, 0.66, 0.48, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
         0.0, w.time * 0.35f32, 0.0, 0.0,
     )
     push_inst(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_QUHUN_VALLEY_X, qh_y + 0.09f32, NPC_QUHUN_VALLEY_Z), w.time * 0.7f32, 0.0, 0.0, 1.65, 1.0, 1.65),
         MESH_RUNE_RING, 0.96, 0.74, 0.28, 0.56, 0.75, 0.85, FLAG_ADDITIVE,
+    )
+    // Qu Hun Signature Floating Iron-Puppet Guard Ring orbiting his torso
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_QUHUN_VALLEY_X, qh_y + 1.18f32, NPC_QUHUN_VALLEY_Z), -w.time * 1.6f32, 0.26, 0.14, 1.12, 1.0, 1.12),
+        MESH_RUNE_RING, 0.95, 0.70, 0.26, 0.68, 0.88, 0.90, FLAG_ADDITIVE,
     )
     // Li Feiyu Memorial Sword-Monument & Maple Pavilion at Seven Mysteries Glen
     let lf_y = terrain_height(NPC_LIFEIYU_X, NPC_LIFEIYU_Z)
@@ -563,44 +569,75 @@ pub fn pack_render_world(
     push_inst_anim(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_ZILING_X, zl_y, NPC_ZILING_Z), -0.62f32, 0.0, 0.0, 1.02, 1.02, 1.02),
-        MESH_NPC_NANGONG, 0.94, 0.74, 1.18, 1.0, 0.06, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        MESH_NPC_NANGONG, 0.96, 0.58, 1.28, 1.0, 0.06, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
         0.0, w.time * 0.65f32, 0.0, 0.0,
     )
     push_inst(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_ZILING_X, zl_y + 0.09f32, NPC_ZILING_Z), w.time * 0.95f32, 0.0, 0.0, 1.65, 1.0, 1.65),
-        MESH_RUNE_RING, 0.86, 0.48, 1.0, 0.62, 0.82, 0.88, FLAG_ADDITIVE,
+        MESH_RUNE_RING, 0.88, 0.46, 1.0, 0.66, 0.86, 0.88, FLAG_ADDITIVE,
+    )
+    // Zi Ling Signature Floating Violet Silk Celestial Halo behind shoulders!
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_ZILING_X + 0.26f32, zl_y + 1.52f32, NPC_ZILING_Z - 0.32f32), -0.62f32, HALF_PI, w.time * 1.15f32, 1.18, 1.18, 1.18),
+        MESH_LOTUS_HALO, 0.92, 0.52, 1.0, 0.78, 0.95, 0.95, FLAG_ADDITIVE,
     )
     let yy_y = starry_sea_height(NPC_YUANYAO_X, NPC_YUANYAO_Z)
     push_inst_anim(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_YUANYAO_X, yy_y, NPC_YUANYAO_Z), -1.45f32, 0.0, 0.0, 1.0, 1.0, 1.0),
-        MESH_NPC_NANGONG, 0.68, 1.08, 1.12, 1.0, 0.08, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        MESH_NPC_NANGONG, 0.56, 1.14, 1.18, 1.0, 0.08, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
         0.0, w.time * 0.55f32, 0.0, 0.0,
     )
     push_inst(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_YUANYAO_X, yy_y + 0.09f32, NPC_YUANYAO_Z), -w.time * 0.95f32, 0.0, 0.0, 1.65, 1.0, 1.65),
-        MESH_RUNE_RING, 0.34, 1.0, 0.94, 0.64, 0.84, 0.9, FLAG_ADDITIVE,
+        MESH_RUNE_RING, 0.32, 1.0, 0.94, 0.66, 0.86, 0.9, FLAG_ADDITIVE,
+    )
+    // Yuan Yao Signature Orbiting Ghost-Spirit Lantern Orb!
+    let yy_lx = NPC_YUANYAO_X + std.f32.cos(w.time * 1.6f32) * 0.95f32
+    let yy_lz = NPC_YUANYAO_Z + std.f32.sin(w.time * 1.6f32) * 0.95f32
+    let yy_ly = yy_y + 1.55f32 + std.f32.sin(w.time * 3.1f32) * 0.16f32
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(yy_lx, yy_ly, yy_lz), w.time * 2.4f32, 0.0, 0.0, 0.24, 0.24, 0.24),
+        MESH_ORB, 0.34, 1.0, 0.92, 0.94, 1.15, 1.0, FLAG_ADDITIVE,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(yy_lx, yy_ly, yy_lz), -w.time * 2.8f32, 0.6, 0.3, 0.44, 1.0, 0.44),
+        MESH_RUNE_RING, 0.34, 1.0, 0.94, 0.72, 0.92, 0.95, FLAG_ADDITIVE,
     )
     let jy_y = starry_sea_height(NPC_JIYIN_STAR_X, NPC_JIYIN_STAR_Z)
     push_inst_anim(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_JIYIN_STAR_X, jy_y, NPC_JIYIN_STAR_Z), 1.35f32, 0.0, 0.0, 1.16, 1.16, 1.16),
-        MESH_BLOOD_CULT, 0.82, 0.92, 0.78, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
+        MESH_BLOOD_CULT, 0.64, 1.10, 0.72, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
         0.0, w.time * 0.45f32, 0.0, 0.0,
     )
     push_inst(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_JIYIN_STAR_X, jy_y + 0.09f32, NPC_JIYIN_STAR_Z), w.time * 1.1f32, 0.0, 0.0, 1.85, 1.0, 1.85),
-        MESH_RUNE_RING, 0.36, 0.96, 0.62, 0.56, 0.78, 0.85, FLAG_ADDITIVE,
+        MESH_RUNE_RING, 0.28, 0.98, 0.58, 0.60, 0.84, 0.85, FLAG_ADDITIVE,
+    )
+    // Jiyin Signature Ghostly Corpse-Flame Halo Ring behind back
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_JIYIN_STAR_X - 0.38f32, jy_y + 1.65f32, NPC_JIYIN_STAR_Z - 0.10f32), 1.35f32, HALF_PI, -w.time * 1.4f32, 1.32, 1.32, 1.32),
+        MESH_LOTUS_HALO, 0.28, 0.98, 0.58, 0.74, 0.96, 0.92, FLAG_ADDITIVE,
     )
     let qs_y = starry_sea_height(NPC_QUHUN_STAR_X, NPC_QUHUN_STAR_Z)
     push_inst_anim(
         mut inst_count, mut instances, max_inst,
         mat4_trs(vec3(NPC_QUHUN_STAR_X, qs_y, NPC_QUHUN_STAR_Z), 0.32f32, 0.0, 0.0, 1.12, 1.12, 1.12),
-        MESH_NPC_ELDER, 0.84, 0.76, 0.64, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
+        MESH_NPC_ELDER, 0.84, 0.66, 0.48, 1.0, 0.05, 0.78, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR,
         0.0, w.time * 0.35f32, 0.0, 0.0,
+    )
+    push_inst(
+        mut inst_count, mut instances, max_inst,
+        mat4_trs(vec3(NPC_QUHUN_STAR_X, qs_y + 1.18f32, NPC_QUHUN_STAR_Z), -w.time * 1.6f32, 0.26, 0.14, 1.12, 1.0, 1.12),
+        MESH_RUNE_RING, 0.95, 0.70, 0.26, 0.68, 0.88, 0.90, FLAG_ADDITIVE,
     )
     // Starry Sea Portals: South Return Gate to Tiannan & North Xu Tian Sea Gate -> Frost Palace!
     let sr_y = starry_sea_height(STAR_RETURN_X, STAR_RETURN_Z)
@@ -1193,13 +1230,18 @@ pub fn pack_render_world(
             push_inst_anim(
                 mut inst_count, mut instances, max_inst,
                 mat4_trs(vec3(NPC_JIYIN_FROST_X, jfy, NPC_JIYIN_FROST_Z), 0.75f32, 0.0, 0.0, 1.15, 1.15, 1.15),
-                MESH_BLOOD_CULT, 0.82, 0.94, 0.82, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
+                MESH_BLOOD_CULT, 0.64, 1.10, 0.72, 1.0, 0.08, 0.72, FLAG_CLOTH + FLAG_CHARACTER + FLAG_DONGHUA_CHAR + FLAG_CHAR_CULT,
                 0.0, w.time * 0.45f32, 0.0, 0.0,
             )
             push_inst(
                 mut inst_count, mut instances, max_inst,
                 mat4_trs(vec3(NPC_JIYIN_FROST_X, jfy + 0.10f32, NPC_JIYIN_FROST_Z), w.time * 1.1f32, 0.0, 0.0, 1.75, 1.0, 1.75),
-                MESH_RUNE_RING, 0.36, 0.96, 0.62, 0.54, 0.78, 0.85, FLAG_ADDITIVE,
+                MESH_RUNE_RING, 0.28, 0.98, 0.58, 0.58, 0.84, 0.85, FLAG_ADDITIVE,
+            )
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_trs(vec3(NPC_JIYIN_FROST_X - 0.28f32, jfy + 1.62f32, NPC_JIYIN_FROST_Z - 0.28f32), 0.75f32, HALF_PI, -w.time * 1.4f32, 1.28, 1.28, 1.28),
+                MESH_LOTUS_HALO, 0.28, 0.98, 0.58, 0.72, 0.96, 0.92, FLAG_ADDITIVE,
             )
         }
     }

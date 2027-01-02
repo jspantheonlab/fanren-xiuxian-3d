@@ -387,7 +387,7 @@ export class StoryController {
     if (!sq) return false;
     const alreadyDone = Boolean(this.chronicle.sideQuests[sqId]);
     this.chronicle.sideQuests[sqId] = true;
-    this.chronicle.perksMask = (this.chronicle.perksMask | sq.perkBit) & 63;
+    this.chronicle.perksMask = (this.chronicle.perksMask | sq.perkBit) & 127;
     this.hooks.setStoryPerks?.(this.chronicle.perksMask);
     if (!alreadyDone) {
       if (opts.dao) {
@@ -1240,6 +1240,25 @@ export class StoryController {
     const castUnlockedCount = CAST_ORDER.filter((id) => this._isCastUnlocked(id, hud)).length;
     if (this.dom.chronicleCastCount) this.dom.chronicleCastCount.textContent = `${castUnlockedCount}/${CAST_ORDER.length}`;
 
+    // Compact Exploration & Mastery Progress Banner (6 canonical pillars + 80% Starlight Aura unlock!)
+    const mastery = this.computeMastery(hud);
+    const mPctEl = document.getElementById("chron-mastery-pct");
+    const mFillEl = document.getElementById("chron-mastery-fill");
+    const mChipsEl = document.getElementById("chron-mastery-chips");
+    if (mPctEl) mPctEl.textContent = `${mastery.pct}%`;
+    if (mFillEl) mFillEl.style.width = `${mastery.pct}%`;
+    if (mChipsEl) {
+      const chip = (key, cur, max) => `<span class="chron-mastery-chip${cur >= max ? " done" : ""}">${escapeHtml(t(key, { cur, max }))}</span>`;
+      mChipsEl.innerHTML = [
+        chip("chron.m.regions", mastery.regions, 16),
+        chip("chron.m.slips", mastery.slips, 16),
+        chip("chron.m.steles", mastery.steles, 12),
+        chip("chron.m.quests", mastery.quests, 6),
+        chip("chron.m.bonds", mastery.bonds, 3),
+        chip("chron.m.rush", mastery.rush, 6),
+      ].join("");
+    }
+
     // ---- Tab 1: 7 Canonical Volumes ----
     if (this.chronicleTab === "volumes") {
       const selVolNum = Math.min(7, Math.max(1, this.selectedChronVol || vol));
@@ -1713,6 +1732,27 @@ export class StoryController {
       this.chronicle.currentVolume = targetVol;
       this.saveChronicle();
     }
+  }
+
+  computeMastery(hud = null) {
+    const h = hud || this.lastHud || [];
+    const regions = Array.isArray(this.chronicle.discoveredRegions)
+      ? Math.min(16, this.chronicle.discoveredRegions.length)
+      : 1;
+    const slips = countBits(Math.round(h[182] || 0), 16);
+    const steles = countBits(Math.round(h[249] || 0), 12);
+    const quests = SIDE_QUESTS.filter((q) => Boolean(this.chronicle.sideQuests[q.id])).length;
+    const bonds = COMPANION_BONDS.filter((b) => (this.chronicle.bonds[b.id] || 0) >= 3).length;
+    const rushBest = h[213] || 0;
+    const rushStage = Math.round(h[211] || 0);
+    const rush = (rushBest > 0.1 || rushStage >= 7) ? 6 : Math.max(0, Math.min(6, rushStage > 0 ? rushStage - 1 : 0));
+    const pct = Math.min(100, Math.round((((regions / 16) + (slips / 16) + (steles / 12) + (quests / 6) + (bonds / 3) + (rush / 6)) / 6) * 100));
+    if (pct >= 80 && ((this.chronicle.perksMask || 0) & 64) === 0) {
+      this.chronicle.perksMask = ((this.chronicle.perksMask || 0) | 64) & 127;
+      this.hooks.setStoryPerks?.(this.chronicle.perksMask);
+      this.saveChronicle();
+    }
+    return { regions, slips, steles, quests, bonds, rush, pct };
   }
 
   getAscensionEnding(hud) {

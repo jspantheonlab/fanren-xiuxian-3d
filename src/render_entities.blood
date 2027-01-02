@@ -98,9 +98,9 @@ pub fn pack_render_entities(
     }
 
     // Iconic 《凡人修仙傳》 青竹蜂雲劍陣 Open-Center 36-Sword Mandala Wheel:
-    // Unfurls during 大庚劍陣, 御劍飛行 (when 風雷翅 are stowed), 打坐修煉 and combat combos —
-    // keeping 風雷翼飛 soaring silhouettes 100% unobstructed when Wind-Thunder Wings are deployed!
-    let show_wheel = (w.array.active != 0 || w.player.meditating != 0 || (w.player.flying != 0 && w.player.wings_active == 0) || w.player.combo > 0) && !close_up && w.interact_kind == INTERACT_NONE
+    // Unfurls during 大庚劍陣, 打坐修煉 and combat combos —
+    // keeping 風雷翼飛 soaring wing silhouettes 100% unobstructed!
+    let show_wheel = (w.array.active != 0 || w.player.meditating != 0 || w.player.combo > 0) && w.player.flying == 0 && !close_up && w.interact_kind == INTERACT_NONE
     if show_wheel {
         let back_d = if w.array.active != 0 { 0.88f32 } else { 0.72f32 }
         let wx = w.player.x - std.f32.sin(w.player.yaw) * back_d
@@ -118,6 +118,7 @@ pub fn pack_render_entities(
             1 => (1.08f32, 0.86f32, 0.28f32),
             2 => (0.36f32, 0.88f32, 1.18f32),
             3 => (1.16f32, 0.24f32, 0.24f32),
+            4 => (0.88f32, 0.48f32, 1.24f32),
             _ => (0.34f32, 1.0f32, 0.80f32),
         }
         push_inst(
@@ -127,7 +128,7 @@ pub fn pack_render_entities(
         )
     }
     // Canonical Golden 辟邪神雷 × Electric Wind-Cyan slipstream vortex underfoot when soaring with 風雷翅!
-    if w.player.flying != 0 && w.player.wings_active != 0 && !close_up {
+    if w.player.flying != 0 && !close_up {
         let wy_ring = w.player.y + p_bob - 0.10f32
         push_inst(
             mut inst_count, mut instances, max_inst,
@@ -216,6 +217,8 @@ pub fn pack_render_entities(
             (0.34f32, 0.86f32, 1.20f32)
         } else if w.player.aura_style == AURA_CRIMSON {
             (1.18f32, 0.22f32, 0.24f32)
+        } else if w.player.aura_style == AURA_STARLIGHT {
+            (0.88f32, 0.48f32, 1.24f32)
         } else {
             (0.26f32, 0.98f32, 0.76f32)
         }
@@ -376,45 +379,33 @@ pub fn pack_render_entities(
             MESH_RUNE_RING, ar, ag, ab, 0.48, 0.65, 0.8, FLAG_ADDITIVE,
         )
 
-        // Rival's 8 Flying Swords (sword 0 becomes the ride blade during御劍飛行!)
+        // Rival's 8 Orbiting Flying Swords (rivals also soar on 風雷翅, never sword-riding!)
         let r_fwd_x = std.f32.sin(w.remote.yaw)
         let r_fwd_z = std.f32.cos(w.remote.yaw)
         for i in 0..8u64 {
-            if w.remote.flying != 0 && i == 0 {
-                push_inst(
-                    mut inst_count, mut instances, max_inst,
-                    mat4_aim_z(vec3(w.remote.x, w.remote.y + r_bob - 0.08f32, w.remote.z), vec3(r_fwd_x, 0.0, r_fwd_z), 1.65, 1.65, 1.65),
-                    MESH_FLYING_SWORD,
-                    if is_pvp { 1.15f32 } else { 0.72f32 },
-                    if is_pvp { 0.48f32 } else { 1.05f32 },
-                    if is_pvp { 0.42f32 } else { 0.96f32 },
-                    1.0, 0.16, 0.72, FLAG_NONE,
-                )
+            let ang = w.time * 2.4f32 + i.to_f32() * (TAU / 8.0f32)
+            let rad = if w.remote.attack_cd > 0.04f32 { 2.35f32 } else { 1.72f32 }
+            let sx = w.remote.x + std.f32.cos(ang) * rad
+            let sz = w.remote.z + std.f32.sin(ang) * rad
+            let sy = w.remote.y + r_bob + 1.55f32 + std.f32.sin(w.time * 3.6f32 + i.to_f32()) * 0.28f32
+            let dir = if w.remote.attack_cd > 0.04f32 {
+                vec3(r_fwd_x, 0.04, r_fwd_z)
             } else {
-                let ang = w.time * 2.4f32 + i.to_f32() * (TAU / 8.0f32)
-                let rad = if w.remote.attack_cd > 0.04f32 { 2.35f32 } else { 1.72f32 }
-                let sx = w.remote.x + std.f32.cos(ang) * rad
-                let sz = w.remote.z + std.f32.sin(ang) * rad
-                let sy = w.remote.y + r_bob + 1.55f32 + std.f32.sin(w.time * 3.6f32 + i.to_f32()) * 0.28f32
-                let dir = if w.remote.attack_cd > 0.04f32 {
-                    vec3(r_fwd_x, 0.04, r_fwd_z)
-                } else {
-                    vec3(-std.f32.sin(ang), 0.15, std.f32.cos(ang))
-                }
-                push_inst(
-                    mut inst_count, mut instances, max_inst,
-                    mat4_aim_z(vec3(sx, sy, sz), dir, 1.08, 1.08, 1.08),
-                    MESH_FLYING_SWORD,
-                    if is_pvp { 1.15f32 } else { 0.72f32 },
-                    if is_pvp { 0.46f32 } else { 1.02f32 },
-                    if is_pvp { 0.42f32 } else { 0.95f32 },
-                    1.0, 0.10, 0.65, FLAG_NONE,
-                )
+                vec3(-std.f32.sin(ang), 0.15, std.f32.cos(ang))
             }
+            push_inst(
+                mut inst_count, mut instances, max_inst,
+                mat4_aim_z(vec3(sx, sy, sz), dir, 1.08, 1.08, 1.08),
+                MESH_FLYING_SWORD,
+                if is_pvp { 1.15f32 } else { 0.72f32 },
+                if is_pvp { 0.46f32 } else { 1.02f32 },
+                if is_pvp { 0.42f32 } else { 0.95f32 },
+                1.0, 0.10, 0.65, FLAG_NONE,
+            )
         }
 
-        // Rival's Sword Wheel when channeling Da Geng Sword Array / flying / meditating
-        if w.remote.array_active != 0 || w.remote.flying != 0 || w.remote.meditating != 0 {
+        // Rival's Sword Wheel when channeling Da Geng Sword Array / meditating (keeps soaring wings clean!)
+        if w.remote.array_active != 0 || w.remote.meditating != 0 {
             let wx = w.remote.x - r_fwd_x * 0.82f32
             let wz = w.remote.z - r_fwd_z * 0.82f32
             let wy = w.remote.y + r_bob + (if w.remote.array_active != 0 { 2.40f32 } else { 1.72f32 })
@@ -553,6 +544,10 @@ pub fn pack_render_entities(
             (0.28f32, 0.88f32, 1.0f32)
         } else if dk == DZ_THUNDER_SLAM {
             (1.0f32, 0.82f32, 0.22f32)
+        } else if dk == DZ_VIOLET_FLAME {
+            (0.86f32, 0.30f32, 1.0f32)
+        } else if dk == DZ_CORPSE_FLAME {
+            (0.26f32, 0.98f32, 0.58f32)
         } else {
             (1.0f32, 0.16f32, 0.24f32)
         }
@@ -695,6 +690,10 @@ pub fn pack_render_entities(
             let anim_aux = if is_h_boss { 1.0f32 } else { 0.0f32 }
             let (er, eg, eb) = if frosted {
                 (0.62f32, 1.02f32, 1.32f32)
+            } else if ek == ENEMY_BOSS_WEN {
+                if is_p2_boss { (1.08f32, 0.42f32, 1.36f32) } else { (0.90f32, 0.52f32, 1.28f32) }
+            } else if ek == ENEMY_BOSS_JIYIN {
+                if is_p2_boss { (0.58f32, 1.22f32, 0.74f32) } else { (0.64f32, 1.08f32, 0.74f32) }
             } else if is_p2_boss {
                 (1.18f32, 0.86f32, 0.92f32)
             } else {
@@ -752,13 +751,21 @@ pub fn pack_render_entities(
                         push_inst(
                             mut inst_count, mut instances, max_inst,
                             mat4_trs(vec3(rx, ry, rz), e.yaw + ra, 0.32, ra, 0.30, 0.78, 0.30),
-                            MESH_SPIRIT_PILLAR, 0.42, 0.95, 1.0, 0.88, 1.2, 1.0, FLAG_ADDITIVE,
+                            MESH_SPIRIT_PILLAR,
+                            if ek == ENEMY_BOSS_JIYIN { 0.28f32 } else { 0.42f32 },
+                            if ek == ENEMY_BOSS_JIYIN { 0.98f32 } else { 0.95f32 },
+                            if ek == ENEMY_BOSS_JIYIN { 0.56f32 } else { 1.0f32 },
+                            0.88, 1.2, 1.0, FLAG_ADDITIVE,
                         )
                     } else {
                         push_inst(
                             mut inst_count, mut instances, max_inst,
                             mat4_trs(vec3(rx, ry, rz), e.yaw, 0.0, ra + HALF_PI, 0.92, 0.92, 0.92),
-                            MESH_SWORD_ARC, 1.0, 0.24, 0.28, 0.86, 1.25, 1.0, FLAG_ADDITIVE,
+                            MESH_SWORD_ARC,
+                            if ek == ENEMY_BOSS_WEN { 0.86f32 } else { 1.0f32 },
+                            if ek == ENEMY_BOSS_WEN { 0.32f32 } else { 0.24f32 },
+                            if ek == ENEMY_BOSS_WEN { 1.0f32 } else { 0.28f32 },
+                            0.86, 1.25, 1.0, FLAG_ADDITIVE,
                         )
                     }
                 }
@@ -836,6 +843,8 @@ pub fn pack_render_entities(
             (1.0f32, 0.84f32, 0.28f32)
         } else if fx.color_id == FX_COL_CRIMSON {
             (1.0f32, 0.28f32, 0.38f32)
+        } else if fx.color_id == FX_COL_STARLIGHT {
+            (0.86f32, 0.46f32, 1.0f32)
         } else {
             (0.28f32, 0.98f32, 0.84f32)
         }

@@ -62,7 +62,7 @@
           <div class="sub-title" data-i18n="title.sub">黃楓血禁 · 青竹蜂雲劍陣</div>
           <p class="lore-blurb" data-i18n-html="title.lore">
             御<strong>青竹劍四連斬</strong>、<strong>禦劍彈反</strong>與<strong>七十二劍誅魔處決</strong>，<br />
-            歷經五卷原著史詩、<strong>三大功法流派</strong>與<strong>萬妖極境四尊連戰</strong>，渡劫飛升靈界！
+            歷經七卷原著史詩、<strong>三大功法流派</strong>與<strong>萬妖極境六尊連戰</strong>，渡劫飛升靈界！
           </p>
         </div>
       </div>
@@ -196,7 +196,7 @@
 
       <div id="boss-rush-pill" class="boss-rush-pill hidden">
         <span class="br-seal" data-i18n="hud.brSeal">萬妖極境</span>
-        <span id="br-stage">第 1 / 4 尊</span>
+        <span id="br-stage">第 1 / 6 尊</span>
         <span class="zone-sep">·</span>
         <b id="br-timer">00:00.0</b>
         <span id="br-best" class="br-best hidden">最佳 --:--</span>
@@ -278,7 +278,7 @@
               <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 4.2c0-1 1-1.7 2-1.7h8.2v13.8H7c-1 0-2 .6-2 1.5V4.2z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M5 16.3c0-.9 1-1.5 2-1.5h8.2M8 6.4h4.6M8 9.4h4.6M8 12.2h3.1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
               <span data-i18n="sys.chron">仙途卷宗 [N]</span>
             </button>
-            <button id="btn-audio" class="sys-item" type="button" title="切換凡人仙俠配樂 (六曲動態切換)" data-i18n-title="sys.audioTip">
+            <button id="btn-audio" class="sys-item" type="button" title="切換凡人仙俠配樂 (七曲動態切換)" data-i18n-title="sys.audioTip">
               <svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8h3.2L11.5 4.5v11L7.2 12H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6M16.2 5a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
               <span id="btn-audio-lbl">仙音開啟</span>
             </button>
@@ -493,8 +493,8 @@
         </div>
         <div class="vrm-row dungeon-row dungeon-bossrush">
           <div class="vrm-meta">
-            <b><span data-i18n="dun.rush">🔥 萬妖極境 · Boss Rush 四尊連戰</span> <span class="d-badge" id="d-tag-rush">終局挑戰</span></b>
-            <span id="d-desc-rush" data-i18n="dun.rushDesc">墨蛟王 → 玄骨寒驪 → 血焰魔君 → 太古雷蛟連續車輪決戰！計時評級 S+/S/A/B，破關賞 260+ 靈石！</span>
+            <b><span data-i18n="dun.rush">🔥 萬妖極境 · Boss Rush 六尊連戰</span> <span class="d-badge" id="d-tag-rush">終局挑戰</span></b>
+            <span id="d-desc-rush" data-i18n="dun.rushDesc">墨蛟王 → 溫天仁 → 極陰老祖 → 玄骨寒驪 → 血焰魔君 → 太古雷蛟六尊連戰！計時評級 S++/S+/S/A，破關解鎖「紫靈星輝」劍意！</span>
           </div>
           <div class="vrm-ctrl">
             <button id="btn-start-boss-rush" class="vrm-btn vrm-btn-gold" data-i18n="dun.rushBtn">開戰</button>
@@ -519,6 +519,7 @@
         <button class="bgm-chip" data-bgm-pick="3" data-i18n="bgm.3">破陣</button>
         <button class="bgm-chip" data-bgm-pick="4" data-i18n="bgm.4">萬劍長眠</button>
         <button class="bgm-chip" data-bgm-pick="5" data-i18n="bgm.5">論劍</button>
+        <button class="bgm-chip" data-bgm-pick="6" data-i18n="bgm.6">星海夜潮</button>
       </div>
     </div>
 
@@ -865,6 +866,10 @@
             <span class="aura-dot aura-dot-3"></span>
             <div><b data-i18n="style.a3">梵聖血焰 · Crimson Devil</b><small id="aura-tag-3">斬殺魔尊解鎖</small></div>
           </button>
+          <button class="aura-card" data-aura-pick="4" id="aura-card-4">
+            <span class="aura-dot aura-dot-4"></span>
+            <div><b data-i18n="style.a4">紫靈星輝 · Starlight Violet</b><small id="aura-tag-4">六尊連戰或80%探索解鎖</small></div>
+          </button>
         </div>
 
         <div class="pav-explore-bar">
@@ -902,18 +907,18 @@
       <button class="modal-close" data-close-modal="help-modal" aria-label="關閉">✕</button>
       <div class="help-title" data-i18n="help.title">凡人修仙操作秘笈 · Controls</div>
       <div class="help-grid" data-i18n-html="help.grid">
-        <div><b>W A S D / 左搖桿</b></div><div>移動 / 御劍飛行方向</div>
+        <div><b>W A S D / 左搖桿</b></div><div>移動 / 風雷翼飛方向</div>
         <div><b>滑鼠移動 · 左右方向鍵</b></div><div>FPS 視角準星 (點擊畫面鎖定，ESC 顯示滑鼠，滾輪縮放場景)</div>
         <div><b>左鍵連按 / 長按 (0.42s) / J / Z</b></div><div>青竹四連斬 (1→2→3→青竹劍花爆) / 長按蓄力「大庚重劍斬」</div>
         <div><b>Q / 彈反鍵</b></div><div>禦劍化勁 (彈反格擋：敵人金閃瞬間反彈飛彈並大幅破勢＋三劍反擊！)</div>
         <div><b>E / 處決鍵</b></div><div>七十二劍誅魔處決 (敵人金色架勢條破防時觸發慢動作華麗處決！)</div>
         <div><b>Tab / 滑鼠中鍵</b></div><div>鎖定敵酋（八卦鎖定準星＋過肩戰鬥運鏡，再按切換／解鎖）</div>
-        <div><b>Space / 跳升鍵</b></div><div>跳躍 / 空中雙擊御劍 / 飛行上升（魔尊登場時按 Space 略過）</div>
-        <div><b>X / Ctrl / 降落鍵</b></div><div>御劍飛行下降</div>
+        <div><b>Space / 跳升鍵</b></div><div>跳躍 / 空中雙擊展翅翼飛 / 飛行上升（魔尊登場時按 Space 略過）</div>
+        <div><b>X / Ctrl / 降落鍵</b></div><div>風雷翼飛下降</div>
         <div><b>Shift / 神行鍵</b></div><div>神行步 / 雷遁瞬閃（閃避紅色「危」字絕技＋殘影分身＋精準反擊）</div>
         <div><b>P / 坊市鈕</b></div><div>開啟「洞府坊市」煉丹、鍛造法寶、切換三大功法流派與畫質天象</div>
-        <div><b>G / 互動鍵</b></div><div>與南宮婉 / 李化元師尊對話，或開啟山谷與浮空山古修寶箱（收集玉簡）</div>
-        <div><b>N / 點擊任務條</b></div><div>開啟「仙途卷宗」檢視五卷原著主線、道心傾向、8 枚古修玉簡與人物誌</div>
+        <div><b>G / 互動鍵</b></div><div>與南宮婉 / 李化元 / 紫靈 / 元瑤等道友對話，或開啟寶箱與上古石碑</div>
+        <div><b>N / 點擊任務條</b></div><div>開啟「仙途卷宗」檢視七卷主線、奇遇支線、羈絆、16 枚古修玉簡與群像</div>
         <div><b>5 · 6 · 7</b></div><div>快捷服用 回春丹 / 築基丹 / 狂暴丹</div>
         <div><b>右鍵 / 1 / K</b></div><div>大庚劍陣 (青金範圍劍雨)</div>
         <div><b>2 / L</b></div><div>辟邪神雷 (金雷連鎖斬魔)</div>
@@ -921,11 +926,12 @@
         <div><b>4 / I</b></div><div>梵聖金光護體 (減傷 70%，渡劫利器)</div>
         <div><b>8 / O</b></div><div>虛天鼎鎮壓 (召喚 3D 巨鼎砸地破勢 65% 並拉攏群敵)</div>
         <div><b>9 / Y</b></div><div>元磁神光 (反制轉化敵方飛彈為追蹤金彈並緩速壓制)</div>
-        <div><b>F</b></div><div>切換「御劍飛行」遨遊懸空仙山</div>
+        <div><b>F</b></div><div>切換「風雷翼飛」展翅遨遊懸空仙山（全數飛劍空中自由護航）</div>
         <div><b>C</b></div><div>打坐吐納修煉 (太極靈台享 2.5× 加速)</div>
         <div><b>B</b></div><div>修為圓滿時觸發「破境渡劫」</div>
-        <div><b>V</b></div><div>展開／收起「風雷翅」（雷鵬骨翼飛行提速＋雷遁瞬閃）</div>
-        <div><b>M / 點擊羅盤</b></div><div>開啟「山海輿圖」檢視完整地形、秘境裂隙、靈草與寶箱</div>
+        <div><b>V</b></div><div>展開／收起「風雷翅」（雷鵬骨翼飛行＋雷遁瞬閃）</div>
+        <div><b>M / 點擊羅盤</b></div><div>開啟「山海輿圖」檢視完整地形、傳送碑、秘境裂隙、靈草與寶箱</div>
+        <div><b>F9 / 系統選單</b></div><div>開啟「3D 仙境留影」模式（凍結時間、自由環繞鏡頭、切換膠片/天象並截取 PNG）</div>
         <div><b>F3 / 點擊 FPS</b></div><div>切換效能指標 HUD（精簡 → 詳情 → 隱藏）</div>
         <div><b>全螢幕鈕 / F11</b></div><div>桌機沉浸全螢幕模式</div>
       </div>
@@ -1009,6 +1015,15 @@
           </div>
         </div>
         <span id="chronicle-vol-badge" class="chron-vol-badge">第一卷 · 黃楓血禁</span>
+      </div>
+
+      <div id="chronicle-mastery-bar" class="chron-mastery-bar" aria-label="萬象探索圖鑑">
+        <div class="chron-mastery-head">
+          <span class="chron-mastery-title" data-i18n="chron.masteryTitle">✦ 仙途萬象探索進度</span>
+          <span id="chron-mastery-pct" class="chron-mastery-pct">0%</span>
+        </div>
+        <div class="chron-mastery-track"><div id="chron-mastery-fill" class="chron-mastery-fill" style="width:0%"></div></div>
+        <div id="chron-mastery-chips" class="chron-mastery-chips"></div>
       </div>
 
       <div class="chron-dao-gauge" aria-label="陰陽青金道心儀">
@@ -1159,6 +1174,7 @@
         <span id="buff-fury" class="buff-chip buff-fury hidden">狂暴 30s</span>
         <span id="buff-ward" class="buff-chip buff-ward hidden" data-i18n="hud.buffWard">護劫金符</span>
         <span id="buff-shrine" class="buff-chip buff-shrine hidden">✦ 聚靈古壇 45s</span>
+        <span id="buff-quhun" class="buff-chip buff-quhun hidden">🛡 曲魂護主</span>
       </div>
 
       <div class="bottom-command-bar ink-console">
@@ -1318,7 +1334,7 @@
               <span class="sk-name" id="wings-slot-name">風雷翅</span>
             </button>
 
-            <button class="skill-slot sk-stance" data-action="flight" id="slot-flight" title="風雷翼飛 / 御劍飛行 (F)" data-i18n-title="sk.flightTip">
+            <button class="skill-slot sk-stance" data-action="flight" id="slot-flight" title="風雷翼飛 (F)" data-i18n-title="sk.flightTip">
               <span class="sk-key">F</span>
               <svg class="sk-svg" viewBox="0 0 28 28" aria-hidden="true">
                 <path d="M5 17.5c2.2-2.4 4.8-3.4 9-3.4 3.5 0 6.2-1.4 8.5-4.6M4.5 21c3.2-1.4 6.8-1.8 11-1.2 2.8.4 5.2-.5 7.5-2.6" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>

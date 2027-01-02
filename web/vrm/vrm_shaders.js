@@ -179,6 +179,7 @@ uniform float uAlphaCutoff;
 uniform float uAlphaMode;   // 0=OPAQUE, 1=MASK, 2=BLEND
 uniform float uMatType;     // 0=cloth/body, 1=face/skin, 2=hair, 3=eye/brow/lash, 4=eyeHighlight
 uniform float uHitFlash;
+uniform vec3 uTintColor;
 
 uniform int uLightCount;
 uniform vec4 uLightPosRad[8];
@@ -209,6 +210,14 @@ void main() {
 
   vec3 litTex = pow(max(tex.rgb * uBaseColor.rgb, vec3(0.0)), vec3(2.15));
   vec3 shTex = pow(max(texture(uShadeTex, vUv).rgb * uShadeColor, vec3(0.0)), vec3(2.15));
+  // Per-instance outfit & hair tinting for canonical NPCs & Rival Bosses (preserves pure anime skin & eyes!)
+  vec3 instTint = (uMatType < 0.5)
+    ? uTintColor
+    : (uMatType > 1.5 && uMatType < 2.5)
+      ? mix(vec3(1.0), uTintColor, 0.55)
+      : vec3(1.0);
+  litTex *= instTint;
+  shTex *= instTint;
 
   vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
   vec3 V = normalize(uCamPos - vWorldPos);

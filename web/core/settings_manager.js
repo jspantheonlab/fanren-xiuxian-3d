@@ -95,6 +95,7 @@ export function createDefaultSettings(isMobile = false) {
       reducedShake: false,
       showDamageNumbers: true,
       highContrastTelegraph: false,
+      showObjectiveBeacon: true,
     },
   };
 }

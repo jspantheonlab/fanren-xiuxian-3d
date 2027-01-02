@@ -26,7 +26,8 @@ export class VrmAccessorySolver {
         if (mWaist) out.push({ meshId: 39, mat: new Float32Array(mWaist), flags: 0, moveSpeed });
       }
       // 風雷翅 (Canonical 《凡人修仙傳》 Asymmetric Wind-Thunder Wings — 左雷翼 mesh 53 + 右風翼 mesh 54)!
-      if (state && state.wingsActive && meshes[53]) {
+      // Always unfurled during flight (風雷翼飛) or when toggled active!
+      if (state && (state.wingsActive || state.flying) && meshes[53]) {
         const t = state.time || 0;
         const flying = Boolean(state.flying);
         const dashing = Boolean(state.dashing);

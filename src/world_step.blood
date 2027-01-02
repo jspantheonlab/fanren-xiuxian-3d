@@ -213,25 +213,25 @@ pub fn world_step(mut w: World, raw_dt: f32, buttons: u32, cam_dyaw: f32, cam_dp
                 w.player.meditating = 0
                 w.player.vy = 10.5f32
             }
+        } else if w.player.flying != 0 {
+            // Stowing 風雷翅 mid-air gracefully exits wing flight!
+            w.player.flying = 0
         }
     }
 
-    // Toggle Sword Flight (御劍飛行 / 風雷翼飛)
+    // Toggle Wind-Thunder Wing Flight (風雷翼飛 — always uses 風雷翅, never sword-riding!)
     if (pressed & IN_TOGGLE_FLIGHT) != 0 {
         if w.player.flying != 0 {
             w.player.flying = 0
         } else if w.player.qi > 8.0f32 {
+            w.player.wings_active = 1
             w.player.flying = 1
             w.player.meditating = 0
-            w.player.vy = if w.player.wings_active != 0 { 13.8f32 } else { 10.2f32 }
-            w.sfx_mask |= if w.player.wings_active != 0 { SFX_FLIGHT | SFX_THUNDER } else { SFX_FLIGHT }
-            if w.player.wings_active != 0 {
-                spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.8, 0.46)
-                spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 0.8f32, w.player.z, 8.4, 1.0, 0.84, 0.30, 0.28, 0.52)
-                spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 7.2, 0.28, 0.96, 1.0, 0.24, 0.48)
-            } else {
-                spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 0.4f32, w.player.z, 6.5, 0.25, 0.98, 0.78, 0.26, 0.45)
-            }
+            w.player.vy = 13.8f32
+            w.sfx_mask |= SFX_FLIGHT | SFX_THUNDER
+            spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_GOLD, w.player.x, w.player.y + 0.35f32, w.player.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.8, 4.8, 0.46)
+            spawn_burst(mut w, 18, 1, w.player.x, w.player.y + 0.8f32, w.player.z, 8.4, 1.0, 0.84, 0.30, 0.28, 0.52)
+            spawn_burst(mut w, 14, 1, w.player.x, w.player.y + 1.1f32, w.player.z, 7.2, 0.28, 0.96, 1.0, 0.24, 0.48)
         } else {
             set_notice(mut w, NOTICE_LOW_QI, 0)
         }

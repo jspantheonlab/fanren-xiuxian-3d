@@ -196,7 +196,7 @@ pub fn pack_hud(w: World, mut hud: [f32]) -> u32 {
     } else if w.zone == ZONE_FROST_PALACE {
         BGM_FROST
     } else if w.zone == ZONE_STARRY_SEA {
-        BGM_FROST
+        BGM_STARRY
     } else if w.zone == ZONE_DEMON_ABYSS {
         BGM_ABYSS
     } else {

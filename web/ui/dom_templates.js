@@ -60,11 +60,18 @@ export function mountAaaTemplates() {
     btnSaves.className = "sys-item";
     btnSaves.type = "button";
     btnSaves.innerHTML = `<svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 3.5h8.5l2.5 2.5v10.5h-11z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M7 3.5v4h5v-4M7 16.5v-4.5h6v4.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span data-i18n="saves.drawerBtn">多槽存檔管理</span>`;
+    const btnPhoto = document.createElement("button");
+    btnPhoto.id = "btn-open-photo";
+    btnPhoto.className = "sys-item";
+    btnPhoto.type = "button";
+    btnPhoto.innerHTML = `<svg class="sys-svg" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5.5" width="15" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M6.8 5.5l1.3-2h3.8l1.3 2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="10" cy="10.7" r="2.8" fill="none" stroke="currentColor" stroke-width="1.4"/></svg><span data-i18n="photo.drawerBtn">仙境留影 [F9]</span>`;
     const localeRow = sysDrawer.querySelector(".sys-locale-row");
     if (localeRow && localeRow.nextSibling) {
       sysDrawer.insertBefore(btnSet, localeRow.nextSibling);
       sysDrawer.insertBefore(btnSaves, btnSet.nextSibling);
+      sysDrawer.insertBefore(btnPhoto, btnSaves.nextSibling);
     } else {
+      sysDrawer.prepend(btnPhoto);
       sysDrawer.prepend(btnSaves);
       sysDrawer.prepend(btnSet);
     }
@@ -252,6 +259,10 @@ export function mountAaaTemplates() {
               <div class="aaa-setting-row">
                 <span class="aaa-setting-lbl" data-i18n="settings.acc.hcTele">高對比破綻／紅光警示</span>
                 <input id="set-hc-tele" class="aaa-toggle" type="checkbox" />
+              </div>
+              <div class="aaa-setting-row">
+                <span class="aaa-setting-lbl" data-i18n="settings.acc.objBeacon">顯示 3D 任務目標距離指針</span>
+                <input id="set-obj-beacon" class="aaa-toggle" type="checkbox" checked />
               </div>
             </div>
           </div>

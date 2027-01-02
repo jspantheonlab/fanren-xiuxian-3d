@@ -86,7 +86,8 @@ pub fn effective_cd_mult(w: World) -> f32 {
 
 /// Sets active mechanical Story Perks bitmask (`PERK_*`) synchronized from StoryController.
 pub fn set_story_perks(mut w: World, perk_mask: u32) -> u32 {
-    w.story_perks = perk_mask & 63u32
+    w.story_perks = perk_mask & 127u32
+    sync_milestone2_unlocks(mut w)
     1u32
 }
 
@@ -644,10 +645,13 @@ pub fn sync_milestone2_unlocks(mut w: World) {
         | (if w.player.realm >= 3 { 2u32 } else { 0u32 })
         | (if (w.player.relics & RELIC_ICE_FLAME) != 0 || (w.dungeons_cleared & 1) != 0 { 4u32 } else { 0u32 })
         | (if (w.player.relics & RELIC_CAULDRON) != 0 || (w.dungeons_cleared & 2) != 0 || w.player.bosses_slain >= 1 { 8u32 } else { 0u32 })
+        | (if w.boss_rush_best > 0.1f32 || w.boss_rush_stage >= 7 || (w.story_perks & PERK_MASTERY_AURA) != 0 { 16u32 } else { 0u32 })
     let newly = want & (~w.player.auras_unlocked)
     if newly != 0 {
         w.player.auras_unlocked |= newly
-        let unlocked_id: u32 = if (newly & 8u32) != 0 {
+        let unlocked_id: u32 = if (newly & 16u32) != 0 {
+            4u32
+        } else if (newly & 8u32) != 0 {
             3u32
         } else if (newly & 4u32) != 0 {
             2u32
@@ -670,9 +674,9 @@ pub fn sync_milestone2_unlocks(mut w: World) {
     }
 }
 
-/// Equips an unlocked Sword Aura Palette (`0..3`). Returns `1` on success.
+/// Equips an unlocked Sword Aura Palette (`0..4`). Returns `1` on success.
 pub fn set_aura_style(mut w: World, style: u32) -> u32 {
-    if style > 3 { return 0u32 }
+    if style > 4 { return 0u32 }
     sync_milestone2_unlocks(mut w)
     if (w.player.auras_unlocked & (1u32 << style)) == 0 { return 0u32 }
     w.player.aura_style = style
@@ -803,6 +807,7 @@ pub fn read_ancient_stele(mut w: World, idx: u64) -> u32 {
         spawn_burst(mut w, 18, 0, sx, sy + 2.0f32, sz, 6.8, 0.36, 0.98, 0.88, 0.28, 0.70)
     }
     w.sfx_mask |= SFX_NPC
+    w.sfx_mask2 |= SFX2_STELE
     1u32
 }
 
@@ -814,6 +819,7 @@ pub fn invoke_spirit_shrine(mut w: World, idx: u64) -> u32 {
     w.player.hp = w.player.max_hp
     w.player.qi = w.player.max_qi
     w.sfx_mask |= SFX_BREAKTHROUGH
+    w.sfx_mask2 |= SFX2_SHRINE
     set_notice(mut w, NOTICE_SHRINE_BLESS, idx.to_u32())
     let (_, sx, sy, sz) = shrine_zone_and_pos(idx)
     push_combat_event(mut w, EV_HEAL, w.player.max_hp * 0.5f32, sx, sy + 2.0f32, sz, 0)
@@ -974,7 +980,8 @@ pub fn export_save(w: World, mut out: [f32]) -> u32 {
     out[44] = w.player.runes_unlocked.to_f32()
     out[45] = w.player.forge_count.to_f32()
     out[46] = ((w.steles_read & 4095u32) | ((w.sky_rings_mask & 127u32) << 12)).to_f32()
-    out[47] = ((w.story_perks & 63u32) | ((w.visited_realms & 63u32) << 6)).to_f32()
+    let mastery_bit = if (w.story_perks & PERK_MASTERY_AURA) != 0 { 4096u32 } else { 0u32 }
+    out[47] = ((w.story_perks & 63u32) | ((w.visited_realms & 63u32) << 6) | mastery_bit).to_f32()
     SAVE_FLOATS.to_u32()
 }
 
@@ -1042,8 +1049,8 @@ pub fn import_save(mut w: World, data: [f32]) -> u32 {
         let ng = if data[26] < 0.0f32 { 0u32 } else { data[26].to_u32() }
         w.player.nangong_stage = if ng > 3 { 3 } else { ng }
         let au = if data[27] < 0.0f32 { 0u32 } else { data[27].to_u32() }
-        w.player.aura_style = if au > 3 { 0 } else { au }
-        w.player.auras_unlocked = ((if data[28] < 0.0f32 { 1u32 } else { data[28].to_u32() }) & 15u32) | 1u32
+        w.player.aura_style = if au > 4 { 0 } else { au }
+        w.player.auras_unlocked = ((if data[28] < 0.0f32 { 1u32 } else { data[28].to_u32() }) & 31u32) | 1u32
         let sp = if data[29] < 0.0f32 { 0u32 } else { data[29].to_u32() }
         w.sky_preset = if sp > SKY_RAIN { SKY_AUTO } else { sp }
         w.day_time = clampf(data[30], 0.0, 1.0)
@@ -1070,7 +1077,8 @@ pub fn import_save(mut w: World, data: [f32]) -> u32 {
             let ex47 = if data[47] < 0.0f32 { 0u32 } else { data[47].to_u32() }
             w.steles_read = ex46 & 4095u32
             w.sky_rings_mask = (ex46 >> 12) & 127u32
-            w.story_perks = ex47 & 63u32
+            let m_perk = if (ex47 & 4096u32) != 0 { PERK_MASTERY_AURA } else { 0u32 }
+            w.story_perks = (ex47 & 63u32) | m_perk
             let vr = (ex47 >> 6) & 63u32
             w.visited_realms = vr | 1u32
         }

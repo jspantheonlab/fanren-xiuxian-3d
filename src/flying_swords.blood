@@ -87,33 +87,16 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
     }
 
     for i in 0..active_count {
-        // Sword 0 becomes the hero's underfoot flying sword during 御劍飛行!
-        if i == 0 && w.player.flying != 0 {
-            w.swords[0].state = SWORD_RIDE
-            w.swords[0].x = px
-            w.swords[0].y = py - 0.08f32
-            w.swords[0].z = pz
-            w.swords[0].vx = std.f32.sin(w.player.yaw)
-            w.swords[0].vy = 0.0
-            w.swords[0].vz = std.f32.cos(w.player.yaw)
-            if w.tick % 2 == 0 {
-                spawn_particle(
-                    mut w, 1,
-                    px + rng_range(mut w.rng, -0.35, 0.35), py - 0.1f32, pz + rng_range(mut w.rng, -0.35, 0.35),
-                    -w.player.vx * 0.2f32, -0.3f32, -w.player.vz * 0.2f32,
-                    0.26, 0.98, 0.76, 0.28, 0.42,
-                )
-            }
-            continue
-        } else if i == 0 && w.swords[0].state == SWORD_RIDE {
-            w.swords[0].state = SWORD_ORBIT
+        // Pure Wind-Thunder Wing Flight (風雷翼飛): zero underfoot riding sword — all blades remain free to orbit & strike!
+        if w.swords[i].state == SWORD_RIDE {
+            w.swords[i].state = SWORD_ORBIT
         }
 
         let st = w.swords[i].state
         if st == SWORD_ORBIT {
             // Iconic perfectly circular Xianxia sword-wheel halo floating behind Han Li (1:1 circle, zero oval squash!)
-            let orbit_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
-            let orbit_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let orbit_n = active_count
+            let orbit_idx = i
             let ang = w.time * (if w.player.meditating != 0 { 2.2f32 } else { 1.25f32 }) + (orbit_idx.to_f32() / orbit_n.to_f32()) * TAU
             let rad = if w.player.meditating != 0 { 2.65f32 } else { 1.46f32 }
             let tx = if w.player.meditating != 0 {
@@ -260,8 +243,8 @@ pub fn step_flying_swords(mut w: World, dt: f32) {
             }
         } else if st == SWORD_ARRAY {
             // Circular Great Geng Sword Formation (圓形大庚劍陣): evenly spaced swords on a crisp rotating ring plunging in a smooth circular wave!
-            let arr_n = if w.player.flying != 0 && active_count > 1 { active_count - 1 } else { active_count }
-            let arr_idx = if w.player.flying != 0 && i > 0 { i - 1 } else { i }
+            let arr_n = active_count
+            let arr_idx = i
             let frac = arr_idx.to_f32() / arr_n.to_f32()
             let ang = w.time * 2.15f32 + frac * TAU
             let rad = w.array.radius * 0.86f32

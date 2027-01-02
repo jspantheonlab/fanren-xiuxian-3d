@@ -11,4 +11,5 @@ export const AURAS_CONTENT = [
   { id: "aura_gold", auraId: 1, nameKey: "aura.1", color: "#ffd254" },
   { id: "aura_ice", auraId: 2, nameKey: "aura.2", color: "#58d8ff" },
   { id: "aura_crimson", auraId: 3, nameKey: "aura.3", color: "#ff4c58" },
+  { id: "aura_starlight", auraId: 4, nameKey: "aura.4", color: "#c985ff" },
 ];

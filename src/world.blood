@@ -85,6 +85,7 @@ pub const AURA_AZURE: u32 = 0
 pub const AURA_GOLD: u32 = 1
 pub const AURA_ICE: u32 = 2
 pub const AURA_CRIMSON: u32 = 3
+pub const AURA_STARLIGHT: u32 = 4
 
 // Flying sword states
 pub const SWORD_ORBIT: u32 = 0
@@ -155,6 +156,11 @@ pub const SFX2_RANK_UP: u32 = 32
 pub const SFX2_PARRY_GUARD: u32 = 64
 pub const SFX2_FORGE_HAMMER: u32 = 128
 pub const SFX2_CAULDRON_SLAM: u32 = 256
+pub const SFX2_STELE: u32 = 512
+pub const SFX2_SHRINE: u32 = 1024
+pub const SFX2_SEAL_SHATTER: u32 = 2048
+pub const SFX2_WIND_RING: u32 = 4096
+pub const SFX2_FAST_TRAVEL: u32 = 8192
 
 // Audio event bitmask (Blood triggers -> WebAudio plays Blood-synthesized PCM)
 pub const SFX_SWORD: u32 = 1
@@ -203,11 +209,15 @@ pub const EV_BEETLE: u32 = 17
 pub const EV_CAULDRON: u32 = 18
 pub const EV_MAGNET: u32 = 19
 pub const EV_MAT_DROP: u32 = 20
+pub const EV_QUHUN_GUARD: u32 = 21
+pub const EV_AMBUSH: u32 = 22
 
 // Boss telegraphed ground AoE kinds
 pub const DZ_FROST_NOVA: u32 = 1
 pub const DZ_METEOR: u32 = 2
 pub const DZ_THUNDER_SLAM: u32 = 3
+pub const DZ_VIOLET_FLAME: u32 = 4
+pub const DZ_CORPSE_FLAME: u32 = 5
 
 // Banner / notice event codes
 pub const NOTICE_NONE: u32 = 0
@@ -294,6 +304,7 @@ pub const FX_COL_THUNDER: u8 = 2
 pub const FX_COL_EMERALD: u8 = 3
 pub const FX_COL_VAJRA: u8 = 4
 pub const FX_COL_CRIMSON: u8 = 5
+pub const FX_COL_STARLIGHT: u8 = 6
 
 @repr(C)
 pub struct RemotePlayer {

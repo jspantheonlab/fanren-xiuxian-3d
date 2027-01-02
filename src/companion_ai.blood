@@ -115,6 +115,7 @@ pub fn step_overworld_life(mut w: World, dt: f32) {
                 w.player.vx += fwd_x * 9.0f32
                 w.player.vz += fwd_z * 9.0f32
                 w.player.qi = clampf(w.player.qi + w.player.max_qi * 0.25f32, 0.0, w.player.max_qi)
+                w.sfx_mask2 |= SFX2_WIND_RING
                 if first {
                     w.sky_rings_mask |= bit
                     let total = count_bits_u32(w.sky_rings_mask, 7u32)

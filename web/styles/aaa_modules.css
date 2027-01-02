@@ -1026,3 +1026,249 @@ body.hc-telegraph .boss-telegraph-hud {
     margin-top: 2px !important;
   }
 }
+
+/* ---- v4 Master Polish: Qu Hun Guard Chip, Starlight Aura Dot, Chronicle Mastery Banner, 3D Photo Mode & Mobile Zone Pill ---- */
+.buff-quhun {
+  background: linear-gradient(135deg, rgba(66, 46, 20, 0.86), rgba(34, 24, 12, 0.9));
+  border-color: rgba(232, 184, 96, 0.55);
+  color: #f4d692;
+}
+.buff-quhun.ready {
+  border-color: rgba(255, 222, 126, 0.92);
+  box-shadow: 0 0 14px rgba(246, 198, 92, 0.36);
+  color: #fff4c8;
+}
+
+.aura-dot-4 {
+  background: radial-gradient(circle at 35% 30%, #ffe694, #c97dff 55%, #5b28a8 100%) !important;
+  box-shadow: 0 0 12px rgba(201, 125, 255, 0.78);
+}
+
+/* Compact Chronicle Mastery Progress Banner */
+.chron-mastery-bar {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(22, 18, 36, 0.74), rgba(11, 24, 30, 0.78));
+  border: 1px solid rgba(212, 168, 255, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chron-mastery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ecd8ff;
+  letter-spacing: 0.06em;
+}
+.chron-mastery-pct {
+  color: #ffe28a;
+  font-variant-numeric: tabular-nums;
+}
+.chron-mastery-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  overflow: hidden;
+}
+.chron-mastery-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #48e2b4, #c884ff 62%, #ffe07c);
+  transition: width 0.35s ease;
+}
+.chron-mastery-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.chron-mastery-chip {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 28, 36, 0.72);
+  border: 1px solid rgba(232, 198, 120, 0.22);
+  color: rgba(236, 232, 220, 0.86);
+  white-space: nowrap;
+}
+.chron-mastery-chip.done {
+  border-color: rgba(102, 242, 196, 0.65);
+  background: rgba(24, 72, 62, 0.62);
+  color: #b4ffea;
+}
+
+/* 3D Photo Mode (仙境留影 · [F9]) */
+body.photo-mode #hud,
+body.photo-mode #perf-metrics,
+body.photo-mode #mobile-controls,
+body.photo-mode #story-whisper,
+body.photo-mode #fps-crosshair,
+body.photo-mode #fps-lock-hint {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+.photo-mode-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 135;
+  width: min(940px, 94vw);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(168deg, rgba(10, 18, 24, 0.92), rgba(7, 13, 18, 0.95));
+  border: 1px solid rgba(232, 198, 120, 0.42);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 244, 212, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #efe6d0;
+}
+.photo-mode-bar.hidden { display: none !important; }
+.photo-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+.photo-badge {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f6dca0;
+}
+.photo-tip {
+  color: rgba(210, 224, 220, 0.75);
+  font-size: 11.5px;
+}
+.photo-status-toast {
+  color: #74f6cc;
+  font-weight: 700;
+  font-size: 11.5px;
+  min-width: 90px;
+  text-align: right;
+}
+.photo-bar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.photo-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.photo-grp-lbl {
+  font-size: 11px;
+  color: rgba(236, 214, 158, 0.78);
+  margin-right: 2px;
+}
+.photo-chip, .photo-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(232, 198, 120, 0.28);
+  background: rgba(18, 32, 38, 0.82);
+  color: #e6dfd0;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.photo-chip:hover, .photo-btn:hover {
+  border-color: rgba(124, 246, 208, 0.72);
+  color: #ffffff;
+}
+.photo-chip.active {
+  background: linear-gradient(135deg, rgba(24, 96, 84, 0.92), rgba(16, 58, 56, 0.95));
+  border-color: rgba(242, 206, 124, 0.82);
+  color: #fff6dc;
+}
+.photo-btn.primary {
+  background: linear-gradient(135deg, #1b7262, #124a42);
+  border-color: rgba(132, 246, 210, 0.72);
+  color: #fff9e8;
+}
+.photo-btn.danger {
+  border-color: rgba(255, 114, 114, 0.48);
+  color: #ffc2c2;
+}
+.photo-mode-hint {
+  position: fixed;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 135;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(6, 12, 16, 0.56);
+  border: 1px solid rgba(232, 198, 120, 0.25);
+  color: rgba(244, 236, 212, 0.78);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+.photo-mode-hint.hidden { display: none !important; }
+.photo-shutter-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+.photo-shutter-flash.fire {
+  animation: photoShutterFlash 0.34s ease-out forwards;
+}
+@keyframes photoShutterFlash {
+  0% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+/* Mobile Landscape <= 920px Top Bar Refinement: prevent Zone Pill from overlapping Resource Pill or Pavilion Pill! */
+@media (max-width: 920px), (max-height: 460px) {
+  .zone-pill {
+    max-width: 24vw !important;
+    padding: 3px 9px !important;
+    gap: 4px !important;
+    font-size: 10.5px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zone-pill #zone-bgm,
+  .zone-pill #zone-wave,
+  .zone-pill .zone-sep {
+    display: none !important;
+  }
+  .story-whisper {
+    max-width: min(330px, 48vw) !important;
+    padding: 6px 10px !important;
+    gap: 8px !important;
+  }
+  .story-whisper-txt {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+  .photo-mode-bar {
+    bottom: 8px;
+    padding: 7px 10px;
+    gap: 5px;
+  }
+  .photo-tip {
+    display: none;
+  }
+  .chron-mastery-bar {
+    padding: 6px 9px;
+    margin-bottom: 6px;
+  }
+}

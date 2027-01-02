@@ -159,6 +159,7 @@ const abiChecks = [
   ["PERK_YUANYAO_FLAME", abiJs.PERK.YUANYAO_FLAME],
   ["PERK_SKY_TRIAL", abiJs.PERK.SKY_TRIAL],
   ["PERK_JIYIN_TRUCE", abiJs.PERK.JIYIN_TRUCE],
+  ["PERK_MASTERY_AURA", abiJs.PERK.MASTERY_AURA],
   ["TELEGRAPH_NONE", abiJs.TELEGRAPH.NONE],
   ["TELEGRAPH_PARRYABLE", abiJs.TELEGRAPH.PARRYABLE],
   ["TELEGRAPH_UNBLOCKABLE", abiJs.TELEGRAPH.UNBLOCKABLE],
@@ -168,6 +169,8 @@ const abiChecks = [
   ["BOSS_PAT_METEOR_RAIN", abiJs.BOSS_PATTERN.METEOR_RAIN],
   ["BOSS_PAT_THUNDER_SWEEP", abiJs.BOSS_PATTERN.THUNDER_SWEEP],
   ["BOSS_PAT_BLOOD_SURGE", abiJs.BOSS_PATTERN.BLOOD_SURGE],
+  ["BOSS_PAT_SIX_PATHS", abiJs.BOSS_PATTERN.SIX_PATHS],
+  ["BOSS_PAT_CORPSE_FLAME", abiJs.BOSS_PATTERN.CORPSE_FLAME],
 ];
 let abiMatched = 0;
 for (const [name, jsVal] of abiChecks) {
@@ -198,13 +201,18 @@ for (const loc of localeFiles) {
     const leaks = Object.entries(strings)
       .filter(([, v]) => typeof v === "string" && cjkRe.test(v))
       .map(([k]) => k);
+    const domLeaks = Object.entries(pack?.dom || {})
+      .filter(([, v]) => typeof v === "string" && cjkRe.test(v))
+      .map(([k]) => k);
     const storyStr = JSON.stringify(pack?.story || {});
     if (leaks.length > 0) {
-      fail(`English locale contains CJK characters in ${leaks.length} keys: ${leaks.slice(0, 10).join(", ")}`);
+      fail(`English locale contains CJK characters in ${leaks.length} string keys: ${leaks.slice(0, 10).join(", ")}`);
+    } else if (domLeaks.length > 0) {
+      fail(`English locale contains CJK characters in ${domLeaks.length} dom keys: ${domLeaks.slice(0, 10).join(", ")}`);
     } else if (cjkRe.test(storyStr)) {
       fail("English locale story payload contains CJK characters");
     } else {
-      pass("English locale: 0 CJK leaks across all strings & story payload");
+      pass("English locale: 0 CJK leaks across all dom, strings & story payload");
     }
   }
 }
@@ -224,14 +232,16 @@ if (portraitsFound === expectedPortraits.length) {
   pass(`Verified all ${portraitsFound}/14 Donghua WebP portrait assets`);
 }
 
-// Check all data-i18n attributes inside web/ui/dom_templates.js exist in BASE_STRINGS
-const tplSrc = fs.readFileSync(path.join(WEB_DIR, "ui/dom_templates.js"), "utf8");
-const tplKeys = [...tplSrc.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
-const missingTpl = tplKeys.filter((k) => i18nMod.BASE_STRINGS[k] === undefined);
-if (missingTpl.length > 0) {
-  fail(`dom_templates.js references undefined BASE_STRINGS keys: ${missingTpl.join(", ")}`);
-} else {
-  pass(`All ${tplKeys.length} data-i18n keys in dom_templates.js verified in BASE_STRINGS`);
+// Check all data-i18n attributes inside web/ui/dom_templates.js & web/ui/photo_mode.js exist in BASE_STRINGS
+for (const relTpl of ["ui/dom_templates.js", "ui/photo_mode.js"]) {
+  const tplSrc = fs.readFileSync(path.join(WEB_DIR, relTpl), "utf8");
+  const tplKeys = [...tplSrc.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]);
+  const missingTpl = tplKeys.filter((k) => i18nMod.BASE_STRINGS[k] === undefined && !k.startsWith("style."));
+  if (missingTpl.length > 0) {
+    fail(`${relTpl} references undefined BASE_STRINGS keys: ${missingTpl.join(", ")}`);
+  } else {
+    pass(`All ${tplKeys.length} data-i18n keys in ${relTpl} verified`);
+  }
 }
 
 console.log("\n=== 5. Declarative Content Registry & Runtime PackLoader Roundtrip ===");

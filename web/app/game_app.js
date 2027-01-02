@@ -42,6 +42,7 @@ import { SaveSlotsUI } from "../ui/save_slots_ui.js";
 import { PavilionController } from "../ui/pavilion_ui.js";
 import { LobbyController } from "../ui/lobby_ui.js";
 import { HudController } from "../ui/hud_controller.js";
+import { PhotoModeController } from "../ui/photo_mode.js";
 
 const CINEMAS = {
   opening: {
@@ -307,6 +308,17 @@ export class GameApp {
       },
     });
 
+    this.photoMode = new PhotoModeController({
+      canvas: this.canvas,
+      renderer: this.renderer,
+      bridge: this.bridge,
+      onSetFilmStock: (s) => this.pavilion.applyFilmStock(s, true),
+      onSetSkyPreset: (p) => { this.bridge.setSkyPreset(p); this.saveProgressNow(true); },
+      onExitPointerLock: () => this.exitFpsPointerLock(),
+      onSyncFpsUi: () => this.syncFpsUi(),
+      onRenderFrame: () => this._renderPhotoSnapshotFrame(),
+    });
+
     // 9. Register every subsystem into ModuleManager in clean dependency order
     this.modules
       .register("registry", this.registry, [])
@@ -405,6 +417,7 @@ export class GameApp {
       isOpen("pvp-result") ||
       this.settingsUi?.isOpen() ||
       this.saveSlotsUi?.isOpen() ||
+      Boolean(this.photoMode?.active) ||
       Boolean(this.story && this.story.isBlockingOpen())
     );
   }
@@ -782,6 +795,7 @@ export class GameApp {
     document.getElementById("btn-title-saves")?.addEventListener("click", () => this.openSavesModal());
     document.getElementById("btn-open-settings")?.addEventListener("click", () => this.toggleSettingsModal());
     document.getElementById("btn-open-saves")?.addEventListener("click", () => this.openSavesModal());
+    document.getElementById("btn-open-photo")?.addEventListener("click", () => this.togglePhotoMode());
 
     document.getElementById("btn-continue")?.addEventListener("click", () => {
       this.input.pulseBit(IN.START_GAME);
@@ -934,10 +948,24 @@ export class GameApp {
       const blocked = this.anyOverlayOrModalOpen();
 
       if (e.code === "Escape") {
+        if (this.photoMode?.active) { this.photoMode.exit(); return; }
         if (this.story?.isShowcaseOpen?.()) { this.story.closeShowcase(); return; }
         if (blocked || !document.getElementById("sys-drawer")?.classList.contains("hidden")) {
           this.closeAllModals();
           this.syncFpsUi();
+        }
+        return;
+      }
+
+      if (e.code === "F9" && !titleVisible && !e.repeat) {
+        e.preventDefault();
+        this.togglePhotoMode();
+        return;
+      }
+      if (this.photoMode?.active) {
+        if (e.code === "KeyH" && !e.repeat) {
+          e.preventDefault();
+          this.photoMode.toggleToolbarHidden();
         }
         return;
       }
@@ -1066,7 +1094,7 @@ export class GameApp {
         this._lmbDownAt = 0;
         this._lmbChargeFrac = 0;
       }
-      if (this._dragging && this._dragMoved < 8) {
+      if (this._dragging && this._dragMoved < 8 && !this.photoMode?.active) {
         if (this._dragButton === 0 && !this._lmbHeavyFired) this.input.pulseBit(IN.ATTACK);
         else if (this._dragButton === 2) this.input.pulseBit(IN.SKILL_ARRAY);
       }
@@ -1097,7 +1125,52 @@ export class GameApp {
         this.settingsUi.renderModulesAndPacks();
       }
       if (this.saveSlotsUi.isOpen()) this.saveSlotsUi.render();
+      if (this.photoMode?.active) this.photoMode.syncState(this.latestHudBuf);
     });
+  }
+
+  togglePhotoMode(force) {
+    if (!this.photoMode) return false;
+    const willEnter = force !== undefined ? Boolean(force) : !this.photoMode.active;
+    if (willEnter) {
+      this.closeAllModals();
+      return this.photoMode.enter();
+    }
+    return this.photoMode.exit();
+  }
+
+  _renderPhotoSnapshotFrame() {
+    const aspect = this.renderer.resize();
+    this.bridge.packRender(aspect);
+    this.bridge.packHud();
+    const { header, instances, particles, lights, hud } = this.bridge;
+    const wingsRaw = Math.round(hud[191] || 0);
+    this.renderer.render(header, instances, particles, lights, {
+      flying: hud[11] > 0.5,
+      meditating: hud[12] > 0.5,
+      casting: hud[40],
+      hitFlash: hud[41],
+      arrayActive: hud[42] > 0.5,
+      dashing: hud[43] > 0.02,
+      grounded: hud[44] > 0.5,
+      vy: hud[45] || 0,
+      yawVel: 0,
+      wingsActive: (wingsRaw & 1) !== 0,
+      wingsTier: (wingsRaw >> 1) & 7,
+      castSkill: Math.round(hud[160] || 0),
+      castProgress: hud[161] || 0,
+      attackSeq: Math.round(hud[162] || 0),
+      comboStep: Math.round(hud[193] || 0),
+      heavyCharge: 0,
+      impactFlash: 0,
+      execTimer: 0,
+      bossIntroTimer: 0,
+      auraStyle: Math.round(hud[185] || 0),
+      school: Math.round(hud[199] || 0),
+      dayPhase: hud[187] || 0.56,
+      rain: hud[189] || 0.0,
+      zone: Math.round(hud[150] || 0),
+    }, this.lobby.p2p.isConnected ? this.lobby.p2p.getRemoteVrmState() : null);
   }
 
   // ---- Main Frame Pipeline ----
@@ -1121,15 +1194,23 @@ export class GameApp {
       this._lmbChargeFrac = 0;
     }
 
-    // 3. Blood WASM deterministic simulation + buffer packing
+    // 3. Blood WASM deterministic simulation + buffer packing (frozen in Photo Mode, allowing live orbit/zoom!)
     const aspect = this.renderer.resize();
     const simT0 = performance.now();
-    this.bridge.step(dt, frameIn.buttons, frameIn.camDyaw, frameIn.camDpitch, frameIn.camDzoom);
-    this.lobby.stepOutgoing();
+    const inPhoto = Boolean(this.photoMode?.active);
+    if (inPhoto) {
+      const hasCamMove = Math.abs(frameIn.camDyaw) + Math.abs(frameIn.camDpitch) + Math.abs(frameIn.camDzoom) > 1e-5;
+      if (hasCamMove) {
+        this.bridge.step(0.001, 0, frameIn.camDyaw, frameIn.camDpitch, frameIn.camDzoom);
+      }
+    } else {
+      this.bridge.step(dt, frameIn.buttons, frameIn.camDyaw, frameIn.camDpitch, frameIn.camDzoom);
+      this.lobby.stepOutgoing();
+    }
     this.bridge.packRender(aspect);
     this.bridge.packHud();
     const enemyHudCount = this.bridge.packEnemies();
-    const combatEvCount = this.bridge.consumeEvents();
+    const combatEvCount = inPhoto ? 0 : this.bridge.consumeEvents();
     const simMs = performance.now() - simT0;
 
     const { header, instances, particles, lights, hud, enemyHud, events } = this.bridge;
@@ -1212,7 +1293,11 @@ export class GameApp {
       zone: curZone,
     }, this.lobby.p2p.isConnected ? this.lobby.p2p.getRemoteVrmState() : null);
 
-    this.combatOverlay.render(header, hud, enemyHud, enemyHudCount, events, combatEvCount, dt, this._lmbChargeFrac);
+    this.combatOverlay.render(header, hud, enemyHud, enemyHudCount, events, combatEvCount, dt, this._lmbChargeFrac, {
+      objective: this.activeStoryObj,
+      chronicle: this.story?.chronicle || null,
+      photoMode: inPhoto,
+    });
     const renderMs = performance.now() - renderT0;
 
     // 8. Story Engine, Calligraphic HUD, Boss Telegraph Director, Pavilion, P2P HUD & Bagua Minimap
@@ -1304,6 +1389,8 @@ export class GameApp {
       listSaveSlots: () => this.saves.listSlots(),
       openSettings: (tab = null) => this.toggleSettingsModal(tab),
       openSaves: () => this.openSavesModal(),
+      togglePhotoMode: (force) => this.togglePhotoMode(force),
+      isPhotoMode: () => Boolean(this.photoMode?.active),
       openPavilion: (tab = "alchemy") => this.pavilion.openPavilion(tab),
       openNangong: () => {
         const m = document.getElementById("nangong-modal");

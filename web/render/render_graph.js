@@ -310,7 +310,7 @@ export class XianxiaRenderer {
     if (this.inkPulse > 0) this.inkPulse = Math.max(0, this.inkPulse - dtR * 0.72);
 
     const ctx = {
-      gl, canvas: this.canvas, header, vp, view, invVp, lightVp: this.tmpLightVp,
+      gl, canvas: this.canvas, header, vp, view, invVp, lightVp: this.tmpLightVp, frustumPlanes,
       instances, instCount, particles, partCount, lightCount,
       tmpLightPosRad: this.tmpLightPosRad, tmpLightColInt: this.tmpLightColInt,
       moveSpeed, walkPhase, time, isTitle, charState, remoteState,

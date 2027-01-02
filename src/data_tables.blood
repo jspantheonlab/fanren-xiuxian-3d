@@ -66,8 +66,8 @@ pub fn boss_profile(kind: u32) -> BossProfile {
             follow_sec: 0.48f32,
             base_hp: 1080.0f32,
             base_posture: 290.0f32,
-            fx_col: FX_COL_CRIMSON,
-            signature_pattern: BOSS_PAT_THUNDER_SWEEP,
+            fx_col: FX_COL_STARLIGHT,
+            signature_pattern: BOSS_PAT_SIX_PATHS,
         }
     } else if kind == ENEMY_BOSS_JIYIN {
         BossProfile {
@@ -82,8 +82,8 @@ pub fn boss_profile(kind: u32) -> BossProfile {
             follow_sec: 0.52f32,
             base_hp: 1320.0f32,
             base_posture: 335.0f32,
-            fx_col: FX_COL_THUNDER,
-            signature_pattern: BOSS_PAT_FROST_PRISON,
+            fx_col: FX_COL_EMERALD,
+            signature_pattern: BOSS_PAT_CORPSE_FLAME,
         }
     } else if kind == ENEMY_BOSS_FROST {
         BossProfile {
@@ -188,8 +188,8 @@ pub fn zone_profile(zone: u32) -> ZoneProfile {
         ZoneProfile {
             zone_id: ZONE_STARRY_SEA,
             difficulty_mult: 1.18f32,
-            fx_col: FX_COL_THUNDER,
-            bgm_track: BGM_FROST,
+            fx_col: FX_COL_STARLIGHT,
+            bgm_track: BGM_STARRY,
             boss_kind: ENEMY_BOSS_WEN,
             boss_hp: 1080.0f32,
             intro_id: 5,

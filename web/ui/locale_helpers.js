@@ -29,7 +29,7 @@ export const FORGE_GRADES = ["凡品", "法寶", "靈寶", "古寶", "通天靈�
 export const RUNE_NAMES = ["未銘刻", "破軍銘文", "疾風銘文", "吸血魔紋", "辟邪雷紋"];
 export const MAT_NAMES = ["玄鐵精金", "金雷竹心", "太古妖丹"];
 export const RELIC_NAMES = { 1: "乾藍冰焰", 2: "虛天鼎", 3: "辟邪神雷珠" };
-export const AURA_NAMES = ["青竹蜂雲", "大庚金鋒", "乾藍冰焰", "梵聖血焰"];
+export const AURA_NAMES = ["青竹蜂雲", "大庚金鋒", "乾藍冰焰", "梵聖血焰", "紫靈星輝"];
 export const NANGONG_STAGES = [
   { quote: "", req: "", reward: "", btn: "" },
   { quote: "", req: "", reward: "", btn: "" },
@@ -64,7 +64,7 @@ export const ZONES = [
   { id: 4, zh: "天南論劍台", en: "Tiannan Duel Arena" },
   { id: 5, zh: "亂星海 · 天星城", en: "Scattered Star Seas" },
 ];
-export const BGM_TRACKS = ["雲谷清晨", "寒殿流光", "深淵暗湧", "破陣", "萬劍長眠", "論劍"];
+export const BGM_TRACKS = ["雲谷清晨", "寒殿流光", "深淵暗湧", "破陣", "萬劍長眠", "論劍", "星海夜潮"];
 export const BOSS_INFO = {
   1: { zh: "血禁魔尊 · 墨蛟王", en: "Ink-Blood Dragon Sovereign" },
   2: { zh: "虛天冰尊 · 玄骨寒驪", en: "Xuan Gu Frost Sovereign" },
@@ -116,8 +116,8 @@ export function refreshLocaleTables() {
   for (let i = 0; i < 6; i++) FORGE_GRADES[i] = t(`forge.grade.${i}`);
   for (let i = 0; i < 5; i++) RUNE_NAMES[i] = t(`rune.${i}`);
   for (let i = 1; i <= 3; i++) RELIC_NAMES[i] = t(`relic.${i}`);
+  for (let i = 0; i < 5; i++) AURA_NAMES[i] = t(`aura.${i}`);
   for (let i = 0; i < 4; i++) {
-    AURA_NAMES[i] = t(`aura.${i}`);
     NANGONG_STAGES[i].quote = t(`nangong.${i}.quote`);
     NANGONG_STAGES[i].req = t(`nangong.${i}.req`);
     NANGONG_STAGES[i].reward = t(`nangong.${i}.reward`);
@@ -129,7 +129,7 @@ export function refreshLocaleTables() {
     REALMS[i].zh = t(`realm.${i}.name`);
     REALMS[i].en = t(`realm.${i}.en`);
   }
-  for (let i = 0; i < 6; i++) BGM_TRACKS[i] = t(`bgm.${i}`);
+  for (let i = 0; i < 7; i++) BGM_TRACKS[i] = t(`bgm.${i}`);
 }
 
 export function formatNotice(code, val) {
@@ -178,7 +178,7 @@ export function formatNotice(code, val) {
     case 34: return t("notice.33", { school: SCHOOL_NAMES[val] || SCHOOL_NAMES[0] });
     case 35: return val > 1 ? t("notice.34.up", { val }) : t("notice.34.start", { val });
     case 36: {
-      const rank = val <= 95 ? "S+" : val <= 145 ? "S" : val <= 210 ? "A" : "B";
+      const rank = val <= 140 ? "S++" : val <= 180 ? "S+" : val <= 230 ? "S" : val <= 300 ? "A" : "B";
       return t("notice.35", { val, rank });
     }
     case 37: return t("notice.36", { cycle: val + 1 });

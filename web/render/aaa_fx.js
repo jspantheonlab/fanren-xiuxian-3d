@@ -3,12 +3,16 @@
 // 2. GPU Instanced 3D Swaying Grass Sea (up to 14,000 3-blade clumps = 42,000 blades) + 360 Valley Fireflies
 // 3. GPU 3D HDR Sword-Qi Ribbon Trails for active flying swords
 
+import { sphereInFrustum } from "./gl_context.js";
+
 const ALTAR_X = 0.0, ALTAR_Z = 0.0, ALTAR_Y = 2.4;
 const POND_X = 24.0, POND_Z = 12.0, WATER_Y = -0.35;
 const PAGODA_X = 0.0, PAGODA_Z = -36.0, PAGODA_Y = 9.0;
 const BLOOD_RIDGE_X = -34.0, BLOOD_RIDGE_Z = -6.0, BLOOD_RIDGE_Y = 5.2;
 const HERB_GLEN_X = 8.0, HERB_GLEN_Z = 34.0;
 const BRIDGE_X = 16.0, BRIDGE_Z = 7.85;
+const SEVEN_MYST_X = 20.0, SEVEN_MYST_Z = 56.0, SEVEN_MYST_Y = 3.2;
+const ANCIENT_RUINS_X = -28.0, ANCIENT_RUINS_Z = -68.0, ANCIENT_RUINS_Y = 7.4;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -75,11 +79,11 @@ export function terrainHeightJS(x, z) {
   const base = (n1 - 0.45) * 5.6 + (n2 - 0.5) * 1.45 + 0.8;
 
   const r = Math.hypot(x, z);
-  const rimT = smoothstep(46.0, 86.0, r);
+  const rimT = smoothstep(74.0, 126.0, r);
   const angle = Math.atan2(z, x);
   const spireWave = 0.42 + 0.58 * Math.abs(Math.sin(angle * 7.0 + n1 * 4.2));
-  const crag = ridgeHi * 18.0 + ridged2(x * 0.085 + 3.0, z * 0.085 - 5.0) * 5.5;
-  let h = base + rimT * rimT * (16.0 + 14.0 * spireWave + crag);
+  const crag = ridgeHi * 20.0 + ridged2(x * 0.085 + 3.0, z * 0.085 - 5.0) * 6.0;
+  let h = base + rimT * rimT * (18.0 + 16.0 * spireWave + crag);
 
   const dAltar = Math.hypot(x - ALTAR_X, z - ALTAR_Z);
   if (dAltar < 15.2) {
@@ -129,6 +133,31 @@ export function terrainHeightJS(x, z) {
     const blend = 1.0 - smoothstep(9.0, 19.0, dGlen);
     const meadow = 1.15 + Math.sin(x * 0.14) * 0.45 + Math.cos(z * 0.14) * 0.45;
     h = lerp(h, meadow, blend);
+  }
+
+  // Biome 5: Seven Mysteries Memorial Glen (七玄舊居 · 厲飛雨碑) at (20, 56)
+  const dSeven = Math.hypot(x - SEVEN_MYST_X, z - SEVEN_MYST_Z);
+  if (dSeven < 20.0) {
+    const blend = 1.0 - smoothstep(9.5, 20.0, dSeven);
+    h = lerp(h, SEVEN_MYST_Y, blend);
+  }
+
+  // Biome 6: Northern Ancient Teleportation Array Ruins (北境古傳送陣遺跡) at (-28, -68)
+  const dRuins = Math.hypot(x - ANCIENT_RUINS_X, z - ANCIENT_RUINS_Z);
+  if (dRuins < 24.0) {
+    const blend = 1.0 - smoothstep(11.0, 24.0, dRuins);
+    const tier = dRuins < 8.5 ? ANCIENT_RUINS_Y : (ANCIENT_RUINS_Y - 0.65);
+    h = lerp(h, tier, blend);
+  }
+  if (z < -36.0 && z > -68.0 && x < 4.0 && x > -34.0) {
+    const tPass = clamp((-z - 36.0) / 32.0, 0.0, 1.0);
+    const idealX = lerp(-3.0, ANCIENT_RUINS_X, tPass);
+    const sideD = Math.abs(x - idealX);
+    if (sideD < 7.5) {
+      const side = 1.0 - smoothstep(3.2, 7.5, sideD);
+      const passH = lerp(PAGODA_Y - 0.8, ANCIENT_RUINS_Y, smoothstep(0.0, 1.0, tPass));
+      h = lerp(h, passH, side * 0.85);
+    }
   }
   return h;
 }
@@ -315,17 +344,19 @@ void main() {
 }
 `;
 
-// Ambient Golden-Jade Valley Fireflies / Spirit Pollen Motes
+// Ambient Realm Spirit Motes (Valley Fireflies, Starry Sea Starlight, Frost Snow, Abyss Embers, Tomb Sparks)
 const FIREFLY_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 aCorner;
 layout(location = 1) in vec4 iBasePhase; // xyz = anchor, w = phase
-layout(location = 2) in vec2 iMeta;      // x = size, y = colorMix (0=warm gold, 1=jade cyan)
+layout(location = 2) in vec2 iMeta;      // x = size, y = colorMix (0=primary tint, 1=secondary tint)
 
 uniform mat4 uViewProj;
 uniform vec3 uCamRight;
 uniform vec3 uCamUp;
 uniform float uTime;
+uniform float uUseArenaY;
+uniform float uDriftY;
 
 out vec2 vUv;
 out float vPulse;
@@ -334,6 +365,9 @@ out float vColorMix;
 void main() {
   float ph = iBasePhase.w;
   vec3 p = iBasePhase.xyz;
+  if (uUseArenaY > 0.5) {
+    p.y = 2.8 + fract(ph * 13.37 + uTime * uDriftY) * 11.5;
+  }
   p.x += sin(uTime * 0.52 + ph * 6.283) * 1.45;
   p.z += cos(uTime * 0.46 + ph * 4.712) * 1.45;
   p.y += sin(uTime * 1.15 + ph * 9.424) * 0.55;
@@ -354,13 +388,16 @@ in float vPulse;
 in float vColorMix;
 out vec4 fragColor;
 
+uniform vec3 uMoteColA;
+uniform vec3 uMoteColB;
+
 void main() {
   float r2 = dot(vUv, vUv);
   if (r2 > 1.0) discard;
   float glow = exp(-r2 * 4.8);
   float core = exp(-r2 * 18.0);
-  vec3 tint = mix(vec3(1.45, 1.05, 0.38), vec3(0.45, 1.35, 1.08), vColorMix);
-  vec3 col = (tint * glow + vec3(1.3, 1.25, 0.95) * core) * vPulse * 0.92;
+  vec3 tint = mix(uMoteColA, uMoteColB, vColorMix);
+  vec3 col = (tint * glow + vec3(1.3, 1.25, 1.05) * core) * vPulse * 0.92;
   fragColor = vec4(col, 0.0);
 }
 `;
@@ -391,6 +428,10 @@ export class GrassFieldRenderer {
       camRight: gl.getUniformLocation(this.fireflyProg, "uCamRight"),
       camUp: gl.getUniformLocation(this.fireflyProg, "uCamUp"),
       time: gl.getUniformLocation(this.fireflyProg, "uTime"),
+      useArenaY: gl.getUniformLocation(this.fireflyProg, "uUseArenaY"),
+      driftY: gl.getUniformLocation(this.fireflyProg, "uDriftY"),
+      colA: gl.getUniformLocation(this.fireflyProg, "uMoteColA"),
+      colB: gl.getUniformLocation(this.fireflyProg, "uMoteColB"),
     };
 
     this._buildGrassGeometry();
@@ -441,10 +482,19 @@ export class GrassFieldRenderer {
     }
     this.vertsPerClump = bladeVerts.length / 7;
 
-    // Scatter 14,000 deterministic tufts across Yellow Maple Valley!
-    // Ordered with stratified Golden-Ratio distribution so slicing first N (3600 / 8500 / 14000) covers the whole valley evenly!
-    const MAX_CLUMPS = 14000;
-    const instData = new Float32Array(MAX_CLUMPS * 8);
+    // Scatter 14,400 deterministic tufts across the expanded 112m Yellow Maple Valley,
+    // partitioned into a 4x4 frustum-culled spatial grid so only visible sectors render!
+    const MAX_CLUMPS = 14400;
+    const GRID_N = 4;
+    const GRID_HALF = 98.0;
+    const CELL_SZ = (GRID_HALF * 2.0) / GRID_N;
+    const buckets = Array.from({ length: GRID_N * GRID_N }, () => ({
+      data: [],
+      minX: Infinity, maxX: -Infinity,
+      minY: Infinity, maxY: -Infinity,
+      minZ: Infinity, maxZ: -Infinity,
+    }));
+
     let rng = 20270101 >>> 0;
     const nextRand = () => {
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
@@ -455,7 +505,7 @@ export class GrassFieldRenderer {
     let attempts = 0;
     while (count < MAX_CLUMPS && attempts < MAX_CLUMPS * 6) {
       attempts++;
-      const r = Math.sqrt(nextRand()) * 61.5;
+      const r = Math.sqrt(nextRand()) * 96.0;
       const th = nextRand() * Math.PI * 2.0;
       const x = Math.cos(th) * r;
       const z = Math.sin(th) * r;
@@ -472,6 +522,11 @@ export class GrassFieldRenderer {
       // Exclude central Blood Ridge ritual altar stones
       const dBlood = Math.hypot(x - BLOOD_RIDGE_X, z - BLOOD_RIDGE_Z);
       if (dBlood < 12.6) continue;
+      // Exclude Northern Ancient Teleportation Array stone plaza & Li Feiyu memorial stele
+      const dRuins = Math.hypot(x - ANCIENT_RUINS_X, z - ANCIENT_RUINS_Z);
+      if (dRuins < 11.5) continue;
+      const dSeven = Math.hypot(x - SEVEN_MYST_X, z - SEVEN_MYST_Z);
+      if (dSeven < 5.5) continue;
 
       const y = terrainHeightJS(x, z);
       // Exclude Bamboo Lake deep water
@@ -493,50 +548,60 @@ export class GrassFieldRenderer {
       } else if (dBlood < 24.5) {
         biome = 3.0; // Withered Western Frontier crimson grass
         sc = 0.68 + nextRand() * 0.52;
-      } else if (dGlen < 18.0 || fbm2(x * 0.075 + 9.2, z * 0.075 - 4.1) > 0.56) {
+      } else if (dGlen < 18.0 || dSeven < 21.0 || fbm2(x * 0.075 + 9.2, z * 0.075 - 4.1) > 0.56) {
         biome = 1.0; // Golden-amber autumn meadow ferns & maple undergrowth
         sc = 0.78 + nextRand() * 0.70;
       }
 
-      const o = count * 8;
-      instData[o] = x;
-      instData[o + 1] = y;
-      instData[o + 2] = z;
-      instData[o + 3] = sc;
-      instData[o + 4] = nextRand() * Math.PI * 2.0;
-      instData[o + 5] = biome;
-      instData[o + 6] = nextRand();
-      instData[o + 7] = nextRand() * 6.283;
+      const gx = clamp(Math.floor((x + GRID_HALF) / CELL_SZ), 0, GRID_N - 1);
+      const gz = clamp(Math.floor((z + GRID_HALF) / CELL_SZ), 0, GRID_N - 1);
+      const b = buckets[gz * GRID_N + gx];
+      b.data.push(x, y, z, sc, nextRand() * Math.PI * 2.0, biome, nextRand(), nextRand() * 6.283);
+      if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
+      if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
+      if (z < b.minZ) b.minZ = z; if (z > b.maxZ) b.maxZ = z;
       count++;
     }
     this.maxClumps = count;
 
-    this.vao = gl.createVertexArray();
-    gl.bindVertexArray(this.vao);
-
+    // Shared static blade mesh VBO
     const meshBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bladeVerts), gl.STATIC_DRAW);
     const vStride = 7 * 4;
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, vStride, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, vStride, 12);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, vStride, 24);
-
-    const instBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, instData.subarray(0, count * 8), gl.STATIC_DRAW);
     const iStride = 8 * 4;
-    gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 4, gl.FLOAT, false, iStride, 0);
-    gl.vertexAttribDivisor(3, 1);
-    gl.enableVertexAttribArray(4);
-    gl.vertexAttribPointer(4, 4, gl.FLOAT, false, iStride, 16);
-    gl.vertexAttribDivisor(4, 1);
 
-    gl.bindVertexArray(null);
+    this.sectors = [];
+    for (const b of buckets) {
+      const secCount = b.data.length / 8;
+      if (secCount === 0) continue;
+      const vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, meshBuf);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, vStride, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, vStride, 12);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 1, gl.FLOAT, false, vStride, 24);
+
+      const instBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.data), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 4, gl.FLOAT, false, iStride, 0);
+      gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 4, gl.FLOAT, false, iStride, 16);
+      gl.vertexAttribDivisor(4, 1);
+      gl.bindVertexArray(null);
+
+      const cx = (b.minX + b.maxX) * 0.5;
+      const cy = (b.minY + b.maxY) * 0.5 + 0.5;
+      const cz = (b.minZ + b.maxZ) * 0.5;
+      const radius = Math.hypot((b.maxX - b.minX) * 0.5, (b.maxY - b.minY) * 0.5 + 1.2, (b.maxZ - b.minZ) * 0.5) + 1.5;
+      this.sectors.push({ vao, count: secCount, cx, cy, cz, radius });
+    }
   }
 
   _buildFireflies() {
@@ -586,14 +651,12 @@ export class GrassFieldRenderer {
     gl.bindVertexArray(null);
   }
 
-  drawGrass(gl, vp, lightVp, header, shadowTex, qualityTier = 2) {
-    const drawCount = qualityTier >= 2
-      ? Math.min(this.maxClumps, 8500)
-      : qualityTier === 1
-      ? Math.min(this.maxClumps, 5000)
-      : Math.min(this.maxClumps, 2400);
+  drawGrass(gl, vp, lightVp, header, shadowTex, qualityTier = 2, frustumPlanes = null) {
+    const densityFrac = qualityTier >= 2 ? 0.68 : qualityTier === 1 ? 0.42 : 0.22;
     const maxDist = qualityTier >= 2 ? 64.0 : qualityTier === 1 ? 52.0 : 40.0;
-    if (drawCount <= 0) return;
+    if (!this.sectors || this.sectors.length === 0) return;
+
+    const camX = header[32], camZ = header[34];
 
     gl.useProgram(this.prog);
     gl.disable(gl.BLEND);
@@ -603,7 +666,7 @@ export class GrassFieldRenderer {
 
     gl.uniformMatrix4fv(this.u.vp, false, vp);
     gl.uniformMatrix4fv(this.u.lightVp, false, lightVp);
-    gl.uniform3f(this.u.camPos, header[32], header[33], header[34]);
+    gl.uniform3f(this.u.camPos, camX, header[33], camZ);
     gl.uniform3f(this.u.playerPos, header[58], header[59], header[60]);
     gl.uniform1f(this.u.time, header[51]);
     gl.uniform1f(this.u.maxDist, maxDist);
@@ -617,13 +680,48 @@ export class GrassFieldRenderer {
     gl.bindTexture(gl.TEXTURE_2D, shadowTex);
     gl.uniform1i(this.u.shadowMap, 0);
 
-    gl.bindVertexArray(this.vao);
-    gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vertsPerClump, drawCount);
+    for (let i = 0; i < this.sectors.length; i++) {
+      const sec = this.sectors[i];
+      if (Math.hypot(sec.cx - camX, sec.cz - camZ) > maxDist + sec.radius) continue;
+      if (frustumPlanes && !sphereInFrustum(frustumPlanes, sec.cx, sec.cy, sec.cz, sec.radius)) continue;
+      const drawCount = Math.max(1, Math.floor(sec.count * densityFrac));
+      gl.bindVertexArray(sec.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vertsPerClump, drawCount);
+    }
     gl.bindVertexArray(null);
   }
 
-  drawFireflies(gl, vp, view, time, qualityTier = 2) {
+  drawFireflies(gl, vp, view, time, qualityTier = 2, zone = 0) {
     const count = qualityTier >= 2 ? this.fireflyCount : qualityTier === 1 ? 220 : 100;
+    let colA = [1.45, 1.05, 0.38];
+    let colB = [0.45, 1.35, 1.08];
+    let useArenaY = 0.0;
+    let driftY = 0.0;
+    if (zone === 5) {
+      // Starry Sea: luminous violet starlight & celestial gold motes
+      colA = [0.94, 0.56, 1.50];
+      colB = [1.38, 1.12, 0.52];
+      useArenaY = 1.0;
+      driftY = 0.025;
+    } else if (zone === 1) {
+      // Frost Palace: falling crystalline glacial snow-sparks
+      colA = [0.64, 1.26, 1.52];
+      colB = [1.14, 1.36, 1.52];
+      useArenaY = 1.0;
+      driftY = -0.055;
+    } else if (zone === 2) {
+      // Demon Abyss: rising crimson-violet magma embers
+      colA = [1.50, 0.34, 0.42];
+      colB = [1.12, 0.38, 1.42];
+      useArenaY = 1.0;
+      driftY = 0.065;
+    } else if (zone === 3) {
+      // Nine-Heavens Sword Tomb: imperial golden thunder-sparks
+      colA = [1.50, 1.20, 0.38];
+      colB = [0.54, 1.28, 1.50];
+      useArenaY = 1.0;
+      driftY = 0.045;
+    }
     gl.useProgram(this.fireflyProg);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -632,6 +730,10 @@ export class GrassFieldRenderer {
     gl.uniform3f(this.ffU.camRight, view[0], view[4], view[8]);
     gl.uniform3f(this.ffU.camUp, view[1], view[5], view[9]);
     gl.uniform1f(this.ffU.time, time);
+    gl.uniform1f(this.ffU.useArenaY, useArenaY);
+    gl.uniform1f(this.ffU.driftY, driftY);
+    gl.uniform3f(this.ffU.colA, colA[0], colA[1], colA[2]);
+    gl.uniform3f(this.ffU.colB, colB[0], colB[1], colB[2]);
     gl.bindVertexArray(this.ffVao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
     gl.bindVertexArray(null);
@@ -681,10 +783,10 @@ const MAX_RIBBON_VERTS = MAX_TRAIL_SWORDS * (TRAIL_HISTORY - 1) * 6;
 
 const AURA_PALETTES = [
   [0.24, 1.05, 0.86], // 0: Azure Jade (青竹蜂雲)
-  [1.25, 0.28, 0.24], // 1: Crimson Blood-Flame
-  [1.25, 0.94, 0.32], // 2: Sovereign Imperial Gold
-  [0.36, 0.92, 1.32], // 3: Qianlan Glacial Ice
-  [0.86, 0.42, 1.35], // 4: Void Violet Lightning
+  [1.25, 0.94, 0.32], // 1: Sovereign Imperial Gold (辟邪金雷)
+  [0.36, 0.92, 1.32], // 2: Qianlan Glacial Ice (乾藍寒冰)
+  [1.25, 0.28, 0.24], // 3: Crimson Blood-Flame (血焰古魔)
+  [0.92, 0.48, 1.45], // 4: Starlight Violet (紫靈星輝)
 ];
 
 export class SwordRibbonRenderer {

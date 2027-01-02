@@ -41,10 +41,10 @@ export class AdaptiveMusicDirector {
       if (this.bus) this.bus.emit("audio:musicState", { state: nextState, zone, bossPhase });
     }
 
-    // Dispatch BGM track, dynamic combat energy & valley ambience
+    // Dispatch BGM track, dynamic combat energy & realm-aware ambience (Valley Wind / Starry Sea Tides)
     this.audio.setTrack(bgmTrack);
     this.audio.setCombatHeat(heat, bossActive ? bossPhase : 1);
-    this.audio.setAmbience(zone === 0, heat, isTitle);
+    this.audio.setAmbience(zone, heat, isTitle);
 
     // Dispatch 3D spatialized SFX from Blood WASM event masks
     const sfxMask = Math.round(hud[HUD.SFX_MASK]) >>> 0;

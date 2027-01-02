@@ -12,7 +12,7 @@ pub fn cast_flying_sword_strike(mut w: World) {
     let base_volley: u64 = if w.player.realm >= 5 { 3 } else if w.player.realm >= 2 { 2 } else { 1 }
     let volley: u64 = if is_finisher { base_volley + 1 } else { base_volley }
     let launched: u64 = 0
-    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    let start_idx: u64 = 0
 
     for i in start_idx..active_count {
         if launched >= volley { break }
@@ -212,7 +212,7 @@ pub fn cast_sword_array(mut w: World) {
     set_notice(mut w, NOTICE_ARRAY_CAST, 0)
 
     let active_count = effective_sword_count(w)
-    let start_idx: u64 = if w.player.flying != 0 { 1 } else { 0 }
+    let start_idx: u64 = 0
     for i in start_idx..active_count {
         w.swords[i].state = SWORD_ARRAY
         w.swords[i].timer = 0.0

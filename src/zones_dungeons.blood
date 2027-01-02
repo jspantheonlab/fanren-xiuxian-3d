@@ -70,7 +70,7 @@ priv fn put_dungeon_enemy(mut w: World, idx: u64, kind: u32, x: f32, z: f32, hp:
     }
 }
 
-/// Spawns one stage (1..4) of the 萬妖極境 · Boss Rush Gauntlet inside the Nine-Heavens Sword Tomb Arena!
+/// Spawns one stage (1..6) of the 萬妖極境 · 6-Sovereign Boss Rush Gauntlet inside the Nine-Heavens Sword Tomb Arena!
 pub fn spawn_boss_rush_stage(mut w: World, stage: u32) {
     clear_enemies(mut w)
     clear_danger_zones(mut w)
@@ -81,9 +81,11 @@ pub fn spawn_boss_rush_stage(mut w: World, stage: u32) {
     let r_scale = 1.0f32 + w.player.realm.to_f32() * 0.16f32
     let (b_kind, b_hp, fx_col) = match stage {
         1 => (ENEMY_DRAGON_BOSS, 1100.0f32 * r_scale, FX_COL_CRIMSON),
-        2 => (ENEMY_BOSS_FROST, 1380.0f32 * r_scale, FX_COL_THUNDER),
-        3 => (ENEMY_BOSS_ABYSS, 1750.0f32 * r_scale, FX_COL_CRIMSON),
-        _ => (ENEMY_BOSS_THUNDER, 2280.0f32 * r_scale, FX_COL_GOLD),
+        2 => (ENEMY_BOSS_WEN, 1280.0f32 * r_scale, FX_COL_STARLIGHT),
+        3 => (ENEMY_BOSS_JIYIN, 1460.0f32 * r_scale, FX_COL_EMERALD),
+        4 => (ENEMY_BOSS_FROST, 1620.0f32 * r_scale, FX_COL_THUNDER),
+        5 => (ENEMY_BOSS_ABYSS, 1880.0f32 * r_scale, FX_COL_CRIMSON),
+        _ => (ENEMY_BOSS_THUNDER, 2360.0f32 * r_scale, FX_COL_GOLD),
     }
     let bx = 0.0f32
     let bz = -15.0f32
@@ -93,7 +95,7 @@ pub fn spawn_boss_rush_stage(mut w: World, stage: u32) {
     w.player.qi = w.player.max_qi
     w.player.invuln_timer = 1.8f32
     w.boss_intro_timer = 2.15f32
-    w.boss_intro_kind = stage
+    w.boss_intro_kind = boss_profile(b_kind).ui_id
     w.sfx_mask |= SFX_BOSS_ROAR
     w.sfx_mask2 |= SFX2_BOSS_INTRO
     w.cam.shake = 0.72f32
@@ -103,7 +105,7 @@ pub fn spawn_boss_rush_stage(mut w: World, stage: u32) {
     spawn_burst(mut w, 36, 0, bx, by + 3.0f32, bz, 12.5, 1.0, 0.76, 0.30, 0.44, 0.95)
 }
 
-/// Launches the 4-Sovereign 萬妖極境 · Boss Rush Gauntlet!
+/// Launches the 6-Sovereign 萬妖極境 · Boss Rush Gauntlet!
 pub fn start_boss_rush(mut w: World) -> u32 {
     if w.remote.pvp_mode != 0 { return 0u32 }
     enter_zone(mut w, ZONE_SWORD_TOMB)
@@ -362,7 +364,7 @@ pub fn break_dungeon_seal(mut w: World, seal_idx: u64) -> u32 {
     gain_xp(mut w, 45.0f32)
     w.player.score += 320u32
     w.sfx_mask |= SFX_THUNDER | SFX_CRIT
-    w.sfx_mask2 |= SFX2_STAGGER
+    w.sfx_mask2 |= SFX2_STAGGER | SFX2_SEAL_SHATTER
     w.cam.shake = clampf(w.cam.shake + 0.55f32, 0.0, 1.0)
     set_notice(mut w, NOTICE_SEAL_BROKEN, broken_n)
     push_combat_event(mut w, EV_STONES, 20.0f32, sx, sy + 2.2f32, sz, 0)
@@ -451,6 +453,7 @@ pub fn fast_travel_to(mut w: World, target_zone: u32, tx: f32, tz: f32) -> u32 {
         w.swords[i].target_idx = -1
     }
     w.sfx_mask |= SFX_PORTAL
+    w.sfx_mask2 |= SFX2_FAST_TRAVEL
     w.cam.shake = 0.36f32
     set_notice(mut w, NOTICE_FAST_TRAVEL, w.zone)
     spawn_skill_fx(mut w, VFX_SHOCK_RING, FX_COL_CYAN, cx, safe_y + 0.16f32, cz, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 8.8, 0.72)
@@ -598,6 +601,7 @@ pub fn enter_zone(mut w: World, target_zone: u32) {
         w.swords[i].target_idx = -1
     }
     w.sfx_mask |= SFX_PORTAL
+    w.sfx_mask2 |= SFX2_FAST_TRAVEL
     w.cam.shake = 0.45
     spawn_burst(mut w, 28, 1, w.player.x, w.player.y + 1.4f32, w.player.z, 9.5, 0.36, 0.96, 1.0, 0.34, 0.82)
 }
@@ -644,9 +648,9 @@ pub fn step_dungeon_and_portals(mut w: World, dt: f32) {
         return
     }
 
-    // 萬妖極境 · Boss Rush Gauntlet progression (4 sequential Sovereigns!)
+    // 萬妖極境 · Boss Rush Gauntlet progression (6 sequential Sovereigns!)
     if w.boss_rush_active != 0 {
-        if w.boss_rush_stage >= 1 && w.boss_rush_stage <= 4 {
+        if w.boss_rush_stage >= 1 && w.boss_rush_stage <= 6 {
             if w.boss_intro_timer <= 0.0f32 {
                 w.boss_rush_timer += dt
             }
@@ -654,30 +658,31 @@ pub fn step_dungeon_and_portals(mut w: World, dt: f32) {
                 w.dungeon_wave_timer += dt
                 if w.dungeon_wave_timer >= 1.35f32 {
                     w.dungeon_wave_timer = 0.0
-                    if w.boss_rush_stage < 4 {
+                    if w.boss_rush_stage < 6 {
                         let _ = stage_level_up(mut w, 1)
                         spawn_boss_rush_stage(mut w, w.boss_rush_stage + 1)
                     } else {
-                        // All 4 Sovereigns vanquished! Level Up + Victory!
-                        w.boss_rush_stage = 5
+                        // All 6 Sovereigns vanquished! Level Up + Starlight Violet Aura Unlock + Victory!
+                        w.boss_rush_stage = 7
                         w.dungeon_wave = 4
                         if w.boss_rush_best <= 0.1f32 || w.boss_rush_timer < w.boss_rush_best {
                             w.boss_rush_best = w.boss_rush_timer
                         }
+                        w.player.auras_unlocked |= 16u32
                         let _ = stage_level_up(mut w, 1)
-                        let stone_rew: u32 = 260u32 + w.ng_plus_cycle * 100u32
+                        let stone_rew: u32 = 360u32 + w.ng_plus_cycle * 120u32
                         w.player.spirit_stones += stone_rew
-                        w.player.mat_iron += 4
-                        w.player.mat_jade += 4
-                        w.player.mat_core += 3
-                        w.player.score += 2400u32
+                        w.player.mat_iron += 6
+                        w.player.mat_jade += 6
+                        w.player.mat_core += 4
+                        w.player.score += 3600u32
                         w.player.hp = w.player.max_hp
                         w.player.qi = w.player.max_qi
                         w.sfx_mask |= SFX_DUNGEON_CLEAR
                         w.cam.shake = 0.85
                         set_notice(mut w, NOTICE_BOSS_RUSH_CLEAR, w.boss_rush_timer.to_u32())
                         push_combat_event(mut w, EV_STONES, stone_rew.to_f32(), w.player.x, w.player.y + 2.3f32, w.player.z, 0)
-                        spawn_burst(mut w, 40, 0, 0.0, DUNGEON_FLOOR_Y + 2.4f32, 0.0, 13.0, 1.0, 0.90, 0.36, 0.44, 1.25)
+                        spawn_burst(mut w, 40, 0, 0.0, DUNGEON_FLOOR_Y + 2.4f32, 0.0, 13.0, 0.88, 0.48, 1.0, 0.44, 1.25)
                     }
                 }
             }

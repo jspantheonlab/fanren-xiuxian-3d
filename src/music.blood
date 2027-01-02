@@ -10,7 +10,8 @@ pub const BGM_ABYSS: u32 = 2  // 《深淵暗湧》 demon abyss: drone, low guqi
 pub const BGM_BATTLE: u32 = 3 // 《破陣》 bosses and tribulation: war drums, pipa, dizi
 pub const BGM_TOMB: u32 = 4   // 《萬劍長眠》 sword tomb: guqin, bronze bells, solemn march
 pub const BGM_DUEL: u32 = 5   // 《論劍》 player duels: nimble pipa and dizi, clappers
-pub const BGM_COUNT: u32 = 6
+pub const BGM_STARRY: u32 = 6 // 《星海夜潮》 starry sea: guzheng tides, starlight chimes, xiao-dizi duet
+pub const BGM_COUNT: u32 = 7
 
 priv const GUZHENG: u32 = 0
 priv const PIPA: u32 = 1
@@ -431,6 +432,41 @@ priv fn score_duel(mut out: [f32], s: Score) {
     repeat_play(mut out, s, GONG, 0.0, 8.0, 4, [48.0, 16.0], 0.060, -0.40)
 }
 
+/// 《星海夜潮》 B gong / F# yu mode, luminous nocturnal sea: flowing guzheng tides, starlight chimes & xiao-dizi duet.
+priv fn score_starry(mut out: [f32], s: Score) {
+    // Broad oceanic string swells across the 16-bar cycle (F#m - D - E - B - C#m - D - E - F#m)
+    play_strings(mut out, s, 0.0, 2.0, [42.0, 3.0, 38.0, 4.0, 40.0, 4.0, 47.0, 4.0, 42.0, 3.0, 38.0, 4.0, 40.0, 4.0, 42.0, 3.0], 0.056)
+    // Flowing guzheng sea-tide arpeggios panning left-center
+    play_arpeggio(mut out, s, GUZHENG, 0.0, [
+        42.0, 3.0, 42.0, 3.0, 50.0, 4.0, 52.0, 4.0,
+        47.0, 4.0, 47.0, 4.0, 42.0, 3.0, 40.0, 4.0,
+        42.0, 3.0, 50.0, 4.0, 52.0, 4.0, 47.0, 4.0,
+        50.0, 4.0, 52.0, 4.0, 42.0, 3.0, 42.0, 3.0,
+    ], 0.125, -0.32)
+    // Shimmering Starry Sea jade-crystal chimes drifting right & left
+    repeat_play(mut out, s, CHIME, 0.0, 2.0, 8, [0.0, 1.0, 90.0, 1.0, 95.0, 2.0, 97.0, 2.0, 93.0, 2.0, 0.0, 2.0, 90.0, 2.0, 88.0, 4.0], 0.036, 0.52)
+    repeat_play(mut out, s, CHIME, 1.0, 4.0, 4, [0.0, 3.0, 97.0, 1.0, 95.0, 2.0, 90.0, 2.0], 0.024, -0.58)
+    // Moonlit Xiao melody (bars 0..8) singing over the Star Spire harbor
+    play(mut out, s, XIAO, 0.0, 0.0, [
+        0.0, 2.0, 73.0, 2.0, 78.0, 3.0, 81.0, 1.0, 83.0, 4.0, 81.0, 2.0, 78.0, 2.0,
+        76.0, 3.0, 78.0, 1.0, 76.0, 2.0, 73.0, 2.0, 71.0, 6.0, 0.0, 2.0,
+        0.0, 1.0, 71.0, 1.0, 73.0, 2.0, 78.0, 3.0, 81.0, 1.0, 85.0, 4.0, 83.0, 2.0, 81.0, 2.0,
+        78.0, 3.0, 81.0, 1.0, 78.0, 2.0, 76.0, 2.0, 73.0, 6.0, 0.0, 2.0,
+    ], 0.118, 0.16)
+    // Soaring Dizi & Erhu starlight answer (bars 8..16)
+    let tide_answer = [
+        81.0f32, 3.0, 83.0, 1.0, 85.0, 4.0, 83.0, 2.0, 81.0, 2.0, 78.0, 4.0,
+        76.0, 2.0, 78.0, 2.0, 81.0, 3.0, 78.0, 1.0, 76.0, 2.0, 73.0, 6.0,
+        78.0, 3.0, 81.0, 1.0, 83.0, 2.0, 85.0, 2.0, 88.0, 4.0, 85.0, 2.0, 83.0, 2.0,
+        81.0, 2.0, 78.0, 2.0, 76.0, 2.0, 73.0, 2.0, 78.0, 8.0,
+    ]
+    play(mut out, s, DIZI, 8.0, 0.0, tide_answer, 0.092, 0.24)
+    play(mut out, s, ERHU, 8.0, -12.0, tide_answer, 0.088, -0.18)
+    // Deep celestial harbor bronze bells marking the oceanic tide
+    repeat_play(mut out, s, BELL, 0.0, 4.0, 4, [54.0, 8.0], 0.068, 0.36)
+    repeat_play(mut out, s, GUQIN, 4.0, 4.0, 3, [42.0, 4.0, 49.0, 4.0, 54.0, 4.0, 52.0, 4.0], 0.135, -0.14)
+}
+
 /// Renders piece `track` (0 .. BGM_COUNT) as one seamless loop. `out` receives the left channel followed directly
 /// by the right; it needs room for four channels because the reverb works in the upper half.
 /// Returns frames per channel, or 0 if `out` is too small.
@@ -442,6 +478,7 @@ pub fn synth_bgm_track(track: u32, sample_rate: f32, mut out: [f32]) -> u32 {
         3 => (0.109f32, 16.0f32, 32.0f32, 0.30f32, 0.185f32),
         4 => (0.375f32, 8.0f32, 20.0f32, 0.55f32, 0.150f32),
         5 => (0.134f32, 16.0f32, 28.0f32, 0.32f32, 0.160f32),
+        6 => (0.430f32, 8.0f32, 16.0f32, 0.58f32, 0.138f32),
         _ => (0.390f32, 8.0f32, 20.0f32, 0.46f32, 0.130f32),
     }
     let frames = (unit * bar * bars * sample_rate).to_u64()
@@ -454,6 +491,7 @@ pub fn synth_bgm_track(track: u32, sample_rate: f32, mut out: [f32]) -> u32 {
         3 => score_battle(mut out, s),
         4 => score_tomb(mut out, s),
         5 => score_duel(mut out, s),
+        6 => score_starry(mut out, s),
         _ => score_valley(mut out, s),
     }
     finish_mix(mut out, s, wet, level)

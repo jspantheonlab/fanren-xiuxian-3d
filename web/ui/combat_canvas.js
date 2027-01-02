@@ -81,6 +81,12 @@ export class CombatOverlayRenderer {
       const mName = MAT_NAMES[Math.min(2, Math.max(0, aux))] || t("mat.fallback");
       text = `⛏ +${v} ${mName}`; color = aux === 2 ? "#ff9ef2" : (aux === 1 ? "#78ffbe" : "#ffd278");
       stroke = "rgba(28, 18, 42, 0.95)"; size = 19; life = 1.35; rise = 1.75;
+    } else if (kind === 21) {
+      text = t("vfx.quhunGuard"); color = "#f6cb70";
+      stroke = "rgba(56, 30, 6, 0.98)"; size = 23; life = 1.45; rise = 2.05; big = true;
+    } else if (kind === 22) {
+      text = t("vfx.ambush", { v }); color = "#7cf7be";
+      stroke = "rgba(10, 42, 28, 0.98)"; size = 22; life = 1.25; rise = 1.95; big = true;
     }
     this.popups.push({
       text, color, stroke, size, big,
@@ -96,7 +102,7 @@ export class CombatOverlayRenderer {
     if (this.popups.length > 48) this.popups.splice(0, this.popups.length - 48);
   }
 
-  render(header, hud, enemiesArr, enemyCount, eventsArr, eventCount, dt, lmbChargeFrac = 0) {
+  render(header, hud, enemiesArr, enemyCount, eventsArr, eventCount, dt, lmbChargeFrac = 0, storyCtx = null) {
     if (!this.canvas || !this.ctx) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth;
@@ -113,9 +119,12 @@ export class CombatOverlayRenderer {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
+    if (storyCtx?.photoMode) return;
+
     const acc = this.settings?.get("accessibility") || {};
     const showDmg = acc.showDamageNumbers !== false;
     const hcTele = Boolean(acc.highContrastTelegraph);
+    const showBeacon = acc.showObjectiveBeacon !== false;
 
     for (let i = 0; i < eventCount; i++) {
       const o = i * 6;
@@ -138,24 +147,145 @@ export class CombatOverlayRenderer {
     }
 
     const nowSec = header[51] || 0;
+    const curZone = Math.round(hud[150] || 0);
+    const sqDone = storyCtx?.chronicle?.sideQuests || {};
+    const ngStage = Math.round(hud[184] || 0);
 
-    // 1b. Overworld Friendly NPC Floating Nameplates
-    if (Math.round(hud[150] || 0) === 0) {
-      const npcs = [
-        { name: t("vfx.npcNangong"), x: 5.4, y: 4.35, z: -3.8, col: "#ffc8dc" },
-        { name: t("vfx.npcElder"), x: -5.4, y: 7.05, z: -22.2, col: "#ffe494" },
+    // 1b. Living 3D NPC Overhead Nameplates & Pulsing Quest Markers across All Realms!
+    let npcs = null;
+    if (curZone === 0) {
+      npcs = [
+        { name: t("vfx.npcNangong"), x: 5.4, y: 4.45, z: -3.8, col: "#ffc8dc", quest: ngStage < 3 },
+        { name: t("vfx.npcElder"), x: -5.4, y: 7.15, z: -22.2, col: "#ffe494", quest: false },
+        { name: t("vfx.npcQuhun"), x: 17.5, y: 5.35, z: 53.0, col: "#e8c488", quest: !sqDone.sq_quhun },
+        { name: t("vfx.npcLifeiyu"), x: 22.5, y: 5.55, z: 57.5, col: "#ffb878", quest: !sqDone.sq_lifeiyu },
       ];
+    } else if (curZone === 5) {
+      npcs = [
+        { name: t("vfx.npcZiling"), x: 8.5, y: 6.45, z: -5.5, col: "#e2abff", quest: !sqDone.sq_ziling },
+        { name: t("vfx.npcYuanyao"), x: 54.0, y: 5.45, z: 10.0, col: "#7df5ea", quest: !sqDone.sq_yuanyao },
+        { name: t("vfx.npcJiyin"), x: -52.0, y: 5.75, z: -4.0, col: "#74f5a8", quest: !sqDone.sq_jiyin },
+        { name: t("vfx.npcQuhun"), x: -8.0, y: 5.25, z: 52.0, col: "#e8c488", quest: !sqDone.sq_quhun },
+      ];
+    } else if (curZone === 1 && (hud[210] || 0) < 0.5) {
+      npcs = [
+        { name: t("vfx.npcJiyin"), x: -10.5, y: 5.15, z: 31.0, col: "#74f5a8", quest: !sqDone.sq_jiyin },
+      ];
+    }
+    const renderedNpcBoxes = [];
+    if (npcs) {
       ctx.font = "700 12px 'Noto Serif TC', 'PingFang TC', serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       for (const npc of npcs) {
         const pt = projectToScreen(header, npc.x, npc.y, npc.z, w, h);
-        if (!pt || pt.depth > 34) continue;
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = "rgba(8, 14, 20, 0.90)";
-        ctx.strokeText(npc.name, pt.sx, pt.sy);
+        if (!pt || pt.depth > 46) continue;
+        const tw = ctx.measureText(npc.name).width;
+        const pw0 = tw + 16;
+        const ph0 = 20;
+        renderedNpcBoxes.push({ sx: pt.sx, sy: pt.sy, hw: pw0 * 0.5, hasQuest: Boolean(npc.quest) });
+        const fade = pt.depth > 34 ? Math.max(0.25, 1 - (pt.depth - 34) / 14) : 1;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = "rgba(8, 15, 22, 0.72)";
+        ctx.strokeStyle = npc.col;
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.roundRect(pt.sx - pw0 * 0.5, pt.sy - ph0 * 0.5, pw0, ph0, 10);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = npc.col;
-        ctx.fillText(npc.name, pt.sx, pt.sy);
+        ctx.fillText(npc.name, pt.sx, pt.sy + 0.5);
+        if (npc.quest) {
+          const bob = Math.sin(nowSec * 4.5) * 3.0;
+          ctx.font = "900 14px 'Noto Serif TC', serif";
+          ctx.fillStyle = "#ffe272";
+          ctx.shadowColor = "rgba(255, 210, 74, 0.9)";
+          ctx.shadowBlur = 8;
+          ctx.fillText("✦", pt.sx, pt.sy - 19 + bob);
+          ctx.font = "700 12px 'Noto Serif TC', 'PingFang TC', serif";
+        }
+        ctx.restore();
+      }
+    }
+
+    // 1b-2. Toggleable 3D Objective Distance Beacon (◈ 48m) guiding Han Li to the active story waypoint!
+    const wp = storyCtx?.objective?.waypoint;
+    if (showBeacon && wp && (wp.zone === undefined || wp.zone === curZone) && (hud[210] || 0) < 0.5) {
+      const px = hud[33] || 0, py = hud[241] || 2.4, pz = hud[34] || 0;
+      const distM = Math.round(Math.hypot(wp.x - px, wp.z - pz));
+      if (distM >= 6) {
+        const wy = py + 2.8;
+        const cx = header[0] * wp.x + header[4] * wy + header[8] * wp.z + header[12];
+        const cy = header[1] * wp.x + header[5] * wy + header[9] * wp.z + header[13];
+        const cw = header[3] * wp.x + header[7] * wy + header[11] * wp.z + header[15];
+        const padX = Math.max(54, w * 0.06);
+        const padTop = 76;
+        const padBot = Math.min(148, h * 0.24);
+        let bx, by, clamped = false;
+        if (cw > 0.15) {
+          bx = (cx / cw * 0.5 + 0.5) * w;
+          by = (0.5 - cy / cw * 0.5) * h;
+        } else {
+          // Waypoint is behind camera: mirror to screen edge pointing player to turn around
+          const dx = cx / Math.max(0.01, Math.abs(cw));
+          bx = dx >= 0 ? padX : (w - padX);
+          by = h * 0.52;
+          clamped = true;
+        }
+        if (bx < padX || bx > w - padX || by < padTop || by > h - padBot) {
+          clamped = true;
+          bx = Math.max(padX, Math.min(w - padX, bx));
+          by = Math.max(padTop, Math.min(h - padBot, by));
+        }
+        // Prevent overlap with any rendered 3D NPC nameplate + quest star right underneath
+        if (!clamped && renderedNpcBoxes.length > 0) {
+          for (const box of renderedNpcBoxes) {
+            if (Math.abs(bx - box.sx) < box.hw + 42 && Math.abs(by - box.sy) < 48) {
+              const lift = box.hasQuest ? 58 : 44;
+              by = Math.max(padTop, Math.min(by, box.sy - lift));
+            }
+          }
+        }
+        const label = `${wp.label ? `${wp.label} · ` : ""}${distM}m`;
+        const pulse = 0.86 + 0.14 * Math.sin(nowSec * 5.0);
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.globalAlpha = clamped ? 0.82 : 0.96;
+        // Luminous jade-gold diamond marker
+        ctx.fillStyle = "rgba(10, 22, 28, 0.82)";
+        ctx.strokeStyle = "#f2cf78";
+        ctx.lineWidth = 1.6;
+        ctx.shadowColor = "rgba(92, 240, 198, 0.72)";
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.moveTo(0, -10 * pulse);
+        ctx.lineTo(10 * pulse, 0);
+        ctx.lineTo(0, 10 * pulse);
+        ctx.lineTo(-10 * pulse, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#5cf0c6";
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        // Distance pill underneath
+        ctx.shadowBlur = 0;
+        ctx.font = "700 11px ui-sans-serif, system-ui, 'Noto Serif TC', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const lw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = "rgba(8, 16, 24, 0.78)";
+        ctx.strokeStyle = "rgba(242, 207, 120, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(-lw * 0.5, 13, lw, 17, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#f7e3a6";
+        ctx.fillText(label, 0, 22);
+        ctx.restore();
       }
     }
 

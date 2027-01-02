@@ -41,7 +41,7 @@ export class BossDirectorUI {
 
     // Signature Pattern Pill beside Boss Name
     if (this.patPill) {
-      if (bossActive && patId >= 2 && patId <= 5) {
+      if (bossActive && patId >= 2 && patId <= 7) {
         this.patPill.textContent = t(`bossPat.${patId}`);
         this.patPill.classList.remove("hidden");
       } else {
@@ -76,7 +76,7 @@ export class BossDirectorUI {
     } else if (teleKind === TELEGRAPH.AOE) {
       this.teleRoot.classList.add("tele-aoe");
       if (this.teleIcon) this.teleIcon.textContent = "◈";
-      const patLabel = patId >= 2 && patId <= 5 ? t(`bossPat.${patId}`) : t("tele.aoeDefault");
+      const patLabel = patId >= 2 && patId <= 7 ? t(`bossPat.${patId}`) : t("tele.aoeDefault");
       if (this.teleLabel) this.teleLabel.textContent = t("tele.aoe", { pattern: patLabel, key: dashKey });
     } else if (teleKind === TELEGRAPH.STAGGER) {
       this.teleRoot.classList.add("tele-stagger");

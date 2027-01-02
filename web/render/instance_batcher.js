@@ -121,14 +121,14 @@ export class InstanceBatcher {
       // Always keep terrain (0) and water (1) uncullable
       const alwaysKeep = meshId === 0 || meshId === 1;
 
-      // 1. Shadow caster eligibility (opaque geometry within directional shadow ortho coverage)
-      if (shadowsEnabled && !isAdditive && !isWater && !isTrans) {
+      // 1. Shadow caster eligibility (opaque geometry within directional shadow ortho coverage; skip flat terrain self-casting)
+      if (shadowsEnabled && meshId !== 0 && !isAdditive && !isWater && !isTrans) {
         const dx = wx - shX;
         const dz = wz - shZ;
         const padR = worldR;
-        if (alwaysKeep || dx * dx + dz * dz <= (shadowRadius + padR) * (shadowRadius + padR)) {
-          // Skip ultra-tiny grass/reed/stone specks > 34m away from casting shadows
-          if (alwaysKeep || worldR >= 1.2 || dx * dx + dz * dz <= 34.0 * 34.0) {
+        if (dx * dx + dz * dz <= (shadowRadius + padR) * (shadowRadius + padR)) {
+          // Skip ultra-tiny grass/reed/stone specks > 32m away from casting shadows
+          if (worldR >= 1.2 || dx * dx + dz * dz <= 32.0 * 32.0) {
             this._pushBucket(this.buckets.shadow, meshId, i);
           } else {
             this.shadowCulledCount++;

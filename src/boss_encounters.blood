@@ -34,7 +34,50 @@ pub fn check_boss_phase2_and_aoe(mut w: World, idx: u64, kind: u32, dt: f32) {
     let p2 = w.boss_phase >= 2
     w.boss_special_cd = if p2 { prof.special_cd_p2 } else { prof.special_cd_p1 }
 
-    if kind == ENEMY_BOSS_FROST || kind == ENEMY_BOSS_JIYIN {
+    if kind == ENEMY_BOSS_WEN {
+        // 溫天仁 Signature: 六道極聖・紫羅極火陣 (Six-Extremes Violet Flame Vortex!)
+        if p2 {
+            for k in 0..5u64 {
+                let a = w.time * 1.45f32 + k.to_f32() * (TAU / 5.0f32)
+                let rad = 3.4f32 + (k % 2).to_f32() * 2.2f32
+                spawn_danger_zone(
+                    mut w, DZ_VIOLET_FLAME,
+                    px + std.f32.cos(a) * rad,
+                    pz + std.f32.sin(a) * rad,
+                    3.6, 1.08f32 + k.to_f32() * 0.14f32, 29.0,
+                )
+            }
+            spawn_danger_zone(mut w, DZ_VIOLET_FLAME, px, pz, 4.4, 1.26, 32.0)
+        } else {
+            for k in 0..3u64 {
+                let a = w.time * 1.15f32 + k.to_f32() * (TAU / 3.0f32)
+                spawn_danger_zone(
+                    mut w, DZ_VIOLET_FLAME,
+                    px + std.f32.cos(a) * 3.8f32,
+                    pz + std.f32.sin(a) * 3.8f32,
+                    3.8, 1.18f32 + k.to_f32() * 0.14f32, 25.0,
+                )
+            }
+        }
+    } else if kind == ENEMY_BOSS_JIYIN {
+        // 極陰老祖 Signature: 天都屍火陣 (Heavenly Corpse-Flame Coffin Ring!)
+        if p2 {
+            spawn_danger_zone(mut w, DZ_CORPSE_FLAME, e.x, e.z, 7.2, 1.32, 30.0)
+            for k in 0..6u64 {
+                let a = w.time * 0.9f32 + k.to_f32() * (TAU / 6.0f32)
+                spawn_danger_zone(
+                    mut w, DZ_CORPSE_FLAME,
+                    px + std.f32.cos(a) * 4.8f32,
+                    pz + std.f32.sin(a) * 4.8f32,
+                    3.4, 1.15f32 + k.to_f32() * 0.11f32, 27.0,
+                )
+            }
+        } else {
+            spawn_danger_zone(mut w, DZ_CORPSE_FLAME, px, pz, 4.5, 1.24, 24.0)
+            spawn_danger_zone(mut w, DZ_CORPSE_FLAME, px + 4.2f32, pz - 3.6f32, 3.6, 1.44, 22.0)
+            spawn_danger_zone(mut w, DZ_CORPSE_FLAME, px - 4.2f32, pz + 3.6f32, 3.6, 1.44, 22.0)
+        }
+    } else if kind == ENEMY_BOSS_FROST {
         if p2 {
             // Phase 2 Glacial Prison: Frost Nova around Xuan Gu + 4 cardinal Ice Spikes boxing Han Li!
             spawn_danger_zone(mut w, DZ_FROST_NOVA, e.x, e.z, 7.4, 1.32, 30.0)
@@ -273,9 +316,17 @@ pub fn step_boss_humanoid(
         } else if w.enemies[i].atk_state == ATK_WINDUP {
             let unb = w.enemy_unblockable[i] != 0
             if w.tick % 3 == 0 {
-                let pr = if unb { 1.0f32 } else if is_frost { 0.36f32 } else { 1.0f32 }
-                let pg = if unb { 0.16f32 } else if is_frost { 0.94f32 } else { 0.76f32 }
-                let pb = if unb { 0.22f32 } else if is_frost { 1.0f32 } else { 0.30f32 }
+                let (pr, pg, pb) = if unb {
+                    (1.0f32, 0.16f32, 0.22f32)
+                } else if kind == ENEMY_BOSS_WEN {
+                    (0.86f32, 0.34f32, 1.0f32)
+                } else if kind == ENEMY_BOSS_JIYIN {
+                    (0.28f32, 0.96f32, 0.62f32)
+                } else if is_frost {
+                    (0.36f32, 0.94f32, 1.0f32)
+                } else {
+                    (1.0f32, 0.76f32, 0.30f32)
+                }
                 spawn_particle(
                     mut w, 1,
                     w.enemies[i].x + dir_x * 0.7f32,
@@ -308,12 +359,18 @@ pub fn step_boss_humanoid(
                     damage_player_from(mut w, 24.0f32, i.to_i32(), true)
                 }
                 w.sfx_mask |= SFX_BOSS_ROAR
+                let (br_c, bg_c, bb_c) = if kind == ENEMY_BOSS_WEN {
+                    (0.86f32, 0.32f32, 1.0f32)
+                } else if kind == ENEMY_BOSS_JIYIN {
+                    (0.28f32, 0.96f32, 0.58f32)
+                } else if is_frost {
+                    (0.34f32, 0.90f32, 1.0f32)
+                } else {
+                    (0.96f32, 0.16f32, 0.28f32)
+                }
                 spawn_burst(
                     mut w, 14, 0, w.enemies[i].x, w.enemies[i].y + 1.6f32, w.enemies[i].z, 7.2,
-                    if is_frost { 0.34f32 } else { 0.96f32 },
-                    if is_frost { 0.90f32 } else { 0.16f32 },
-                    if is_frost { 1.0f32 } else { 0.28f32 },
-                    0.34, 0.55,
+                    br_c, bg_c, bb_c, 0.34, 0.55,
                 )
             }
         }

@@ -125,6 +125,7 @@ export class HudController {
       buffFury: document.getElementById("buff-fury"),
       buffWard: document.getElementById("buff-ward"),
       buffShrine: document.getElementById("buff-shrine"),
+      buffQuhun: document.getElementById("buff-quhun"),
       sealHudPill: document.getElementById("seal-hud-pill"),
       regionBanner: document.getElementById("region-discovery-banner"),
       regionBannerTitle: document.getElementById("region-banner-title"),
@@ -337,6 +338,18 @@ export class HudController {
       el.buffShrine.classList.toggle("hidden", shrineSec <= 0.1);
       if (shrineSec > 0.1) el.buffShrine.textContent = t("hud.buffShrine", { sec: Math.ceil(shrineSec) });
     }
+    const storyPerksHud = Math.round(hud[HUD.STORY_PERKS] || 0);
+    const hasQuhunPerk = (storyPerksHud & 2) !== 0;
+    if (el.buffQuhun) {
+      el.buffQuhun.classList.toggle("hidden", !hasQuhunPerk);
+      if (hasQuhunPerk) {
+        const qCd = hud[HUD.QUHUN_CD] || 0;
+        el.buffQuhun.classList.toggle("ready", qCd <= 0.1);
+        el.buffQuhun.textContent = qCd <= 0.1
+          ? t("hud.buffQuhunReady")
+          : t("hud.buffQuhunCd", { sec: Math.ceil(qCd) });
+      }
+    }
 
     // Region Discovery Calligraphic Banner when crossing into a new biome / Starry Sea island!
     const regionId = Math.max(0, Math.min(15, Math.round(hud[HUD.REGION_ID] || 0)));
@@ -488,9 +501,9 @@ export class HudController {
       }
     }
 
-    // Boss Rush & NG+
+    // Boss Rush & NG+ (6 Sovereigns)
     const rushOn = (hud[210] || 0) > 0.5;
-    const rushStage = Math.max(1, Math.min(4, Math.round(hud[211] || 1)));
+    const rushStage = Math.max(1, Math.min(6, Math.round(hud[211] || 1)));
     const rushTimer = hud[212] || 0;
     const rushBest = hud[213] || 0;
     const ngCycle = Math.round(hud[214] || 0);
@@ -660,7 +673,7 @@ export class HudController {
       el.wingsLvBadge.classList.toggle("hidden", wingsLv <= 0);
       if (wingsLv > 0) el.wingsLvBadge.textContent = `Lv${wingsLv}`;
     }
-    if (el.slotFlightName) el.slotFlightName.textContent = wingsActive ? t("hud.flightWings") : t("hud.flightSword");
+    if (el.slotFlightName) el.slotFlightName.textContent = t("hud.flightWings");
     if (el.lblMDash) el.lblMDash.textContent = wingsActive ? t("hud.mDashWings") : t("hud.mDash");
 
     this._setCd(el.cdShield, hud[17], Math.max(5.5, 10.0 - Math.round(hud[172] || 0) * 0.8));
